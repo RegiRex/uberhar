@@ -637,16 +637,19 @@ keep the CPU bridge off when reproducing those initial two-switch comparisons.
 6. Include game/version, driver/version, graphics settings, APK commit, cold/warm
    status and logs with each report. Begin with Ocarina of Time 3D and Awakening.
 
-The development APK uses an explicitly generated development signing key cached
-in Actions. The cache can
-expire, so seamless updates are not guaranteed; `signature.txt` records the
-certificate for each artifact. A durable release signing key is still needed
-before distributing regular releases. The first internal build (`f7274114b`)
-used a different certificate; 0.0.2 reuses the development key cached for `0789e08bd`.
-Publication now checks that certificate fingerprint. If the key cache is lost,
-publication stops instead of silently distributing an incompatible update.
-Do not uninstall Azahar for any Uberhar
-signing problem.
+<!-- CodexAstraUlt-2: Cache loss blocked .59; retain the original identity and document durable recovery. -->
+The development APK uses the original development signing key. The workflow
+prefers the encrypted Actions secret `UBERHAR_SIGNING_KEYSTORE_B64`, with the
+existing Actions cache as a fallback when that secret is unset. It verifies the
+pinned certificate and matching private key before compilation; missing or
+invalid key material stops the build without generating a replacement.
+`signature.txt` records each artifact's certificate, and the final APK gate
+independently verifies the signature and certificate pin. The first internal
+build (`f7274114b`) used a different certificate; 0.0.2 reused the development key
+cached for `0789e08bd`. Cache storage can expire and is not a durable backup.
+See [signing recovery](docs/UBERHAR_SIGNING_RECOVERY.md) for the .59 failure and
+how to supply a recovered copy of the original key. Do not uninstall Uberhar or
+Azahar to work around this signing problem.
 
 ## Milestones
 

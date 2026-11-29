@@ -1,0 +1,38 @@
+      # AstraEH: Use an explicit key path; AGP's implicit debug-key location was not cached.
+      # This development key is not a durable release-signing setup; see UBERHAR.md.
+      - name: Prepare development signing key
+        run: |
+          mkdir -p "$HOME/.android"
+          # CodexAstraUlt: Extend the existing comparison preflight to PR merge refs;
+          # only main retains inherited key generation. Every comparison must restore
+          # the approved key and pass the retained final APK certificate gate.
+          if [ "$GITHUB_REF" != refs/heads/uberhar/hybrid-shaders ]; then
+            if [ ! -f "$HOME/.android/debug.keystore" ]; then
+              echo '::error title=Comparison signing key unavailable::The approved development signing key was not restored. No replacement key was generated.'
+              exit 1
+            fi
+            # CodexAstraUlt: Export only the public certificate, remove its temporary
+            # file on every exit, and compare the existing pin without exposing key data.
+            comparison_certificate="$(mktemp)"
+            trap 'rm -f "$comparison_certificate"' EXIT
+            if ! "$JAVA_HOME_17_X64/bin/keytool" -exportcert \
+              -keystore "$HOME/.android/debug.keystore" -storepass android \
+              -alias androiddebugkey -file "$comparison_certificate"; then
+              echo '::error title=Comparison signing key unreadable::The restored development key could not supply its public certificate. No replacement key was generated.'
+              exit 1
+            fi
+            comparison_digest="$(sha256sum "$comparison_certificate" | cut -d ' ' -f 1)"
+            if [ "$comparison_digest" != "$(cat tools/uberhar/development-certificate.sha256)" ]; then
+              echo '::error title=Comparison signing key mismatch::The restored development key does not match the approved certificate. The pinned certificate and final APK gate remain unchanged.'
+              exit 1
+            fi
+            rm -f "$comparison_certificate"
+            trap - EXIT
+          fi
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            "$JAVA_HOME_17_X64/bin/keytool" -genkeypair -noprompt \
+              -keystore "$HOME/.android/debug.keystore" -storepass android \
+              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=Uberhar Development,O=Uberhar,C=US"
+          fi
+

@@ -1,3 +1,19 @@
+<!-- CodexAstraUlt-2: Map the .59 signing repair independently of the renderer diagnostics. -->
+## 0.1.59 signing recovery
+
+- `tools/uberhar/prepare_signing_key.py`: prefer the encrypted repository secret,
+  otherwise validate the existing cache; require the pinned certificate and a
+  matching usable private key before atomic installation. Never generate a key.
+- `tools/uberhar/test_signing_preflight.py`: real disposable Java keystores cover
+  recovery, rejection, mismatched private keys, permissions and secret handling.
+- `.github/workflows/uberhar-alpha.yml`: run signing preflight before compiler
+  setup, sourcing new tools from the trusted base for historical comparison PRs;
+  preserve application-head checkout, job trust and final APK/publication gates.
+- [Signing recovery](UBERHAR_SIGNING_RECOVERY.md): failure evidence, operator
+  recovery procedure and the unresolved original-key requirement.
+
+---
+
 <!-- CodexAstraUlt-2: Map complete pass accounting to all producers and its offline interpretation. -->
 ## 0.1.59 render-pass diagnostics
 

@@ -121,6 +121,59 @@ jobs:
           echo "UBERHAR_VERSION=$UBERHAR_VERSION" >> "$GITHUB_ENV"
           python3 tools/uberhar/test_manifest.py
 
+      # CodexAstraUlt-2: Historical comparison heads lack these new tools. Read
+      # them from the immutable trusted PR base without changing the app checkout.
+      - name: Read trusted signing tools for comparison PRs
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .uberhar-signing-tools
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            tools/uberhar/prepare_signing_key.py
+            tools/uberhar/test_signing_preflight.py
+
+      # CodexAstraUlt-2: Verify the existing approved private key before costly
+      # compiler setup; a missing cache must never generate an incompatible key.
+      - name: Test signing preflight
+        env:
+          UBERHAR_SIGNING_TOOL_ROOT: ${{ github.event_name == 'pull_request' && '.uberhar-signing-tools' || '.' }}
+        run: python3 "$UBERHAR_SIGNING_TOOL_ROOT/tools/uberhar/test_signing_preflight.py"
+
+      - name: Reuse development signing key when available
+        # CodexAstraUlt: Preserve inherited main-branch cache saving only on main.
+        if: github.ref == 'refs/heads/uberhar/hybrid-shaders'
+        uses: actions/cache@v5
+        with:
+          path: ~/.android/debug.keystore
+          key: uberhar-development-signing-v1
+
+      # CodexAstraUlt: Comparison jobs only restore the existing cache; they do not
+      # create a private-key cache or artifact. A missing/evicted key still fails closed.
+      - name: Restore existing comparison signing key
+        if: github.ref != 'refs/heads/uberhar/hybrid-shaders'
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.android/debug.keystore
+          key: uberhar-development-signing-v1
+
+      # CodexAstraUlt-2: An encrypted repository secret is durable input; keep
+      # the existing cache as a fallback and the final APK certificate gate intact.
+      - name: Prepare approved signing key
+        env:
+          UBERHAR_SIGNING_KEYSTORE_B64: ${{ secrets.UBERHAR_SIGNING_KEYSTORE_B64 }}
+          UBERHAR_SIGNING_TOOL_ROOT: ${{ github.event_name == 'pull_request' && '.uberhar-signing-tools' || '.' }}
+        run: |
+          python3 "$UBERHAR_SIGNING_TOOL_ROOT/tools/uberhar/prepare_signing_key.py" \
+            --keystore "$HOME/.android/debug.keystore" \
+            --certificate-pin tools/uberhar/development-certificate.sha256 \
+            --keytool "$JAVA_HOME_17_X64/bin/keytool"
+
+      # CodexAstraUlt-2: Signing identity is now checked before this compilation.
       # CodexAstraLocal: Execute the real overlay lifecycle methods before signing
       # or building. Pin the official compiler archive before extraction; this
       # modeled Handler regression complements Android compilation and unit tests.
@@ -166,61 +219,6 @@ jobs:
           restore-keys: |
             uberhar-android-v1-
             baseline-android-v1-
-
-      - name: Reuse development signing key when available
-        # CodexAstraUlt: Preserve inherited main-branch cache saving only on main.
-        if: github.ref == 'refs/heads/uberhar/hybrid-shaders'
-        uses: actions/cache@v5
-        with:
-          path: ~/.android/debug.keystore
-          key: uberhar-development-signing-v1
-
-      # CodexAstraUlt: Comparison jobs only restore the existing cache; they do not
-      # create a private-key cache or artifact. A missing/evicted key still fails closed.
-      - name: Restore existing comparison signing key
-        if: github.ref != 'refs/heads/uberhar/hybrid-shaders'
-        uses: actions/cache/restore@v5
-        with:
-          path: ~/.android/debug.keystore
-          key: uberhar-development-signing-v1
-
-      # AstraEH: Use an explicit key path; AGP's implicit debug-key location was not cached.
-      # This development key is not a durable release-signing setup; see UBERHAR.md.
-      - name: Prepare development signing key
-        run: |
-          mkdir -p "$HOME/.android"
-          # CodexAstraUlt: Extend the existing comparison preflight to PR merge refs;
-          # only main retains inherited key generation. Every comparison must restore
-          # the approved key and pass the retained final APK certificate gate.
-          if [ "$GITHUB_REF" != refs/heads/uberhar/hybrid-shaders ]; then
-            if [ ! -f "$HOME/.android/debug.keystore" ]; then
-              echo '::error title=Comparison signing key unavailable::The approved development signing key was not restored. No replacement key was generated.'
-              exit 1
-            fi
-            # CodexAstraUlt: Export only the public certificate, remove its temporary
-            # file on every exit, and compare the existing pin without exposing key data.
-            comparison_certificate="$(mktemp)"
-            trap 'rm -f "$comparison_certificate"' EXIT
-            if ! "$JAVA_HOME_17_X64/bin/keytool" -exportcert \
-              -keystore "$HOME/.android/debug.keystore" -storepass android \
-              -alias androiddebugkey -file "$comparison_certificate"; then
-              echo '::error title=Comparison signing key unreadable::The restored development key could not supply its public certificate. No replacement key was generated.'
-              exit 1
-            fi
-            comparison_digest="$(sha256sum "$comparison_certificate" | cut -d ' ' -f 1)"
-            if [ "$comparison_digest" != "$(cat tools/uberhar/development-certificate.sha256)" ]; then
-              echo '::error title=Comparison signing key mismatch::The restored development key does not match the approved certificate. The pinned certificate and final APK gate remain unchanged.'
-              exit 1
-            fi
-            rm -f "$comparison_certificate"
-            trap - EXIT
-          fi
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            "$JAVA_HOME_17_X64/bin/keytool" -genkeypair -noprompt \
-              -keystore "$HOME/.android/debug.keystore" -storepass android \
-              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-              -validity 10000 -dname "CN=Uberhar Development,O=Uberhar,C=US"
-          fi
 
       - name: Install build tools
         # CodexAstraLocal: Execute the production ARM64 return/ABI contract under
@@ -293,7 +291,8 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_17_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           export NDK_CCACHE="$(command -v ccache)"
-          # AstraEH: Make release-flavor signing use the exact key restored/generated above.
+          # AstraEH: Make release-flavor signing use the exact key prepared above.
+          # CodexAstraUlt-2: Preparation now verifies the original key; it never generates one.
           export ANDROID_KEYSTORE_FILE="$HOME/.android/debug.keystore"
           export ANDROID_KEYSTORE_PASS=android
           export ANDROID_KEY_ALIAS=androiddebugkey
