@@ -56,6 +56,8 @@ def main():
     try:
         read(Path(__file__).resolve())
         read(source_root/'src/video_core/renderer_vulkan/uberhar_pass_union.h')
+        # CodexAstraUlt-2: Include real fixed counters in the observer-OFF fixture.
+        read(source_root/'src/video_core/renderer_vulkan/uberhar_pass_counters.h')
         read(source_root/'src/video_core/uberhar_owned_vertex_upload.h')
         fixture=read(HERE/'test_vulkan_stream_order.cpp')
         stream=read(source_root/'src/video_core/renderer_vulkan/vk_stream_buffer.cpp')
@@ -67,6 +69,9 @@ def main():
         # CodexAstraLocal: Shared scheduler extracts remain complete after packet observer retirement.
         render=read(source_root/'src/video_core/renderer_vulkan/vk_render_manager.cpp')
         render_header=read(source_root/'src/video_core/renderer_vulkan/vk_render_manager.h')
+        (output/'pass-counter-hooks.inc').write_text('\n'.join(function(render_header, sig) for sig in [
+            '    void RecordPassBegin(', '    void RecordPassEnd(',
+            '    void RecordPassDraw(', '    void RecordComputeDispatch(']))
         pipeline=read(source_root/'src/video_core/renderer_vulkan/vk_pipeline_cache.cpp')
         raster=read(source_root/'src/video_core/renderer_vulkan/vk_rasterizer.cpp')
         # CodexAstraLocal: The unchanged Draw setup now checks actual storage

@@ -165,6 +165,11 @@ RasterizerVulkan::RasterizerVulkan(Memory::MemorySystem& memory, Pica::PicaCore&
 
 RasterizerVulkan::~RasterizerVulkan() {
     ReportWorkReduction(true);
+    // CodexAstraUlt-2 TEST-ONLY LOG: Retain queued teardown work as a partial
+    // interval, never another frame. Remove after render-pass qualification.
+    const auto pass_activity = Common::UberharActivity::Capture();
+    renderpass_cache.FinalizePassCounters(pass_activity.presents, pica.command_lists_submitted,
+                                         pass_activity.run, pipeline_cache.GetProgramID());
     // CodexAstraLocal TEST-ONLY LOG: Preserve the final incomplete callback
     // window without inventing another presented frame. Remove with the census.
     if (pica.frame_census && pica.frame_census->Enabled()) {
@@ -289,6 +294,12 @@ void RasterizerVulkan::TickFrame() {
     // CodexAstraLocal TEST-ONLY LOG: Reuse the ordinary owner frame boundary;
     // timestamp resolution never flushes or waits for unfinished GPU work.
     renderpass_cache.PollDiagnostics();
+    // CodexAstraUlt-2 TEST-ONLY LOG: Pair every queued-pass interval with this
+    // existing drained callback, even with census/timestamps OFF. Remove after
+    // pass-cost qualification; top-screen swaps are a separate denominator.
+    const auto pass_activity = Common::UberharActivity::Capture();
+    renderpass_cache.FinishPassFrame(pass_activity.presents, pica.command_lists_submitted,
+                                     pass_activity.run, pipeline_cache.GetProgramID());
     // CodexAstraLocal TEST-ONLY LOG: Finish on the existing drained owner
     // boundary. Callback, command-list and game-submission identities are distinct.
     // Remove this hook with the census after workload attribution is qualified.
@@ -905,6 +916,9 @@ bool RasterizerVulkan::AccelerateDrawBatchInternal(bool is_indexed) {
                     draw(cmdbuf);
                     evidence.Recorded();
                 });
+                // CodexAstraUlt-2 TEST-ONLY LOG: Count this captured enqueue once,
+                // before the optional observer can fail; remove after qualification.
+                renderpass_cache.RecordPassDraw(PassCounters::Kind::Framebuffer);
                 // CodexAstraLocal TEST-ONLY LOG: Associate sampled passes with actual draws;
                 // remove with the GPU-cost comparison, preserving capture ownership.
                 renderpass_cache.RecordDiagnosticDraw(
@@ -921,6 +935,9 @@ bool RasterizerVulkan::AccelerateDrawBatchInternal(bool is_indexed) {
         }
     }
     scheduler.Record(draw);
+    // CodexAstraUlt-2 TEST-ONLY LOG: Count the accepted draw before an optional
+    // observer enqueue can fail; remove after pass qualification.
+    renderpass_cache.RecordPassDraw(PassCounters::Kind::Framebuffer);
     // CodexAstraLocal TEST-ONLY LOG: Sample fulfilled worker-side pipeline selection;
     // remove after GPU pass-cost attribution, without changing command ordering.
     renderpass_cache.RecordDiagnosticDraw(
@@ -1345,10 +1362,15 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed,
                 if (!compute_packet) {
                     ++compute_rect->geometry_rejected;
                 } else if (compute_rect->Choose(*compute_packet)) {
-                    renderpass_cache.EndRendering();
+                    // CodexAstraUlt-2 TEST-ONLY LOG: Classify the existing compute
+                    // boundary without adding one; remove after pass qualification.
+                    renderpass_cache.EndRendering(PassEndReason::Compute);
                     timing_slot = compute_rect->ReserveSample(true, compute_packet->PixelCount());
                     compute_rect->BeginSample(timing_slot);
                     compute_rect->Draw(surface, *compute_packet);
+                    // CodexAstraUlt-2 TEST-ONLY LOG: The rectangle dispatch has
+                    // been queued; remove this counter after pass qualification.
+                    renderpass_cache.RecordComputeDispatch(PassCounters::ComputeKind::Rectangle);
                     compute_rect->EndSample(timing_slot);
                     RecordWorkloadDraw(fb_helper, false, static_cast<u32>(vertices.size()),
                         VideoCore::FrameWorkloadCensus::Route::ComputeRectangle);
@@ -1521,7 +1543,9 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed,
     PipelineCache::CpuFragmentToken cpu_fragment_use{};
     const bool prebound = timing_slot >= 0;
     if (prebound) {
-        renderpass_cache.EndRendering();
+        // CodexAstraUlt-2 TEST-ONLY LOG: Separate selector query-reset breaks
+        // from real compute dispatches; remove after pass qualification.
+        renderpass_cache.EndRendering(PassEndReason::ComputeProbe);
         // CodexAstraLocal: Only an actual CPU draw carries this software ABI token;
         // hardware prebinding cannot request the independent CPU-fragment bank.
         pipeline_cache.BindPipeline(pipeline_info, true, cpu_bridge.ready, true, nullptr,
@@ -1673,6 +1697,9 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed,
                 }
             }
         }
+        // CodexAstraUlt-2 TEST-ONLY LOG: All CPU upload/index paths queue exactly
+        // one draw here. Count before the observer; remove after qualification.
+        renderpass_cache.RecordPassDraw(PassCounters::Kind::Framebuffer);
         // CodexAstraLocal TEST-ONLY LOG: Both CPU upload paths reach one actual draw;
         // remove this association after the GPU-cost comparison is complete.
         renderpass_cache.RecordDiagnosticDraw(

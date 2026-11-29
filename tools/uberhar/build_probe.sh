@@ -30,6 +30,11 @@ python3 tools/uberhar/test_frame_workload_census.py --output build/uberhar-probe
 # executable release gates; neither performs device work or changes rendering.
 cmake -DTEST_OUTPUT="$PWD/build/uberhar-probe/alpha-version" -P tools/uberhar/test_alpha_testing_version.cmake
 python3 tools/uberhar/test_gpu_pass_attribution.py --output build/uberhar-probe/gpu-pass-attribution
+# CodexAstraUlt-2: Require query-independent pass accounting and conservative log
+# interpretation before publication; retain all existing renderer/shader gates.
+python3 tools/uberhar/test_pass_counters.py --output build/uberhar-probe/pass-counters
+python3 tools/uberhar/test_pass_counter_report.py --output build/uberhar-probe/pass-counter-report
+python3 tools/uberhar/test_render_pass_analysis.py
 # CodexAstraLocal: Preserve the new installer bounds/transaction failures in CI.
 # Crypto-backed reader/finalization controls use the separate pinned-dependency step.
 python3 tools/uberhar/test_installer_security.py

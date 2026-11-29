@@ -11,6 +11,7 @@
 #include "common/math_util.h"
 #include "video_core/renderer_vulkan/vk_common.h"
 #include "video_core/renderer_vulkan/uberhar_pass_union.h"
+#include "video_core/renderer_vulkan/uberhar_pass_counters.h" // CodexAstraUlt-2: Query-free pass census.
 
 namespace VideoCore {
 enum class PixelFormat : u32;
@@ -25,7 +26,13 @@ class PipelineCache;
 
 // CodexAstraLocal TEST-ONLY LOG: Count existing boundaries without changing them;
 // remove after attachment/pass-cost qualification. Feedback counts requests too.
-enum class PassEndReason : u32 { Explicit, PassChange, Submission, Feedback, Count };
+// CodexAstraUlt-2: Preserve the first four historical reason IDs; distinguish
+// resource work and the selector's own probe from actual compute dispatches.
+enum class PassEndReason : u32 {
+    Explicit, PassChange, Submission, Feedback, Transfer, Compute, ComputeProbe,
+    Presentation, Clear, Shutdown, Count
+};
+static_assert(static_cast<std::size_t>(PassEndReason::Count) == PassCounters::EndReasonCount);
 
 struct RenderPass {
     vk::Framebuffer framebuffer;
@@ -70,6 +77,25 @@ public:
     // frame/teardown boundary; remove after pass/submission costs are qualified.
     void PollDiagnostics(bool final = false) noexcept;
 
+    // CodexAstraUlt-2 TEST-ONLY LOG: Count only after a real enqueue, on the
+    // existing owner thread. Remove these hooks after pass-boundary qualification.
+    // Direct presentation/clear paths share this census, never its GPU queries.
+    void RecordPassBegin(PassCounters::Kind kind, u64 pixels) noexcept {
+        if (counter_enabled) pass_counters.Begin(kind, pixels);
+    }
+    void RecordPassEnd(PassCounters::Kind kind, PassEndReason reason) noexcept {
+        if (counter_enabled) pass_counters.End(kind, static_cast<std::size_t>(reason));
+    }
+    void RecordPassDraw(PassCounters::Kind kind) noexcept {
+        if (counter_enabled) pass_counters.Draw(kind);
+    }
+    void RecordComputeDispatch(PassCounters::ComputeKind kind) noexcept {
+        if (counter_enabled) pass_counters.Compute(kind);
+    }
+    void FinishPassFrame(u64 game_submissions, u64 command_lists, u64 session, u64 title_id = 0) noexcept;
+    void FinalizePassCounters(u64 game_submissions, u64 command_lists, u64 session,
+                              u64 title_id = 0) noexcept;
+
     /// Returns the renderpass associated with the color-depth format pair
     vk::RenderPass GetRenderpass(VideoCore::PixelFormat color, VideoCore::PixelFormat depth,
                                  bool is_clear);
@@ -84,6 +110,12 @@ private:
     void BeginDiagnosticPass(const RenderPass& info, bool framebuffer_pass);
     void EndDiagnosticPass();
     bool ShouldFlushPass() const;
+
+    // CodexAstraUlt-2: One bounded optional record joins counters and frame IDs;
+    // omitted records are detectable from sequence and recoverable cumulative totals.
+    void ReportPassCounters(bool final) noexcept;
+    void UpdatePassCounterIdentity(u64 game_submissions, u64 command_lists, u64 session,
+                                   u64 title_id) noexcept;
 
 private:
     const Instance& instance;
@@ -102,6 +134,15 @@ private:
     // area, so containment cannot invent or erase a driver submission boundary.
     RenderPass last_requested_pass{};
     u32 num_draws{};
+    // CodexAstraUlt-2 TEST-ONLY LOG: No per-draw clock or atomic. Counter setup
+    // precedes the optional timestamp observer's early return; remove on qualification.
+    bool counter_enabled{}, counter_finalized{}, counter_identity_set{};
+    PassCounters pass_counters{};
+    PassCounters::Kind counter_managed_kind{PassCounters::Kind::Framebuffer};
+    u64 counter_stream{}, counter_sequence{}, counter_session{}, counter_title{};
+    u64 counter_submissions{}, counter_command_lists{}, counter_discontinuities{};
+    u64 counter_callback_submissions{}, counter_callback_command_lists{};
+    std::chrono::steady_clock::time_point counter_next_report{};
     // CodexAstraLocal TEST-ONLY LOG: Fixed residency and per-frame sample budget
     // bound observer cost. A pending slot is reused only after GPU completion
     // AND query availability; remove with the pass-cost experiment.

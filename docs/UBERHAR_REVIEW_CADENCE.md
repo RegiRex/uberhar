@@ -1,3 +1,12 @@
+<!-- CodexAstraUlt-2: Record a focused measurement/consumer review without resetting the historical whole-renderer audit cadence. -->
+**Current scoped checkpoint: [0.1.59 render-pass measurement review](UBERHAR_REVIEW_0.1.59.md).**
+The review covers all Vulkan pass-start sites, owner-thread accounting, callback
+identity, incomplete work, optional delivery and conservative offline analysis.
+It does not establish a pass-count bottleneck, hardware improvement or a fresh
+audit of the entire renderer. Hosted delivery and owner testing remain separate.
+
+---
+
 <!-- CodexAstraLocal: Record independent .58 integration/consumer review without inventing a whole-history audit. -->
 **Current scoped checkpoint: [0.1.58 integration review](UBERHAR_REVIEW_0.1.58.md).**
 The review covers CPU recipes/result ownership, packed transport, conservative

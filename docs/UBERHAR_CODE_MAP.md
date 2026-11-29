@@ -1,3 +1,17 @@
+<!-- CodexAstraUlt-2: Map complete pass accounting to all producers and its offline interpretation. -->
+## 0.1.59 render-pass diagnostics
+
+- Vulkan `uberhar_pass_counters.h` and render manager: bounded owner-thread queued
+  command counters, callback distributions, lifecycle and boundary classification.
+- Vulkan rasterizer, texture runtime, blit helper and presentation renderer:
+  post-enqueue hooks covering managed/direct passes and graphics/compute work.
+- `tools/uberhar/analyze_render_passes.py`: explicitly scoped interval analysis,
+  with cumulative recovery and missing/partial-record qualification.
+- [Measurement contract](UBERHAR_RENDER_PASS_DIAGNOSTICS.md): field definitions,
+  capture guidance, limitations and removable diagnostic ownership.
+
+---
+
 <!-- CodexAstraLocal: Map .58 logical changes to actual consumers; preserve older attribution below. -->
 ## 0.1.58 additions and repairs
 

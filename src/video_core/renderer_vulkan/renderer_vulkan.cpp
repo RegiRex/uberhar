@@ -218,7 +218,9 @@ void RendererVulkan::PrepareDraw(Frame* frame, const Layout::FramebufferLayout& 
                                      sampler);
     }
 
-    renderpass_cache.EndRendering();
+    // CodexAstraUlt-2 TEST-ONLY LOG: Label the existing presentation boundary;
+    // remove after pass qualification without changing command ordering.
+    renderpass_cache.EndRendering(PassEndReason::Presentation);
     scheduler.Record([this, layout, frame, present_set,
                       renderpass = main_present_window.Renderpass(),
                       index = current_pipeline](vk::CommandBuffer cmdbuf) {
@@ -257,6 +259,11 @@ void RendererVulkan::PrepareDraw(Frame* frame, const Layout::FramebufferLayout& 
         cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, present_pipelines[index]);
         cmdbuf.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, layout, 0, present_set, {});
     });
+    // CodexAstraUlt-2 TEST-ONLY LOG: This direct pass bypasses RenderManager;
+    // count each queued window/screenshot pass, not each display refresh.
+    // Remove after pass qualification; area is not measured shaded pixels.
+    renderpass_cache.RecordPassBegin(PassCounters::Kind::Presentation,
+                                     u64{frame->width} * frame->height);
 }
 
 void RendererVulkan::RenderToWindow(PresentWindow& window, const Layout::FramebufferLayout& layout,
@@ -709,7 +716,9 @@ void RendererVulkan::FillScreen(Common::Vec3<u8> color, const TextureInfo& textu
             },
     };
 
-    renderpass_cache.EndRendering();
+    // CodexAstraUlt-2 TEST-ONLY LOG: This is a transfer clear, not an extra
+    // render pass; retain the distinction until pass qualification completes.
+    renderpass_cache.EndRendering(PassEndReason::Clear);
     scheduler.Record([image = texture.image, clear_color](vk::CommandBuffer cmdbuf) {
         const vk::ImageSubresourceRange range = {
             .aspectMask = vk::ImageAspectFlagBits::eColor,
@@ -838,6 +847,9 @@ void RendererVulkan::DrawSingleScreen(u32 screen_id, float x, float y, float w, 
         cmdbuf.bindVertexBuffers(0, vertex_buffer.Handle(), {0});
         cmdbuf.draw(4, 1, first_vertex, 0);
     });
+    // CodexAstraUlt-2 TEST-ONLY LOG: Count actual presentation draws; remove
+    // after pass qualification, retaining the existing dirty-state update.
+    renderpass_cache.RecordPassDraw(PassCounters::Kind::Presentation);
     // AstraEH: Presentation shares this scheduler and overwrites fragment constants.
     scheduler.MakeDirty(StateFlags::FragmentConstants);
 }
@@ -913,6 +925,9 @@ void RendererVulkan::DrawSingleScreenStereo(u32 screen_id_l, u32 screen_id_r, fl
         cmdbuf.bindVertexBuffers(0, vertex_buffer.Handle(), {0});
         cmdbuf.draw(4, 1, first_vertex, 0);
     });
+    // CodexAstraUlt-2 TEST-ONLY LOG: Stereo composition is one queued draw here;
+    // remove after pass qualification, without inferring guest eye passes.
+    renderpass_cache.RecordPassDraw(PassCounters::Kind::Presentation);
     // AstraEH: Presentation shares this scheduler and overwrites fragment constants.
     scheduler.MakeDirty(StateFlags::FragmentConstants);
 }
@@ -1090,6 +1105,9 @@ void RendererVulkan::DrawScreens(Frame* frame, const Layout::FramebufferLayout& 
     DrawCursor(layout);
 
     scheduler.Record([](vk::CommandBuffer cmdbuf) { cmdbuf.endRenderPass(); });
+    // CodexAstraUlt-2 TEST-ONLY LOG: Close the directly queued presentation
+    // pass in the accounting only; remove after pass qualification.
+    renderpass_cache.RecordPassEnd(PassCounters::Kind::Presentation, PassEndReason::Presentation);
 }
 
 void RendererVulkan::DrawCursor(const Layout::FramebufferLayout& layout) {
@@ -1150,6 +1168,9 @@ void RendererVulkan::DrawCursor(const Layout::FramebufferLayout& layout) {
         const u32 first_vertex = static_cast<u32>(offset) / (sizeof(float) * 2);
         cmdbuf.draw(12, 1, first_vertex, 0);
     });
+    // CodexAstraUlt-2 TEST-ONLY LOG: Include a visible cursor's queued draw;
+    // remove after pass qualification. Hidden cursors return before this hook.
+    renderpass_cache.RecordPassDraw(PassCounters::Kind::Presentation);
 }
 
 void RendererVulkan::SwapBuffers() {

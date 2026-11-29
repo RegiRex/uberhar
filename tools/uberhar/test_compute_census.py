@@ -56,6 +56,11 @@ def main():
     cpp = read('vk_compute_rect.cpp')
     rasterizer_header = read('vk_rasterizer.h')
     rasterizer = read('vk_rasterizer.cpp')
+    # CodexAstraUlt-2: Exercise the production end-reason identity at the existing
+    # compute boundary; the recorder must not erase diagnostic argument changes.
+    pass_header = read('vk_render_manager.h')
+    pass_reason = block(pass_header, 'enum class PassEndReason') + ';\n'
+    read('uberhar_pass_counters.h')
     # CodexAstraLocal: The extracted Draw uses the real resolved-format write predicate.
     pipeline = read('vk_graphics_pipeline.h')
     depth_predicate = block(pipeline, '[[nodiscard]] bool IsDepthWriteEnabled()')
@@ -93,6 +98,11 @@ def main():
     boundary = draw.index('    // Update scissor uniforms')
     prefix = draw[draw.index('{') + 1:boundary]
     assert admission in prefix
+    # CodexAstraUlt-2: The new coverage hook is after the real dispatch enqueue;
+    # a refused candidate must not publish a successful-compute observation.
+    dispatch_hook = 'renderpass_cache.RecordComputeDispatch(PassCounters::ComputeKind::Rectangle);'
+    assert prefix.count(dispatch_hook) == 1
+    assert prefix.index('compute_rect->Draw(surface, *compute_packet);') < prefix.index(dispatch_hook)
     for call in ('SyncTextureUnits(', 'SyncUtilityTextures(', 'UseFragmentShader(',
                  'UploadUniforms(', 'BindPipeline(', 'stream_buffer.Map(', 'cmdbuf.draw('):
         assert call not in prefix and call in draw[boundary:], call
@@ -131,6 +141,7 @@ def main():
     policy += block(profile.read_text(), 'constexpr bool UsesAutomaticCompute(') + '\n'
     policy += block(profile.read_text(), 'constexpr bool AllowsComputeRendering(') + '\n'
     policy += '\n}\n'
+    policy += '\nnamespace Vulkan {\n' + pass_reason + '\n}\n'
     fixture = Path(__file__).with_suffix('.cpp').resolve()
     inputs[str(fixture)] = hashlib.sha256(fixture.read_bytes()).hexdigest()
     inputs[str(Path(__file__).resolve())] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
@@ -140,6 +151,13 @@ def main():
     preflight_defects = {}
     if args.mutants:
         variants += [
+            # CodexAstraUlt-2: These controls must reach their exact runtime
+            # assertions; losing a counter or reason is not a compile-failure pass.
+            ('missing-dispatch-accounting', helper, prefix.replace(dispatch_hook, ''), observe, report,
+             'compute dispatch accounting follows successful enqueue'),
+            ('wrong-compute-end-reason', helper,
+             prefix.replace('EndRendering(PassEndReason::Compute)', 'EndRendering(PassEndReason::Explicit)'),
+             observe, report, 'compute dispatch has compute end reason'),
             ('drop-zero-mask', helper.replace('auto& counts = mask < Bins', 'if (mask == 0) return;\n        auto& counts = mask < Bins'), prefix, observe, report, 'joint populations include mask zero'),
             ('no-consume-reset', helper.replace('bins[mask] = {};', '(void)mask;'), prefix, observe, report, 'consume resets interval'),
             ('wrong-six-count', helper, prefix.replace(observation, 'ObserveState(compute_state.raw_rejections, 6)'), observe, report, 'callsite observes actual batch once'),

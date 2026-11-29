@@ -29,6 +29,9 @@ def main():
     header = source.with_suffix('.h')
     eye = root / 'src/video_core/renderer_vulkan/uberhar_eye_policy.h'
     union = root / 'src/video_core/renderer_vulkan/uberhar_pass_union.h'
+    # CodexAstraUlt-2: Counter implementation and owner hooks are real production
+    # inputs; recording endpoints must not silently stub their accounting away.
+    counters = root / 'src/video_core/renderer_vulkan/uberhar_pass_counters.h'
     fixture = Path(__file__).with_suffix('.cpp')
     text, declarations = source.read_text(), header.read_text()
     enum = re.search(r'enum class PassEndReason[^;]+;', declarations)
@@ -42,7 +45,10 @@ def main():
         'void RenderManager::BeginRendering(const RenderPass& new_pass,',
         'void RenderManager::EndRendering(PassEndReason reason)',
     ])
-    inputs = [source, header, eye, union, fixture, Path(__file__).resolve(),
+    hooks = '\n'.join(function(declarations, signature) for signature in [
+        '    void RecordPassBegin(', '    void RecordPassEnd(',
+        '    void RecordPassDraw(', '    void RecordComputeDispatch('])
+    inputs = [source, header, eye, union, counters, fixture, Path(__file__).resolve(),
               root / 'src/common/math_util.h', root / 'tools/uberhar/test_ready_cpu_fragments.py']
     hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
     proof = {'author': 'CodexAstraLocal', 'inputs': hashes, 'runs': [], 'status': 'running'}
@@ -76,6 +82,7 @@ def main():
             directory = out / name
             directory.mkdir()
             (directory / 'actual_pass_types.inc').write_text(types)
+            (directory / 'actual_pass_counter_hooks.inc').write_text(hooks)
             (directory / 'actual_pass_methods.inc').write_text(body)
             shadow = directory / 'video_core/renderer_vulkan/uberhar_eye_policy.h'
             shadow.parent.mkdir(parents=True)

@@ -1,3 +1,22 @@
+<!-- CodexAstraUlt-2: Track the authorized diagnostic candidate without claiming an APK or device result before its gates. -->
+## 0.1.59 — complete Vulkan pass accounting
+
+Implementation complete from published .58: count all Vulkan pass-start sites,
+match totals to explicit callback and top-screen-swap boundaries, classify why
+managed passes end, and distinguish graphics from utility/Combo compute work.
+Fixed-size counters run independently of detailed GPU timestamp sampling and the
+verbose workload census. Rendering policies and application identity are retained.
+
+Focused host regressions pass for counters, actual report formatting/lifecycle,
+pass boundaries, command ordering, GPU attribution, compute/draw accounting,
+readback recovery and the log analyzer, including deliberate defect controls.
+The existing hosted shader/Android/signing/publication gates remain required.
+No local ARM64 build or device performance result is claimed. The owner will test
+the resulting APK; instrumentation does not establish a speed improvement.
+See [measurement contract](UBERHAR_RENDER_PASS_DIAGNOSTICS.md).
+
+---
+
 <!-- CodexAstraLocal: .58 source checkpoint; local contracts and publication/device gates are distinct. -->
 ## 0.1.58 — reconciled CPU work reduction and diagnostic comparability
 

@@ -18,6 +18,7 @@
 #include "common/vector_math.h"
 #include "video_core/renderer_vulkan/uberhar_compute_rect.h"
 #include "video_core/renderer_vulkan/uberhar_compute_census.h"
+#include "video_core/renderer_vulkan/uberhar_pass_counters.h" // CodexAstraUlt-2: Actual dispatch-kind identity.
 #include "video_core/uberhar_cpu_clip_reject.h" // CodexAstraLocal: Real default-OFF adjacent Draw policy.
 #include "video_core/uberhar_frame_workload_census.h" // CodexAstraLocal: Actual route enum at the new recording endpoint.
 #include "policy.inc"
@@ -220,7 +221,21 @@ struct Fixture {
         workload_indexed = indexed;
         workload_route = route;
     }
-    struct { unsigned ended{}; void EndRendering() { ++ended; } } renderpass_cache;
+    // CodexAstraUlt-2: Preserve the real reason argument without inventing a GPU
+    // command; this adapter still counts the unchanged explicit boundary once.
+    struct {
+        unsigned ended{};
+        unsigned rectangle_dispatches{};
+        PassEndReason last_reason{PassEndReason::Explicit};
+        void EndRendering(PassEndReason reason = PassEndReason::Explicit) {
+            ++ended;
+            last_reason = reason;
+        }
+        void RecordComputeDispatch(PassCounters::ComputeKind kind) {
+            Check(kind == PassCounters::ComputeKind::Rectangle, "rectangle dispatch category");
+            ++rectangle_dispatches;
+        }
+    } renderpass_cache;
     void EmptyBatch() {
 #include "empty.inc"
         ++nonempty_calls;
@@ -329,6 +344,12 @@ void TestAdmission() {
         Check(drawn == !failure && f.owned.compute_draws == !failure && f.owned.native_draws == bool(failure), "format and geometry gates unchanged");
         Check(f.owned.considered == 1 && f.owned.state_census.Consume({0x180,0x1a2}).admitted_draws == 1, "mask zero does not claim geometry or format");
         Check(f.renderpass_cache.ended == !failure && f.owned.begins == !failure && f.owned.ends == !failure, "compute command boundaries unchanged");
+        // CodexAstraUlt-2: Count only admitted queued work, and preserve the
+        // existing boundary's actual cause independently of sampled GPU timing.
+        Check(f.renderpass_cache.rectangle_dispatches == !failure,
+              "compute dispatch accounting follows successful enqueue");
+        Check(failure || f.renderpass_cache.last_reason == PassEndReason::Compute,
+              "compute dispatch has compute end reason");
         Check(f.workload_draws == !failure && (failure ||
                   (f.workload_vertices == 6 && !f.workload_indexed &&
                    f.workload_route == VideoCore::FrameWorkloadCensus::Route::ComputeRectangle)),

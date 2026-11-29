@@ -349,7 +349,9 @@ bool TextureRuntime::Reinterpret(Surface& source, Surface& dest,
 }
 
 bool TextureRuntime::ClearTexture(Surface& surface, const VideoCore::TextureClear& clear) {
-    renderpass_cache.EndRendering();
+    // CodexAstraUlt-2 TEST-ONLY LOG: A clear can end a pass without itself
+    // starting one; remove this reason tag after pass qualification.
+    renderpass_cache.EndRendering(PassEndReason::Clear);
 
     const RecordParams params = {
         .aspect = surface.Aspect(),
@@ -495,11 +497,19 @@ void TextureRuntime::ClearTextureWithRenderpass(Surface& surface,
         cmdbuf.pipelineBarrier(pipeline_flags, params.pipeline_flags,
                                vk::DependencyFlagBits::eByRegion, {}, {}, post_barrier);
     });
+    // CodexAstraUlt-2 TEST-ONLY LOG: This partial-clear fallback queues a full
+    // begin/end pair outside RenderManager; remove after pass qualification.
+    // Render-area pixels are extent accounting, not measured memory traffic.
+    renderpass_cache.RecordPassBegin(PassCounters::Kind::Clear,
+                                     u64{clear.texture_rect.GetWidth()} * clear.texture_rect.GetHeight());
+    renderpass_cache.RecordPassEnd(PassCounters::Kind::Clear, PassEndReason::Clear);
 }
 
 bool TextureRuntime::CopyTextures(Surface& source, Surface& dest,
                                   std::span<const VideoCore::TextureCopy> copies) {
-    renderpass_cache.EndRendering();
+    // CodexAstraUlt-2 TEST-ONLY LOG: Preserve the copy's existing boundary and
+    // classify its cause; remove after pass qualification.
+    renderpass_cache.EndRendering(PassEndReason::Transfer);
 
     const RecordParams params = {
         .aspect = source.Aspect(),
@@ -607,7 +617,9 @@ bool TextureRuntime::BlitTextures(Surface& source, Surface& dest,
         return blit_helper.BlitDepthStencil(source, dest, blit);
     }
 
-    renderpass_cache.EndRendering();
+    // CodexAstraUlt-2 TEST-ONLY LOG: Transfer blits differ from utility graphics
+    // passes; remove this cause tag after pass qualification.
+    renderpass_cache.EndRendering(PassEndReason::Transfer);
 
     const RecordParams params = {
         .aspect = source.Aspect(),
@@ -715,7 +727,9 @@ void TextureRuntime::GenerateMipmaps(Surface& surface) {
         return;
     }
 
-    renderpass_cache.EndRendering();
+    // CodexAstraUlt-2 TEST-ONLY LOG: Mipmap transfers retain their real pass
+    // boundary; remove the tag after pass qualification.
+    renderpass_cache.EndRendering(PassEndReason::Transfer);
 
     auto [width, height] = surface.RealExtent();
     const u32 levels = surface.levels;
@@ -870,7 +884,9 @@ Surface::Surface(TextureRuntime& runtime_, const VideoCore::SurfaceBase& surface
 
 void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
                      const VideoCore::StagingData& staging) {
-    runtime.renderpass_cache.EndRendering();
+    // CodexAstraUlt-2 TEST-ONLY LOG: Attribute uploads without adding a split;
+    // remove this tag after pass qualification.
+    runtime.renderpass_cache.EndRendering(PassEndReason::Transfer);
 
     const RecordParams params = {
         .aspect = Aspect(),
@@ -1039,7 +1055,9 @@ void Surface::Download(const VideoCore::BufferTextureCopy& download,
         runtime.download_buffer.Commit(staging.size);
     };
 
-    runtime.renderpass_cache.EndRendering();
+    // CodexAstraUlt-2 TEST-ONLY LOG: Separate the existing download boundary
+    // from feedback copies; remove this tag after pass qualification.
+    runtime.renderpass_cache.EndRendering(PassEndReason::Transfer);
 
     if (pixel_format == PixelFormat::D24S8) {
         runtime.blit_helper.DepthToBuffer(*this, runtime.download_buffer.Handle(), download);

@@ -26,6 +26,12 @@ def main() -> None:
     parser.add_argument("--sanitize", action="store_true")
     args = parser.parse_args()
     source = args.source.read_text()
+    # CodexAstraUlt-2: Keep transfer end-reason tagging source-derived while the
+    # scheduler remains a fault-injection endpoint, not a Vulkan implementation.
+    pass_header = args.source.with_name('vk_render_manager.h').read_text()
+    pass_reason = re.search(r'enum class PassEndReason[^;]+;', pass_header)
+    if pass_reason is None:
+        raise RuntimeError('Render-pass reason declaration changed')
     download = extract(source, "void Surface::Download(")
     debug = extract(source, "DebugScope::~DebugScope()")
     # CodexAstraUlt-2: Omit Vulkan payload construction, preserving its one Record
@@ -56,6 +62,8 @@ struct StagingData { unsigned size{64}; };
 struct TextureBlit {};
 }
 namespace Vulkan {
+using u32 = unsigned;
+// CodexAstraUlt-2 UBERHAR_PASS_REASON
 struct Scheduler {
     VideoCore::ShaderFailureState failure;
     std::string fail_at;
@@ -73,7 +81,11 @@ struct Scheduler {
 };
 struct RenderManager {
     Scheduler& scheduler;
-    void EndRendering() { scheduler.Visit("begin"); }
+    PassEndReason last_reason{PassEndReason::Explicit};
+    void EndRendering(PassEndReason reason = PassEndReason::Explicit) {
+        last_reason = reason;
+        scheduler.Visit("begin");
+    }
 };
 struct Buffer {
     Scheduler& scheduler;
@@ -114,6 +126,7 @@ struct DebugScope {
     ~DebugScope();
 };
 '''
+    harness = harness.replace('// CodexAstraUlt-2 UBERHAR_PASS_REASON', pass_reason.group())
     tests = r'''
 } // namespace Vulkan
 
@@ -144,6 +157,10 @@ int main() {
                 try { surface.Download({}, {}); }
                 catch (const VideoCore::ShaderRecoveryError&) { caught = true; }
                 Check(caught != succeeds, "Readback failure did not reach its caller");
+                // CodexAstraUlt-2: Tagging must describe the existing readback
+                // boundary even when its scheduler endpoint rejects the work.
+                Check(surface.runtime.renderpass_cache.last_reason == PassEndReason::Transfer,
+                      "Readback boundary lost its transfer reason");
                 const auto end = succeeds ? healthy.size() : fault + 1;
                 Check(scheduler.events == std::vector<std::string>(healthy.begin(), healthy.begin() + end),
                       "Readback continued or committed after failure");

@@ -9,6 +9,8 @@
 #include <optional>
 #include <stdexcept>
 #include <vector>
+#include "video_core/renderer_vulkan/uberhar_pass_counters.h" // CodexAstraUlt-2: Actual graphics category.
+using PassCounters = Vulkan::PassCounters;
 using u8=unsigned char; using u32=unsigned; using s32=int; using u64=unsigned long long;
 static unsigned checks{};
 static void Require(bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);}
@@ -78,9 +80,21 @@ struct RasterizerVulkan {
  // CodexAstraLocal: Sample timing itself has a separate fixture. This endpoint
  // records hook coverage without fabricating additional driver commands.
  struct PassObserver {
-  unsigned calls{};
-  template<class... T>void RecordDiagnosticDraw(T&&...){++calls;}
- }renderpass_cache;
+  // CodexAstraUlt-2: Both observations follow an actual queued draw; recording
+  // this counter cannot create commands or claim a refused candidate succeeded.
+  Scheduler& scheduler;
+  unsigned calls{}, pass_draws{};
+  bool throw_observer{};
+  template<class... T>void RecordDiagnosticDraw(T&&...){
+   ++calls;
+   if(throw_observer)throw std::runtime_error("optional pass observer failure");
+  }
+  void RecordPassDraw(PassCounters::Kind kind){
+   Require(scheduler.draws==1,"pass accounting follows actual accelerated enqueue");
+   Require(kind==PassCounters::Kind::Framebuffer,"accelerated draw is framebuffer work");
+   ++pass_draws;
+  }
+ }renderpass_cache{scheduler};
  struct {int vs_setup{};}pica;
  struct {bool preferred{};}cpu_bridge;
  struct {struct {struct {u32 binding_count{1};}vertex_layout;}state;}pipeline_info;
@@ -130,12 +144,14 @@ int main(){
      Require(accepted==(!ready_route && mode==Settings::Mode::Custom),"pending return contract unchanged");
      Require(r.scheduler.draws==0&&r.scheduler.records==0,"pending pipeline queues no draw");
      Require(r.renderpass_cache.calls==0,"refused draw adds no pass attribution");
+     Require(r.renderpass_cache.pass_draws==0,"refused draw adds no complete pass counter");
      Require(r.ready_pipeline.stamps==0,"pending pipeline publishes no optional draw use");
      Require(r.uniform_buffer.stamps==0&&r.texture_buffer.stamps==0&&r.texture_lf_buffer.stamps==0,
              "no queued draw must not stamp");
     }else{
      Require(accepted&&r.scheduler.draws==1&&r.scheduler.records==1,"one actual accelerated draw");
      Require(r.renderpass_cache.calls==1,"actual draw has exactly one attribution hook");
+     Require(r.renderpass_cache.pass_draws==1,"actual draw has exactly one complete pass counter");
      Require(r.ready_pipeline.stamps==1 && r.ready_pipeline.last==r.scheduler.CurrentTick(),
              "actual accelerated draw stamps optional pipeline once at final tick");
      for(const auto* ring:{&r.uniform_buffer,&r.texture_buffer,&r.texture_lf_buffer}){
@@ -149,6 +165,18 @@ int main(){
             "ordinary GPU vertex coverage follows real enqueue");
     ++cases;
    }
+  // CodexAstraUlt-2: The already queued command remains counted if the optional
+  // timing observer fails afterward; exception propagation itself is unchanged.
+  for(bool capture:{false,true}){
+   RasterizerVulkan r;
+   VertexCapture token{true,true,true};r.vertex_capture=capture?&token:nullptr;
+   r.renderpass_cache.throw_observer=true;
+   bool failed{};
+   try{r.AccelerateDrawBatchInternal(false);}
+   catch(const std::runtime_error& error){failed=std::string(error.what())=="optional pass observer failure";}
+   Require(failed && r.scheduler.draws==1,"observer failure follows an accepted draw");
+   Require(r.renderpass_cache.pass_draws==1,"accepted pass count survives optional observer failure");
+  }
   for(bool packet:{false,true}){
    // CodexAstraLocal: Supported graphics preserve retained CPU output on a no-target draw.
    RasterizerVulkan r;

@@ -16,10 +16,11 @@ def main():
     output=Path(tempfile.mkdtemp(prefix='run-',dir=args.output.resolve()))
     paths=[Path(__file__),ROOT/'tools/uberhar/test_cached_buffer_lifetime.py',
            ROOT/'tools/uberhar/test_cached_buffer_draw_use.cpp',
+           ROOT/'src/video_core/renderer_vulkan/uberhar_pass_counters.h',
            ROOT/'src/video_core/renderer_vulkan/vk_rasterizer.cpp']
     proof={'author':'CodexAstraLocal','status':'INCOMPLETE','inputs':{str(p):digest(p) for p in paths},'variants':[]}
     try:
-        source=paths[-1].read_text();fixture=paths[-2].read_text()
+        source=paths[-1].read_text();fixture=(ROOT/'tools/uberhar/test_cached_buffer_draw_use.cpp').read_text()
         draw=definition(source,'bool RasterizerVulkan::Draw(')
         no_target=definition(draw,'    if (!framebuffer->Handle())')
         accelerate=definition(source,'bool RasterizerVulkan::AccelerateDrawBatchInternal(')
@@ -27,6 +28,14 @@ def main():
         # CodexAstraLocal: Defects remove actual enqueue stamps or move them
         # before setup/refusal. Each must fail a specific observed branch outcome.
         variants=[('candidate',accelerate,None),
+          # CodexAstraUlt-2: Verify complete counter coverage in both real
+          # accelerated routes without weakening cached-resource assertions.
+          ('missing-capture-pass-count',replace_once(accelerate,
+           '                renderpass_cache.RecordPassDraw(PassCounters::Kind::Framebuffer);',''),
+           b'FAIL actual draw has exactly one complete pass counter\n'),
+          ('missing-ordinary-pass-count',replace_once(accelerate,
+           '\n    renderpass_cache.RecordPassDraw(PassCounters::Kind::Framebuffer);',''),
+           b'FAIL actual draw has exactly one complete pass counter\n'),
           # CodexAstraLocal: Optional owner retirement needs actual successful
           # enqueue evidence in both capture and ordinary branches as well.
           ('missing-capture-pipeline-stamp',replace_once(accelerate,
@@ -45,7 +54,7 @@ def main():
         for label,body,error in variants:
             case=output/label;case.mkdir();(case/'fixture.cpp').write_text(fixture)
             (case/'draw-use.inc').write_text(body+'\n'+marker+'\n');(case/'no-target.inc').write_text(no_target+'\n')
-            argv=[os.environ.get('CXX','c++'),'-std=c++20','-O2',str(case/'fixture.cpp'),'-o',str(case/'fixture')]
+            argv=[os.environ.get('CXX','c++'),'-std=c++20','-O2','-I'+str(ROOT/'src'),str(case/'fixture.cpp'),'-o',str(case/'fixture')]
             built=subprocess.run(argv,capture_output=True,timeout=60)
             (case/'compile.stdout').write_bytes(built.stdout);(case/'compile.stderr').write_bytes(built.stderr)
             require(built.returncode==0,'draw-use compile failed: '+built.stderr.decode()[-5000:])

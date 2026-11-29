@@ -16,6 +16,25 @@
 </head>
 <body>
 <h1>Uberhar roadmap</h1>
+<!-- CodexAstraUlt-2: Record the owner's measurement-first build request while preserving earlier milestone history. -->
+<section>
+<h2>0.1.59: measure Vulkan pass boundaries</h2>
+<p class="status"><strong>Current work: host-validated diagnostic candidate; hosted release gates next.</strong>
+The owner requested a new APK to determine whether excessive Vulkan pass splitting
+contributes to slow games. The candidate extends published 0.1.58 with complete
+queued-pass coverage and matched callback/submission identities. It preserves
+rendering and driver policies; no speed improvement is established.</p>
+<p>Next gates: focused accounting and command-order regressions, independent review,
+existing shader/Android/package/signing/publication checks, then owner tests on the
+Thor. Compare the same scenes and settings; a lower pass count alone is not proof
+of lower GPU cost. Optimize only after identifying avoidable boundaries and checking
+image correctness and frame times.</p>
+<p><a href="UBERHAR_RENDER_PASS_DIAGNOSTICS.md">Measurement contract</a> ·
+<a href="UBERHAR_PROGRESS.md">Current validation status</a> ·
+<a href="releases/0.1.59.md">Candidate notes</a></p>
+<p>Earlier checkpoints below are retained as historical evidence; they do not
+describe the current published version or authorize device actions.</p>
+</section>
 <!-- CodexAstraLocal: Replace the active bounded-batch/mode-4-pending snapshot with completed audit and host evidence; preserve the original snapshots as history below. -->
 <!-- CodexAstraLocal: Successful gated publication and compatible installation advance delivery only; retain the independent device acceptance gate. -->
 <!-- CodexAstraLocal: Advance the active candidate to evidence collection while retaining the failed correctness/speed qualification. -->

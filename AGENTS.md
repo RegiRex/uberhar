@@ -1,3 +1,18 @@
+# CURRENT — 0.1.59 render-pass measurement build
+
+<!-- CodexAstraUlt-2: The owner authorizes a new diagnostic build and will perform the game tests. -->
+Add bounded render-pass accounting to establish queued Vulkan pass starts per
+explicit callback/submission interval, including presentation and partial clears.
+Separate boundary causes, utility/Combo compute and actual draw enqueues. Keep
+counters independent of GPU timestamp sampling; preserve rendering, submission,
+shader selection, settings, saves and application identity. New comments use
+CodexAstraUlt-2; temporary diagnostics state their retirement condition.
+Run affected executable regressions, independent integration review and the
+existing Android/shader/package/signing/publication gates. Owner testing remains
+the performance/correctness qualification; no device operation is requested here.
+
+---
+
 # CURRENT — repair discovered build failures without renewed approval
 
 <!-- CodexAstraLocal: Owner explicitly authorizes repair and rebuild whenever a build failure is discovered. -->

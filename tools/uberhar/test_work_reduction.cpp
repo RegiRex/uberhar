@@ -14,6 +14,8 @@
 #include "common/math_util.h"
 #include "video_core/renderer_vulkan/uberhar_eye_policy.h"
 #include "video_core/renderer_vulkan/uberhar_pass_union.h"
+// CodexAstraUlt-2: Execute the real cheap counter beside the recorded commands.
+#include "video_core/renderer_vulkan/uberhar_pass_counters.h"
 
 namespace vk {
 using Framebuffer = u64;
@@ -102,7 +104,12 @@ struct Scheduler {
     vk::Commands commands;
     std::vector<std::function<void(vk::CommandBuffer)>> pending;
     unsigned flushes{};
-    template<class F> void Record(F&& fn) { pending.emplace_back(std::forward<F>(fn)); }
+    // CodexAstraUlt-2: Failed queue admission must not manufacture a counted pass.
+    bool reject_record{};
+    template<class F> void Record(F&& fn) {
+        if (reject_record) throw std::runtime_error("modeled queue rejection");
+        pending.emplace_back(std::forward<F>(fn));
+    }
     void Drain() {
         auto captured = std::move(pending);
         pending.clear();
@@ -134,6 +141,11 @@ struct RenderManager {
     std::array<vk::ImageAspectFlags, 2> aspects{};
     bool shadow_rendering{}, containment_eligible{}, reuse_contained_pass{true};
     bool diagnostics_enabled{true};
+    // CodexAstraUlt-2: Counters remain enabled when the timestamp observer is OFF.
+    bool counter_enabled{true};
+    PassCounters pass_counters;
+    PassCounters::Kind counter_managed_kind{PassCounters::Kind::Framebuffer};
+#include "actual_pass_counter_hooks.inc"
     u32 num_draws{};
     u64 contained_pass_reuses{}, containment_refusals{}, containment_submission_boundaries{};
     u64 union_candidates{}, union_incompatible{}, union_submission_refusals{};
@@ -301,6 +313,90 @@ void PassChecks() {
         Require(m.contained_pass_reuses == (edge == 0 || edge == 5 ? 1u : 0u), "signed/extent containment edge");
     }
 }
+// CodexAstraUlt-2: These checks execute the production Begin/End bodies with
+// timestamp diagnostics OFF and compare counters to the actual recorded commands.
+void CounterChecks() {
+    using namespace Vulkan;
+    using Kind = PassCounters::Kind;
+    using Change = PassCounters::Change;
+    const auto outer = Area(0, 0, 100, 100), inner = Area(10, 10, 20, 20);
+    const vk::Extent2D extent{1000, 1000};
+    {
+        RenderManager m;
+        m.diagnostics_enabled = false;
+        m.pass_counters.FinishFrame();
+        m.BeginRendering(outer, true, true, extent);
+        m.BeginRendering(outer, true, true, extent);
+        m.BeginRendering(inner, true, true, extent);
+        Require(m.pass_counters.Total().starts[0] == 1 && m.pass_counters.Total().draws[0] == 0,
+                "pass requests are not draw commands");
+        Require(m.pass_counters.Total().reuse == std::array<u64, 2>{1, 1},
+                "exact and contained reuse counted with timestamp observer OFF");
+        m.RecordPassDraw(Kind::Framebuffer);
+        m.pass_counters.FinishFrame();
+        Require(m.pass_counters.Frames().callbacks == 1 && m.pass_counters.Frames().max == 1 &&
+                m.pass_counters.Active() == 1, "frame snapshot does not split live managed pass");
+        m.EndRendering(PassEndReason::Transfer);
+        m.EndRendering(PassEndReason::Transfer);
+        m.scheduler.Drain();
+        Require(m.pass_counters.Total().starts[0] == m.scheduler.commands.begins.size() &&
+                m.pass_counters.Total().ends[0] == m.scheduler.commands.ends,
+                "counter starts and ends match real enqueues");
+        Require(m.pass_counters.Total().draws[0] == 1 &&
+                m.pass_counters.Total().end_reasons[static_cast<std::size_t>(PassEndReason::Transfer)] == 1,
+                "actual draw and nonempty transfer ending counted once");
+    }
+    for (const auto expected : {Change::PolicySubmission, Change::Framebuffer, Change::Renderpass,
+                               Change::ClearState, Change::AreaOnlyEligible, Change::AreaOnlyGuarded}) {
+        RenderManager m;
+        m.diagnostics_enabled = false;
+        m.reuse_contained_pass = false;
+        auto next = Area(200, 0, 100, 100);
+        bool allowed = true;
+        if (expected == Change::Framebuffer) ++next.framebuffer;
+        if (expected == Change::Renderpass) ++next.render_pass;
+        if (expected == Change::ClearState) next.clear.words[0] = 7;
+        if (expected == Change::AreaOnlyGuarded) allowed = false;
+        m.BeginRendering(outer, true, allowed, extent);
+        if (expected == Change::PolicySubmission) {
+            m.instance.flush = true;
+            m.num_draws = MinDrawsToFlush + 1;
+        }
+        m.BeginRendering(next, true, true, extent);
+        u64 classified{};
+        for (auto n : m.pass_counters.Total().changes) classified += n;
+        Require(classified == 1 && m.pass_counters.Total().changes[static_cast<std::size_t>(expected)] == 1,
+                "one primary change cause partitions each actual pass change");
+    }
+    {
+        RenderManager m;
+        m.BeginRendering(outer, false, false, extent);
+        m.RecordPassDraw(Kind::Utility);
+        m.EndRendering(PassEndReason::Presentation);
+        Require(m.pass_counters.Total().starts[1] == 1 && m.pass_counters.Total().ends[1] == 1 &&
+                m.pass_counters.Total().draws[1] == 1, "managed utility pass category");
+    }
+    {
+        RenderManager m;
+        m.counter_enabled = false;
+        m.BeginRendering(outer, true, true, extent);
+        m.RecordPassDraw(Kind::Framebuffer);
+        m.EndRendering(PassEndReason::Submission);
+        m.scheduler.Drain();
+        Require(m.scheduler.commands.begins.size() == 1 && m.scheduler.commands.ends == 1 &&
+                m.pass_counters.Total().starts[0] == 0 && m.pass_counters.Total().ends[0] == 0,
+                "disabled counter does not remove render commands");
+    }
+    {
+        RenderManager m;
+        m.scheduler.reject_record = true;
+        bool rejected{};
+        try { m.BeginRendering(outer, true, true, extent); }
+        catch (const std::runtime_error&) { rejected = true; }
+        Require(rejected && m.scheduler.pending.empty() && m.pass_counters.Total().starts[0] == 0,
+                "rejected enqueue is not a counted start");
+    }
+}
 void EyeChecks() {
     using namespace Vulkan::UnusedEyePolicy;
     const Input good{0x5000, 0x5000, 400, 240, 400, 240, {0x1000, 0x2000}, true, true,
@@ -440,7 +536,7 @@ void UnionChecks() {
 }
 int main() {
     try {
-        PassChecks(); EyeChecks(); UnionChecks();
+        PassChecks(); EyeChecks(); UnionChecks(); CounterChecks();
         std::cout << "PASS production pass containment and early-eye policy: " << checks << " checks\n";
     } catch (const std::exception& error) {
         std::cerr << "FAIL after " << checks << " checks: " << error.what() << '\n';

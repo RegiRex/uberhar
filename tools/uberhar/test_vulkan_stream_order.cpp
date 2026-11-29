@@ -24,6 +24,8 @@
 #include <utility>
 #include <vector>
 #include "video_core/renderer_vulkan/uberhar_pass_union.h"
+// CodexAstraUlt-2: New owner counters execute without altering recorded commands.
+#include "video_core/renderer_vulkan/uberhar_pass_counters.h"
 #include "video_core/uberhar_owned_vertex_upload.h"
 #include "common/uberhar_sampled_duration.h" // CodexAstraLocal: Real sparse timer, no changed ordering.
 
@@ -377,6 +379,11 @@ public:
     // CodexAstraLocal: Optional timing adds no synthetic barrier/pass/flush in
     // this ordering fixture; real Vulkan query validity has separate checks.
     bool diagnostics_enabled{};
+    // CodexAstraUlt-2: This is the timestamp-OFF/counter-ON production combination.
+    bool counter_enabled{true};
+    PassCounters pass_counters;
+    PassCounters::Kind counter_managed_kind{PassCounters::Kind::Framebuffer};
+#include "pass-counter-hooks.inc"
     u64 diagnostic_reuses{}, diagnostic_flushes{};
     // CodexAstraLocal: This order fixture disables sampling; keep its new
     // observer/reason endpoints inert instead of omitting production calls.
