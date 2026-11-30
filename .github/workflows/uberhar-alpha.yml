@@ -144,16 +144,10 @@ jobs:
           UBERHAR_SIGNING_TOOL_ROOT: ${{ github.event_name == 'pull_request' && '.uberhar-signing-tools' || '.' }}
         run: python3 "$UBERHAR_SIGNING_TOOL_ROOT/tools/uberhar/test_signing_preflight.py"
 
-      - name: Reuse development signing key when available
-        # CodexAstraUlt: Preserve inherited main-branch cache saving only on main.
-        if: github.ref == 'refs/heads/uberhar/hybrid-shaders'
-        uses: actions/cache@v5
-        with:
-          path: ~/.android/debug.keystore
-          key: uberhar-development-signing-v1
-
       # CodexAstraUlt: Comparison jobs only restore the existing cache; they do not
       # create a private-key cache or artifact. A missing/evicted key still fails closed.
+      # CodexAstraUlt-2: Permanent main signing never reads or saves this cache;
+      # retained historical comparisons still require their original identity.
       - name: Restore existing comparison signing key
         if: github.ref != 'refs/heads/uberhar/hybrid-shaders'
         uses: actions/cache/restore@v5
@@ -161,9 +155,23 @@ jobs:
           path: ~/.android/debug.keystore
           key: uberhar-development-signing-v1
 
-      # CodexAstraUlt-2: An encrypted repository secret is durable input; keep
-      # the existing cache as a fallback and the final APK certificate gate intact.
+      # CodexAstraUlt-2: Main requires the permanent key and password secrets.
+      # Separate steps prevent an absent release secret selecting a legacy key.
+      - name: Prepare permanent release signing key
+        if: github.ref == 'refs/heads/uberhar/hybrid-shaders'
+        env:
+          UBERHAR_RELEASE_KEYSTORE_B64: ${{ secrets.UBERHAR_RELEASE_KEYSTORE_B64 }}
+          UBERHAR_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.UBERHAR_RELEASE_KEYSTORE_PASSWORD }}
+        run: |
+          python3 tools/uberhar/prepare_signing_key.py --release \
+            --keystore "$HOME/.android/debug.keystore" \
+            --certificate-pin tools/uberhar/release-certificate.sha256 \
+            --keytool "$JAVA_HOME_17_X64/bin/keytool"
+
+      # CodexAstraUlt-2: Historical comparisons keep their original secret/cache
+      # and pin; the new main identity must not silently re-sign those builds.
       - name: Prepare approved signing key
+        if: github.ref != 'refs/heads/uberhar/hybrid-shaders'
         env:
           UBERHAR_SIGNING_KEYSTORE_B64: ${{ secrets.UBERHAR_SIGNING_KEYSTORE_B64 }}
           UBERHAR_SIGNING_TOOL_ROOT: ${{ github.event_name == 'pull_request' && '.uberhar-signing-tools' || '.' }}
@@ -286,16 +294,27 @@ jobs:
 
       - name: Build Android ARM64
         working-directory: src/android
+        # CodexAstraUlt-2: Only main receives the permanent password. Gradle
+        # already consumes the same environment password for store and key.
+        env:
+          UBERHAR_RELEASE_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/uberhar/hybrid-shaders' && secrets.UBERHAR_RELEASE_KEYSTORE_PASSWORD || '' }}
         run: |
           set -o pipefail
           export JAVA_HOME="$JAVA_HOME_17_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           export NDK_CCACHE="$(command -v ccache)"
           # AstraEH: Make release-flavor signing use the exact key prepared above.
-          # CodexAstraUlt-2: Preparation now verifies the original key; it never generates one.
+          # CodexAstraUlt-2: Use precisely the identity validated by preflight;
+          # never regenerate a key or put the permanent password in arguments.
           export ANDROID_KEYSTORE_FILE="$HOME/.android/debug.keystore"
-          export ANDROID_KEYSTORE_PASS=android
-          export ANDROID_KEY_ALIAS=androiddebugkey
+          if [[ "$GITHUB_REF" == 'refs/heads/uberhar/hybrid-shaders' ]]; then
+            test -n "$UBERHAR_RELEASE_KEYSTORE_PASSWORD"
+            export ANDROID_KEYSTORE_PASS="$UBERHAR_RELEASE_KEYSTORE_PASSWORD"
+            export ANDROID_KEY_ALIAS=uberharrelease
+          else
+            export ANDROID_KEYSTORE_PASS=android
+            export ANDROID_KEY_ALIAS=androiddebugkey
+          fi
           # AstraEH: IDE ABI injection implicitly marks APKs test-only in AGP 8.13.2.
           # Use our ndk.abiFilters property and explicitly allow ordinary tap-to-install.
           bash ./gradlew --no-daemon --max-workers=2 \
@@ -353,8 +372,15 @@ jobs:
           validation_gate='APK signature verification'
           "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" > artifacts/signature.txt
           # AstraEH: Reject a changed signing key instead of releasing an APK that cannot update.
+          # CodexAstraUlt-2: .59 starts the owner's new permanent identity; each
+          # route must match its own pin after full APK signature verification.
           validation_gate='approved signing certificate'
-          grep -F "Signer #1 certificate SHA-256 digest: $(cat tools/uberhar/development-certificate.sha256)" artifacts/signature.txt
+          if [[ "$GITHUB_REF" == 'refs/heads/uberhar/hybrid-shaders' ]]; then
+            signing_pin=tools/uberhar/release-certificate.sha256
+          else
+            signing_pin=tools/uberhar/development-certificate.sha256
+          fi
+          grep -Fx "Signer #1 certificate SHA-256 digest: $(cat "$signing_pin")" artifacts/signature.txt
           validation_gate='source revision provenance'
           git rev-parse HEAD > artifacts/uberhar-commit.txt
           # AstraEH: Native tombstones are useful only with symbols from this exact build.

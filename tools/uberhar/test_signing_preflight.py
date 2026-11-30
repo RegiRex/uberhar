@@ -31,6 +31,16 @@ class SigningPreflightTest(unittest.TestCase):
         cls.approved = cls.make_key("approved", "JKS")
         cls.unapproved = cls.make_key("unapproved", "JKS")
         cls.pkcs12 = cls.make_key("approved-pkcs12", "PKCS12")
+        # CodexAstraUlt-2: A distinct release alias/password proves the new path
+        # does not accidentally reuse Android's historical debug credentials.
+        cls.release_password = "disposable-release-fixture-password"
+        cls.release_key = cls.make_key("release", "PKCS12", alias="uberharrelease",
+                                        password=cls.release_password)
+        cls.release_certificate = cls.run_keytool(
+            "-exportcert", "-keystore", str(cls.release_key), "-storepass",
+            cls.release_password, "-alias", "uberharrelease")
+        cls.release_digest = hashlib.sha256(cls.release_certificate).hexdigest()
+        cls.encoded_release = base64.b64encode(cls.release_key.read_bytes()).decode("ascii")
         cls.certificate = cls.run_keytool("-exportcert", "-keystore", str(cls.approved),
                                          "-storepass", "android", "-alias", "androiddebugkey")
         cls.digest = hashlib.sha256(cls.certificate).hexdigest()
@@ -98,11 +108,11 @@ class MismatchedKey {
         return result.stdout
 
     @classmethod
-    def make_key(cls, name, store_type):
+    def make_key(cls, name, store_type, alias="androiddebugkey", password="android"):
         path = cls.fixtures / (name + ".keystore")
         cls.run_keytool("-genkeypair", "-noprompt", "-storetype", store_type,
-                        "-keystore", str(path), "-storepass", "android", "-keypass",
-                        "android", "-alias", "androiddebugkey", "-keyalg", "RSA",
+                        "-keystore", str(path), "-storepass", password, "-keypass",
+                        password, "-alias", alias, "-keyalg", "RSA",
                         "-keysize", "2048", "-validity", "1", "-dname", "CN=" + name)
         return path
 
@@ -116,17 +126,28 @@ class MismatchedKey {
 
     # CodexAstraUlt-2: Exercise the exact workflow CLI and inspect all public
     # output and filesystem effects, including absence of replacement keys.
-    def invoke(self, secret=None, keytool=None):
+    def invoke(self, secret=None, keytool=None, *, release=False, password=None,
+               legacy_secret=None):
         environment = os.environ.copy()
-        environment.pop(preflight.SECRET_NAME, None)
+        for name in (preflight.SECRET_NAME, preflight.RELEASE_SECRET_NAME,
+                     preflight.RELEASE_PASSWORD_NAME, preflight.KEYTOOL_PASSWORD_NAME):
+            environment.pop(name, None)
         if secret is not None:
-            environment[preflight.SECRET_NAME] = secret
+            environment[preflight.RELEASE_SECRET_NAME if release else preflight.SECRET_NAME] = secret
+        if password is not None:
+            environment[preflight.RELEASE_PASSWORD_NAME] = password
+        if legacy_secret is not None:
+            environment[preflight.SECRET_NAME] = legacy_secret
+        release_args = ["--release"] if release else []
         result = subprocess.run(
             [sys.executable, str(self.script), "--keystore", str(self.keystore),
-             "--certificate-pin", str(self.pin), "--keytool", keytool or self.keytool],
+             "--certificate-pin", str(self.pin), "--keytool", keytool or self.keytool,
+             *release_args],
             env=environment, capture_output=True, text=True, timeout=40, check=False)
         output = result.stdout + result.stderr
         self.assertNotIn(self.encoded_approved, output)
+        self.assertNotIn(self.encoded_release, output)
+        self.assertNotIn(self.release_password, output)
         self.assertNotIn("BEGIN NEW CERTIFICATE REQUEST", output)
         self.assertNotIn("Traceback", output)
         self.assertEqual(list(self.root.rglob(".uberhar-signing-*")), [])
@@ -176,6 +197,55 @@ class MismatchedKey {
         result = self.invoke(base64.b64encode(self.pkcs12.read_bytes()).decode("ascii"))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.keystore.read_bytes(), self.pkcs12.read_bytes())
+
+    # CodexAstraUlt-2: Permanent signing requires both durable inputs and its
+    # own pinned identity even when the legacy cache/secret could otherwise work.
+    def test_release_secret_restores_distinct_alias_and_password(self):
+        self.pin.write_text(self.release_digest, encoding="ascii")
+        result = self.invoke(self.encoded_release, release=True, password=self.release_password,
+                             legacy_secret=self.encoded_approved)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("permanent release", result.stdout)
+        self.assertEqual(self.keystore.read_bytes(), self.release_key.read_bytes())
+        self.assertEqual(stat.S_IMODE(self.keystore.stat().st_mode), 0o600)
+
+    def test_release_requires_both_secrets_without_cache_or_legacy_fallback(self):
+        self.pin.write_text(self.release_digest, encoding="ascii")
+        for secret, password in [(None, self.release_password), ("", self.release_password),
+                                 (self.encoded_release, None), (self.encoded_release, ""),
+                                 (None, None)]:
+            with self.subTest(has_secret=bool(secret), has_password=bool(password)):
+                inode = self.install_cache(self.release_key.read_bytes())
+                result = self.invoke(secret, release=True, password=password,
+                                     legacy_secret=self.encoded_approved)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Permanent signing requires both", result.stderr)
+                self.assertEqual(self.keystore.read_bytes(), self.release_key.read_bytes())
+                self.assertEqual(self.keystore.stat().st_ino, inode)
+
+    def test_release_wrong_password_does_not_replace_or_fall_back(self):
+        self.pin.write_text(self.release_digest, encoding="ascii")
+        inode = self.install_cache(self.release_key.read_bytes())
+        result = self.invoke(self.encoded_release, release=True, password="wrong-password",
+                             legacy_secret=self.encoded_approved)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unreadable", result.stderr)
+        self.assertEqual(self.keystore.read_bytes(), self.release_key.read_bytes())
+        self.assertEqual(self.keystore.stat().st_ino, inode)
+
+    def test_release_refuses_legacy_alias_even_with_its_certificate_pin(self):
+        result = self.invoke(self.encoded_approved, release=True, password="android")
+        self.assert_failure_without_key(result)
+        self.assertIn("uberharrelease", result.stderr)
+
+    def test_release_malformed_secret_never_falls_back_to_matching_cache(self):
+        self.pin.write_text(self.release_digest, encoding="ascii")
+        inode = self.install_cache(self.release_key.read_bytes())
+        result = self.invoke("malformed!", release=True, password=self.release_password)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(preflight.RELEASE_SECRET_NAME, result.stderr)
+        self.assertEqual(self.keystore.stat().st_ino, inode)
+        self.assertEqual(self.keystore.read_bytes(), self.release_key.read_bytes())
 
     def test_approved_secret_replaces_unapproved_cache(self):
         self.install_cache(self.unapproved.read_bytes())
@@ -306,11 +376,11 @@ class MismatchedKey {
         original = preflight.keytool_output
         seen_operations = []
 
-        def inspect_snapshot(keytool, candidate, operation, certificate_request=b""):
+        def inspect_snapshot(keytool, candidate, operation, certificate_request=b"", **identity):
             self.assertEqual(stat.S_IMODE(candidate.stat().st_mode), 0o600)
             self.assertFalse(self.keystore.exists())
             seen_operations.append(operation)
-            return original(keytool, candidate, operation, certificate_request)
+            return original(keytool, candidate, operation, certificate_request, **identity)
 
         with mock.patch.object(preflight, "keytool_output", side_effect=inspect_snapshot):
             preflight.prepare_signing_key(self.keystore, self.pin, self.keytool,
@@ -343,6 +413,41 @@ class MismatchedKey {
         self.assertEqual(environment_record.read_text(), "False")
         self.assertNotIn("PRIVATE-OUTPUT-MARKER", result.stderr + result.stdout)
         self.assertFalse(self.keystore.exists())
+
+    # CodexAstraUlt-2: Inspect real Java calls, including the CSR verifier, so
+    # only key-access operations receive the password and no argv contains it.
+    def test_release_password_is_scoped_to_key_access_environment_only(self):
+        self.pin.write_text(self.release_digest, encoding="ascii")
+        original_run = subprocess.run
+        seen_operations = []
+
+        def inspect_run(command, **arguments):
+            operation = command[1]
+            seen_operations.append(operation)
+            self.assertNotIn(self.release_password, command)
+            child_environment = arguments["env"]
+            for name in (preflight.SECRET_NAME, preflight.RELEASE_SECRET_NAME,
+                         preflight.RELEASE_PASSWORD_NAME):
+                self.assertNotIn(name, child_environment)
+            if operation == "-printcertreq":
+                self.assertNotIn(preflight.KEYTOOL_PASSWORD_NAME, child_environment)
+            else:
+                self.assertEqual(child_environment[preflight.KEYTOOL_PASSWORD_NAME],
+                                 self.release_password)
+                self.assertIn("-storepass:env", command)
+            if operation == "-certreq":
+                self.assertIn("-keypass:env", command)
+            return original_run(command, **arguments)
+
+        with mock.patch.dict(os.environ, {
+            preflight.SECRET_NAME: self.encoded_approved,
+            preflight.RELEASE_SECRET_NAME: self.encoded_release,
+            preflight.RELEASE_PASSWORD_NAME: self.release_password,
+        }), mock.patch.object(preflight.subprocess, "run", side_effect=inspect_run):
+            preflight.prepare_signing_key(self.keystore, self.pin, self.keytool,
+                                          self.encoded_release, release=True,
+                                          password=self.release_password)
+        self.assertEqual(seen_operations, ["-exportcert", "-certreq", "-printcertreq"])
 
 
 if __name__ == "__main__":

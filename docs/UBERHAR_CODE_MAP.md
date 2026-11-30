@@ -1,5 +1,20 @@
+<!-- CodexAstraUlt-2: The owner authorizes a permanent main-release key; preserve legacy comparison identity separately. -->
+## Permanent release signing from 0.1.59
+
+- `tools/uberhar/release-certificate.sha256`: public fingerprint for the new
+  permanent key; the original development pin remains for historical comparisons.
+- `prepare_signing_key.py --release`: require both dedicated release secrets,
+  verify the pinned certificate and matching private key, and install privately.
+- `.github/workflows/uberhar-alpha.yml`: main uses release secrets without a
+  signing cache; comparisons retain the legacy key, alias and pin. Gradle and
+  final APK validation consume the corresponding identity consistently.
+- [Signing guide](UBERHAR_SIGNING_RECOVERY.md) and .59 release notes document
+  backup/provisioning and incompatibility with older installed APK signatures.
+
+---
+
 <!-- CodexAstraUlt-2: Map the .59 signing repair independently of the renderer diagnostics. -->
-## 0.1.59 signing recovery
+## Legacy development-key recovery (historical .59 repair)
 
 - `tools/uberhar/prepare_signing_key.py`: prefer the encrypted repository secret,
   otherwise validate the existing cache; require the pinned certificate and a

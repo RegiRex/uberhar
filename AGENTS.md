@@ -1,3 +1,19 @@
+# CURRENT — owner-authorized permanent signing key and .59 publication
+
+<!-- CodexAstraUlt-2: The owner explicitly requests a new permanent key and publication after the original cache key became unavailable. -->
+Use the newly provisioned permanent release key for the main Uberhar branch,
+with dedicated encrypted Actions secrets, an independent protected backup and a
+separate pinned public certificate. This supersedes the previous requirement to
+recover the original development key. Never regenerate a key in ordinary builds
+or depend on disposable Actions caches for the permanent identity. Preserve
+legacy comparison signing, all build/signature/publication gates and prior assets.
+The main package remains unchanged; document that Android cannot update an
+old-signed installation with the new signature. Do not uninstall, migrate or alter
+device data automatically. Complete publication once secure provisioning works;
+report any actual access blocker rather than claiming a build was started.
+
+---
+
 # CURRENT — 0.1.59 render-pass measurement build
 
 <!-- CodexAstraUlt-2: The owner authorizes a new diagnostic build and will perform the game tests. -->

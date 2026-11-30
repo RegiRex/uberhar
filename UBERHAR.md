@@ -637,19 +637,22 @@ keep the CPU bridge off when reproducing those initial two-switch comparisons.
 6. Include game/version, driver/version, graphics settings, APK commit, cold/warm
    status and logs with each report. Begin with Ocarina of Time 3D and Awakening.
 
-<!-- CodexAstraUlt-2: Cache loss blocked .59; retain the original identity and document durable recovery. -->
-The development APK uses the original development signing key. The workflow
-prefers the encrypted Actions secret `UBERHAR_SIGNING_KEYSTORE_B64`, with the
-existing Actions cache as a fallback when that secret is unset. It verifies the
-pinned certificate and matching private key before compilation; missing or
-invalid key material stops the build without generating a replacement.
-`signature.txt` records each artifact's certificate, and the final APK gate
-independently verifies the signature and certificate pin. The first internal
-build (`f7274114b`) used a different certificate; 0.0.2 reused the development key
-cached for `0789e08bd`. Cache storage can expire and is not a durable backup.
-See [signing recovery](docs/UBERHAR_SIGNING_RECOVERY.md) for the .59 failure and
-how to supply a recovered copy of the original key. Do not uninstall Uberhar or
-Azahar to work around this signing problem.
+<!-- CodexAstraUlt-2: The owner replaces the unavailable development key with a permanent secret-backed release identity. -->
+Starting with 0.1.59, main releases use a permanent release signing key from the
+encrypted Actions secrets `UBERHAR_RELEASE_KEYSTORE_B64` and
+`UBERHAR_RELEASE_KEYSTORE_PASSWORD`, with a separate protected owner backup.
+Main builds do not restore or save a signing-key cache. Missing or invalid secret
+material stops before compilation; ordinary builds never generate a replacement.
+Preflight verifies the release certificate and matching private key, and the final
+APK gate independently verifies the signature and the same pinned certificate.
+`signature.txt` records the delivered certificate. Historical comparison branches
+retain their legacy signing input and development certificate pin.
+
+The new signature cannot update the older main app signed by the lost development
+key. The package name is unchanged, so back up and verify user data before any
+owner-chosen reinstall; uninstalling can delete app-private data. No automatic
+uninstall or migration is performed. See [permanent signing and recovery](docs/UBERHAR_SIGNING_RECOVERY.md)
+for provisioning, the public fingerprint and the .59 signing transition.
 
 ## Milestones
 

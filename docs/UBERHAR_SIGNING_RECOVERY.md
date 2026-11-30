@@ -1,97 +1,83 @@
-<!-- CodexAstraUlt-2: Explain the actual .59 publication failure and recovery without rotating app identity. -->
-# Recovering the Uberhar development signing key
+<!-- CodexAstraUlt-2: Owner-authorized permanent release identity replaces the unavailable development key. -->
+# Permanent Uberhar release signing
 
-## Why 0.1.59 was not published
+The owner authorized a new permanent key after the original development key was
+unavailable for the .59 build. Main releases now require two encrypted repository
+Actions secrets and do not use a signing-key cache:
 
-[Run 46226053633](https://github.com/RegiRex/uberhar/actions/runs/46226053633),
-for source `d5cce31a4af56dcc58e19204f4b3298298b19a9d`, compiled the Android ARM64
-app and passed the shader job. The Android job passed the ARM64 contracts,
-log-export tests and package checks, then failed the **approved signing
-certificate** check. APK upload and release publication did not run.
+- `UBERHAR_RELEASE_KEYSTORE_B64`: canonical single-line base64 of the release keystore.
+- `UBERHAR_RELEASE_KEYSTORE_PASSWORD`: the same private password for the store and key.
 
-The signing cache restore reported `Cache not found for input keys:
-uberhar-development-signing-v1`. The old workflow generated a replacement key,
-which could not match the approved certificate. The final gate correctly
-prevented publishing an APK that could not update the existing installation.
-Cache eviction is possible, but the available evidence does not establish why
-the entry disappeared or rule out a surviving copy in another cache scope.
-
-The public certificate pin remains:
+The release alias is `uberharrelease`. The generated key is RSA-4096 with a
+100-year certificate. Its pinned public SHA-256 fingerprint is:
 
 ```text
-078cba1dd4b9f194d2f34b687a0440f7a706eeb7df294444e40315be1f65207c
+dd280f8502cda5f76f77f0db0e15028779af3fa83d6e9da0fa3f1634c3af7bc8
 ```
 
-No original private key was found in the accessible cloud workspace, and
-inspected artifact metadata and upload configuration identified no key backup.
-An APK and its public certificate cannot reconstruct
-the private key. This repair does not itself recover that key or produce an APK.
+Private files, passwords and backups must never be committed or uploaded as
+public build artifacts. Keep a protected owner backup independently of GitHub.
+Certificate validity does not guarantee durability: the private key and its
+password must survive cloud-workspace deletion and repository changes.
 
-## Repair behavior
+## Installation transition
 
-<!-- CodexAstraUlt-2: Separate validated input handling from the still-required secret provisioning. -->
-`prepare_signing_key.py` accepts `UBERHAR_SIGNING_KEYSTORE_B64` from an encrypted
-repository Actions secret. If it is absent or empty, the existing signing cache
-is the fallback. A nonempty invalid secret stops the job; it never falls back
-silently or generates another identity. The helper checks the exact certificate
-pin, private-key access and certificate-request signature before atomically
-installing a private, mode-0600 keystore. Keytool output and encoded key material
-are not printed. Invalid input leaves existing keystore bytes intact.
+<!-- CodexAstraUlt-2: A new certificate cannot authenticate an update to the old app; do not imply automatic data preservation. -->
+The main package remains `org.uberhar.uberhar_emu`. Android will reject a direct
+update from old-signed .58 or earlier to the new-signed .59. It also cannot install
+alongside that old main app under the same package. Back up and verify saves and
+user data before any owner-chosen reinstall. Uninstalling can delete app-private
+data. No automatic migration, uninstall or device operation is part of this
+change. Earlier release assets are preserved. Uberhar Precompiled remains a
+separate app/branch and is not re-signed here.
 
-Preflight runs before Kotlin/NDK setup and compilation. Same-repository branch
-trust checks, comparison cache restore-only behavior, shader checks and final
-APK signature/certificate gates remain in place. Main retains its existing cache
-save behavior. Trusted comparison PRs load the two new signing scripts from their
-immutable base commit in a separate sparse checkout; the historical application
-head and its certificate pin remain the build inputs. Missing base scripts fail
-without falling back to the comparison head. Rendering, package identity and the
-certificate pin are unchanged.
+## Provision once, reuse for every future build
 
-Validation: 23 tests using real disposable JKS/PKCS12 keystores passed locally on
-Java 21, including a pinned certificate paired with an unrelated private key.
-The 16 existing offline publication cases also passed. The production workflow
-continues to use Java 17; the repaired workflow has not completed a hosted build
-with the original key. Source compilation success above applies to the original
-.59 run, not to a newly published APK.
-
-## Supplying a recovered original key
-
-<!-- CodexAstraUlt-2: Provision the existing identity directly into GitHub secrets without exposing it in chat or Git. -->
-Recover the original `debug.keystore` from a trusted backup or surviving original
-Actions cache. The existing workflow expects alias `androiddebugkey` and store
-and key passwords `android`. A newly generated key, a certificate-only file or an
-APK is not a substitute.
-
-From the trusted computer holding that key, an authorized repository maintainer
-can send canonical single-line base64 directly to the encrypted Actions secret:
+<!-- CodexAstraUlt-2: Feed prepared secrets directly into the GitHub CLI without displaying them or embedding values in arguments. -->
+The private provisioning bundle contains `github-actions-secrets.env`, the
+password-protected `uberhar-release.p12`, its password file and public certificate.
+With an authenticated GitHub CLI authorized to manage this repository's Actions
+secrets, run from the trusted directory holding the bundle:
 
 ```bash
 set +x
 set -euo pipefail
-original_keystore=/path/to/original/debug.keystore
-test -r "$original_keystore"
-test -s "$original_keystore"
-signing_key_b64="$(base64 < "$original_keystore" | tr -d '\r\n')"
-test -n "$signing_key_b64"
-printf '%s' "$signing_key_b64" |
-  gh secret set UBERHAR_SIGNING_KEYSTORE_B64 --repo RegiRex/uberhar
-unset signing_key_b64
+gh secret set --repo RegiRex/uberhar --env-file github-actions-secrets.env
+gh workflow run uberhar-alpha.yml --repo RegiRex/uberhar --ref uberhar/hybrid-shaders
 ```
 
-Alternatively, use the repository's [Actions secrets settings](https://github.com/RegiRex/uberhar/settings/secrets/actions).
-Do not commit the key, place it in build artifacts, or paste it into chat. Keep a
-separate protected backup: Actions caches are disposable, and the encrypted
-secret is a build input, not the only recovery copy.
+Alternatively, add the two named secrets through [Actions secrets settings](https://github.com/RegiRex/uberhar/settings/secrets/actions),
+then dispatch **Uberhar ARM64 prerelease** on `uberhar/hybrid-shaders`.
+Keep the secret file private; do not paste its contents into chat or an issue.
+A successful CLI upload establishes provisioning; source publication alone does
+not. Confirm the hosted build's preflight and final APK certificate gate succeed
+before treating a release as delivered.
 
-Once the original secret is provisioned and this workflow repair is on
-`uberhar/hybrid-shaders`, dispatch the existing **Uberhar ARM64 prerelease**
-workflow. All existing validation must pass before a .59 download is published.
-Rerunning the old failed workflow revision does not use this repair.
+Main preflight requires both release secrets even when a local cached keystore
+exists. It verifies the exact release pin and a usable matching private key before
+atomic mode-0600 installation. Invalid secrets fail closed, with no regeneration
+or cache fallback. Gradle receives the same alias/password used by preflight;
+final APK verification checks the signature and release pin again. Existing
+Android, shader, package and publication gates remain mandatory.
 
-If no copy of the original private key survives, a compatible update under the
-current identity cannot be signed. A separate application identity and explicit
-data-migration plan would be a new decision. Do not change the pin, bypass the
-signature gate or uninstall the working app as part of this repair.
+Historical trusted comparison PRs keep `UBERHAR_SIGNING_KEYSTORE_B64`, the
+`androiddebugkey` alias, the original development pin and restore-only legacy cache.
+Their helper scripts come from the immutable trusted base, while their application
+source and certificate pin remain those of the exact comparison head. The new
+release secrets do not re-sign those branches.
 
-The retired cache-miss generation block is preserved in
-[the signing archive](reference/retired/signing-cache-key-generation/README.md).
+## Original .59 failure
+
+<!-- CodexAstraUlt-2: Retain the observed cause as history; old-key recovery is no longer the owner's chosen release path. -->
+[Run 46226053633](https://github.com/RegiRex/uberhar/actions/runs/46226053633),
+source `d5cce31a4af56dcc58e19204f4b3298298b19a9d`, compiled Android ARM64 and passed
+the shader job. The signing cache reported a miss. The old workflow generated a
+random replacement key, and the final approved-certificate check correctly
+rejected it. APK upload and release publication were skipped. Cache eviction is
+possible, but the cause of the missing entry was not established.
+
+The old development certificate fingerprint remains in its historical pin file:
+`078cba1dd4b9f194d2f34b687a0440f7a706eeb7df294444e40315be1f65207c`.
+An APK or public certificate cannot reconstruct its private key. The owner chose
+the new permanent key rather than waiting for recovery. The retired automatic
+key-generation block is preserved in [the signing archive](reference/retired/signing-cache-key-generation/README.md).
