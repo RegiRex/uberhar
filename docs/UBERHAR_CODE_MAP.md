@@ -1,3 +1,36 @@
+<!-- CodexAstraUlt-2: Make the unsigned build boundary explicit while keeping final signing required. -->
+## Explicit unsigned build handoff
+
+- `uberhar-alpha.yml`, Android `build.gradle.kts`: trusted manual-main-only
+  `offline_signing` selects genuinely unsigned packaging, distinct pending
+  artifacts/provenance and a disabled automatic publisher. Normal release signing
+  and all unsigned-content checks remain intact.
+- `test_unsigned_handoff.py`: executes actual workflow shell routes and checks
+  artifact isolation, signer absence, pending provenance and normal signing gates.
+- [Offline signing contract](UBERHAR_OFFLINE_SIGNING.md): required CI identity,
+  local key use, complete final APK validation and draft-first release ordering.
+
+---
+
+<!-- CodexAstraUlt-2: Map foreground update discovery and lifecycle-safe browser handoff. -->
+## 0.1.59 automatic update prompts
+
+- `UberharReleasePolicy`, `UberharUpdateChecker`, `UberharUpdateSchedule`: strict
+  numeric main-release selection, bounded asynchronous GitHub metadata reads and
+  foreground-only five-minute request spacing with offered-version deduplication.
+- `MainActivity`, `HomeViewModel`: defer until setup/settings are ready, retain
+  pending results through rotation/backgrounding, and show only on a resumed
+  launcher. The existing Azahar updater path remains unchanged.
+- `UberharUpdateNotificationFragment`, `uberhar_updates.xml`: recreation-safe
+  Download update/Later dialog opening the exact canonical GitHub release page.
+- `SettingsFragmentPresenter`: enable the existing startup-check switch for main
+  Uberhar while keeping its feed separate from Azahar's update-channel selector.
+- Three updater JUnit fixtures cover release selection, scheduling and bounded
+  transport. Checks inspect the newest 100 releases, including alpha prereleases;
+  no install, automatic data migration or gameplay polling is performed.
+
+---
+
 <!-- CodexAstraUlt-2: The owner authorizes a permanent main-release key; preserve legacy comparison identity separately. -->
 ## Permanent release signing from 0.1.59
 

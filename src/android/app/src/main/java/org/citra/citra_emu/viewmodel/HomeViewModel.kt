@@ -6,16 +6,22 @@ package org.citra.citra_emu.viewmodel
 
 import android.content.res.Resources
 import android.net.Uri
+import android.os.SystemClock
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.preference.PreferenceManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import org.citra.citra_emu.CitraApplication
 import org.citra.citra_emu.R
+import org.citra.citra_emu.features.updatechecker.UberharReleasePolicy
+import org.citra.citra_emu.features.updatechecker.UberharUpdateChecker
+import org.citra.citra_emu.features.updatechecker.UberharUpdateSchedule
 import org.citra.citra_emu.fragments.CitraDirectoryDialogFragment
 import org.citra.citra_emu.utils.GameHelper
 import org.citra.citra_emu.utils.PermissionsHandler
@@ -83,6 +89,32 @@ class HomeViewModel : ViewModel() {
         }
 
     var updatePromptShown = false
+
+    // CodexAstraUlt-2: Keep the request cooldown, offered-version deduplication
+    // and pending result across rotation. Warm foreground returns can find a
+    // later release without polling during gameplay or background execution.
+    private val uberharUpdateSchedule = UberharUpdateSchedule()
+    private val _uberharUpdate = MutableStateFlow<UberharReleasePolicy.Update?>(null)
+    val uberharUpdate get() = _uberharUpdate.asStateFlow()
+
+    fun checkForUberharUpdate(currentVersion: String) {
+        if (!uberharUpdateSchedule.tryStart(SystemClock.elapsedRealtime())) return
+        viewModelScope.launch {
+            try {
+                val update = UberharUpdateChecker.findUpdate(currentVersion)
+                if (update != null && uberharUpdateSchedule.shouldOffer(update.version)) {
+                    _uberharUpdate.value = update
+                }
+            } finally {
+                uberharUpdateSchedule.complete()
+            }
+        }
+    }
+
+    fun consumeUberharUpdate() {
+        _uberharUpdate.value?.let { uberharUpdateSchedule.markOffered(it.version) }
+        _uberharUpdate.value = null
+    }
 
     fun setNavigationVisibility(visible: Boolean, animated: Boolean) {
         if (_navigationVisible.value.first == visible) {

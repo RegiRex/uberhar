@@ -24,6 +24,9 @@ val autoVersion = (((System.currentTimeMillis() / 1000) - 1451606400) / 10).toIn
 // AstraEH: The owner's release.beta.alpha version is shared with APK names and GitHub releases.
 val uberharVersion = rootProject.file("../../UBERHAR_VERSION").readText().trim()
 require(uberharVersion.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")))
+// CodexAstraUlt-2: Explicit CI handoff builds remain unsigned until the owner's
+// local signature/pin gates run; absence of a key alone must retain normal behavior.
+val uberharUnsigned = providers.gradleProperty("uberharUnsigned").orNull == "true"
 // AstraEH: Constrain both compilation and bundled JNI libraries for the Thor alpha.
 val abiFilter = if (providers.gradleProperty("uberharArm64Only").orNull == "true") {
     listOf("arm64-v8a")
@@ -119,7 +122,11 @@ android {
         release {
             // AstraEH: Preserve matching native function symbols separately from the installed APK.
             ndk.debugSymbolLevel = "SYMBOL_TABLE"
-            signingConfig = if (keystoreFile != null) {
+            // CodexAstraUlt-2: A deliberate handoff must not silently receive
+            // the default debug certificate and be mislabeled as unsigned.
+            signingConfig = if (uberharUnsigned) {
+                null
+            } else if (keystoreFile != null) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")

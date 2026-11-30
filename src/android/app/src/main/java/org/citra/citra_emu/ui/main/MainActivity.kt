@@ -48,12 +48,14 @@ import org.citra.citra_emu.R
 import org.citra.citra_emu.contracts.OpenFileResultContract
 import org.citra.citra_emu.databinding.ActivityMainBinding
 import org.citra.citra_emu.dialogs.NetPlayDialog
+import org.citra.citra_emu.features.settings.model.BooleanSetting
 import org.citra.citra_emu.features.settings.model.Settings
 import org.citra.citra_emu.features.settings.model.SettingsViewModel
 import org.citra.citra_emu.features.settings.ui.SettingsActivity
 import org.citra.citra_emu.features.settings.utils.SettingsFile
 import org.citra.citra_emu.fragments.GrantMissingFilesystemPermissionFragment
 import org.citra.citra_emu.fragments.SelectUserDirectoryDialogFragment
+import org.citra.citra_emu.fragments.UberharUpdateNotificationFragment
 import org.citra.citra_emu.fragments.UpdateUserDirectoryDialogFragment
 import org.citra.citra_emu.utils.BuildUtil
 import org.citra.citra_emu.utils.CiaInstallWorker
@@ -174,6 +176,14 @@ class MainActivity :
         }
 
         lifecycleScope.apply {
+            // CodexAstraUlt-2: Offers are shown on the foreground launcher only;
+            // IO completion during gameplay/background waits for RESUMED.
+            launch {
+                repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    requestUberharUpdateCheck()
+                    homeViewModel.uberharUpdate.collect { showPendingUberharUpdate() }
+                }
+            }
             launch {
                 repeatOnLifecycle(Lifecycle.State.CREATED) {
                     homeViewModel.navigationVisible.collect {
@@ -211,6 +221,7 @@ class MainActivity :
 
         ThemeUtil.setCorrectTheme(this)
         super.onResume()
+        requestUberharUpdateCheck()
     }
 
     override fun onDestroy() {
@@ -290,6 +301,73 @@ class MainActivity :
     fun finishSetup(navController: NavController) {
         navController.navigate(R.id.action_firstTimeSetupFragment_to_gamesFragment)
         (binding.navigationView as NavigationBarView).setupWithNavController(navController)
+        // CodexAstraUlt-2: Setup can finish without another Activity resume;
+        // queue after its preference/settings writes before starting the check.
+        binding.root.post {
+            requestUberharUpdateCheck()
+            showPendingUberharUpdate()
+        }
+    }
+
+    // CodexAstraUlt-2: Only the normal release app uses this feed. Preserve the
+    // existing choice to disable checks and defer first-run/storage setup dialogs.
+    private fun isUberharUpdateContextReady(): Boolean =
+        !BuildConfig.DEBUG && BuildConfig.FLAVOR == "uberhar" &&
+            BuildConfig.APPLICATION_ID == "org.uberhar.uberhar_emu" &&
+            !PreferenceManager.getDefaultSharedPreferences(applicationContext)
+                .getBoolean(Settings.PREF_FIRST_APP_LAUNCH, true) &&
+            DirectoryInitialization.areCitraDirectoriesReady() &&
+            PermissionsHandler.hasWriteAccess(this) &&
+            !CitraDirectoryUtils.needToUpdateManually() &&
+            !homeViewModel.isPickingUserDir.value && !isFinishing && !isDestroyed
+
+    private fun canCheckForUberharUpdates(): Boolean =
+        isUberharUpdateContextReady() && settingsViewModel.settings.isLoaded &&
+            BooleanSetting.CHECK_FOR_UPDATES.boolean
+
+    private fun requestUberharUpdateCheck() {
+        // CodexAstraUlt-2: A queued setup callback must not start a request
+        // after the owner has backgrounded the launcher. RESUMED retries it.
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        // CodexAstraUlt-2: First-time directory selection may complete after
+        // onCreate's settings load opportunity. Read saved preferences before
+        // checking the toggle, so an existing false choice is respected.
+        if (isUberharUpdateContextReady() && !settingsViewModel.settings.isLoaded) {
+            settingsViewModel.settings.loadSettings()
+        }
+        if (canCheckForUberharUpdates() &&
+            supportFragmentManager.findFragmentByTag(UberharUpdateNotificationFragment.TAG) == null
+        ) {
+            homeViewModel.checkForUberharUpdate(BuildConfig.VERSION_NAME)
+        }
+    }
+
+    private fun showPendingUberharUpdate() {
+        val update = homeViewModel.uberharUpdate.value ?: return
+        if (!canCheckForUberharUpdates() ||
+            !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) ||
+            supportFragmentManager.isStateSaved
+        ) {
+            return
+        }
+        // CodexAstraUlt-2: Avoid stacking over setup or duplicating a restored
+        // dialog. Consume after an accepted transaction, so paused results survive.
+        val manager = supportFragmentManager
+        if (manager.findFragmentByTag(GrantMissingFilesystemPermissionFragment.TAG) != null ||
+            manager.findFragmentByTag(SelectUserDirectoryDialogFragment.TAG) != null ||
+            manager.findFragmentByTag(UpdateUserDirectoryDialogFragment.TAG) != null
+        ) {
+            return
+        }
+        val existing = manager.findFragmentByTag(UberharUpdateNotificationFragment.TAG)
+            as? UberharUpdateNotificationFragment
+        if (existing == null) {
+            UberharUpdateNotificationFragment.newInstance(update.version)
+                .show(manager, UberharUpdateNotificationFragment.TAG)
+            homeViewModel.consumeUberharUpdate()
+        } else if (existing.offeredVersion == update.version) {
+            homeViewModel.consumeUberharUpdate()
+        }
     }
 
     private fun setUpNavigation(savedInstanceState: Bundle?, navController: NavController) {

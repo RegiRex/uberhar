@@ -53,6 +53,13 @@ A successful CLI upload establishes provisioning; source publication alone does
 not. Confirm the hosted build's preflight and final APK certificate gate succeed
 before treating a release as delivered.
 
+<!-- CodexAstraUlt-2: A confirmed integration permission limit can use a private local signer without weakening final validation. -->
+If repository-secrets access is unavailable, the explicit
+[unsigned build handoff](UBERHAR_OFFLINE_SIGNING.md) runs the compilation and
+unsigned-content gates in Actions. A local signer must then complete signature,
+certificate, package and provenance validation before draft-first publication.
+That handoff never stores the key in public workflow inputs or artifacts.
+
 Main preflight requires both release secrets even when a local cached keystore
 exists. It verifies the exact release pin and a usable matching private key before
 atomic mode-0600 installation. Invalid secrets fail closed, with no regeneration

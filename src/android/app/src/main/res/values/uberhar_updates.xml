@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CodexAstraUlt-2: Separate Uberhar update wording from upstream Azahar channels. -->
+    <string name="uberhar_update_available">Uberhar update available</string>
+    <string name="uberhar_update_available_description">Uberhar %1$s is available. Open its GitHub release page to download the update?</string>
+    <string name="uberhar_download_update">Download update</string>
+    <string name="uberhar_update_later">Later</string>
+    <string name="uberhar_update_browser_unavailable">No app could open the update page. Visit github.com/RegiRex/uberhar/releases in a browser.</string>
+    <string name="uberhar_check_for_updates_description">Check for new Uberhar releases when the app opens, including alpha releases.</string>
+</resources>

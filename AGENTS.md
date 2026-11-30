@@ -1,3 +1,27 @@
+# CURRENT — trusted unsigned handoff when CI secret access is unavailable
+
+<!-- CodexAstraUlt-2: The owner requests continued publication work while deferring GitHub secrets-access setup. -->
+Explicit trusted manual-main offline_signing may compile/test an unsigned APK
+without the key. Keep artifacts distinct and signature checks pending; automatic
+publication is disabled. Root verifies exact CI run/attempt/source and hashes,
+signs locally with the protected permanent key, completes all APK/signature/pin
+gates and publishes draft-first. Never expose private key material through public
+workflow inputs, source, caches or artifacts. Keep an independent protected backup.
+
+---
+
+# CURRENT — notify about updates when opening Uberhar
+
+<!-- CodexAstraUlt-2: The owner requests automatic available-update prompts and GitHub download handoff; include in .59 because its build has not started. -->
+Main Uberhar checks published main ARM64 releases on foreground entry after setup,
+including alpha releases. Respect the startup-check setting, keep network work
+off the UI thread, avoid repeated prompts and bound retries. The prompt opens the
+specific GitHub release page; it does not silently install APKs. Preserve upstream
+Azahar behavior and separate app variants. Validate selection, lifecycle and
+failure behavior; retain the full Android and release gates before publication.
+
+---
+
 # CURRENT — owner-authorized permanent signing key and .59 publication
 
 <!-- CodexAstraUlt-2: The owner explicitly requests a new permanent key and publication after the original cache key became unavailable. -->

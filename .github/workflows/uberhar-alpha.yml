@@ -4,6 +4,14 @@ name: Uberhar ARM64 prerelease
 
 on:
   workflow_dispatch:
+    inputs:
+      # CodexAstraUlt-2: A deliberate main-only handoff builds without any key;
+      # signature verification and release publication must then happen locally.
+      offline_signing:
+        description: Build an unsigned handoff for local signing; never publish automatically
+        type: boolean
+        required: false
+        default: false
   push:
     # CodexAstraUlt: Replace comparison push builds, which cannot see a sibling's
     # signing cache, with the trusted PR path below. Preserve release-branch pushes.
@@ -98,6 +106,9 @@ jobs:
          github.ref == 'refs/heads/uberhar/cpu-only-048-comparison')))
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    env:
+      # CodexAstraUlt-2: Pushes/PRs cannot select the unsigned handoff implicitly.
+      UBERHAR_OFFLINE_SIGNING: ${{ github.event_name == 'workflow_dispatch' && inputs.offline_signing && 'true' || 'false' }}
     outputs:
       version: ${{ steps.version.outputs.value }}
     steps:
@@ -109,6 +120,20 @@ jobs:
           fetch-depth: 0
           submodules: recursive
           persist-credentials: false
+
+      # CodexAstraUlt-2: A manual unsigned handoff is allowed only from this
+      # repository's trusted main; comparison and fork requests fail before build.
+      - name: Validate signing handoff request
+        run: |
+          case "$UBERHAR_OFFLINE_SIGNING" in
+            true)
+              test "$GITHUB_EVENT_NAME" = workflow_dispatch
+              test "$GITHUB_REPOSITORY" = RegiRex/uberhar
+              test "$GITHUB_REF" = refs/heads/uberhar/hybrid-shaders
+              ;;
+            false) ;;
+            *) echo 'Invalid signing handoff mode' >&2; exit 1 ;;
+          esac
 
       # AstraEH: Share one numeric release.beta.alpha version across Gradle, assets and publication.
       - name: Read release version
@@ -144,6 +169,12 @@ jobs:
           UBERHAR_SIGNING_TOOL_ROOT: ${{ github.event_name == 'pull_request' && '.uberhar-signing-tools' || '.' }}
         run: python3 "$UBERHAR_SIGNING_TOOL_ROOT/tools/uberhar/test_signing_preflight.py"
 
+      # CodexAstraUlt-2: Exercise actual route/validation shell before main builds;
+      # historical comparison heads do not contain this new fixture.
+      - name: Test unsigned handoff routes
+        if: github.ref == 'refs/heads/uberhar/hybrid-shaders'
+        run: python3 tools/uberhar/test_unsigned_handoff.py
+
       # CodexAstraUlt: Comparison jobs only restore the existing cache; they do not
       # create a private-key cache or artifact. A missing/evicted key still fails closed.
       # CodexAstraUlt-2: Permanent main signing never reads or saves this cache;
@@ -158,7 +189,7 @@ jobs:
       # CodexAstraUlt-2: Main requires the permanent key and password secrets.
       # Separate steps prevent an absent release secret selecting a legacy key.
       - name: Prepare permanent release signing key
-        if: github.ref == 'refs/heads/uberhar/hybrid-shaders'
+        if: github.ref == 'refs/heads/uberhar/hybrid-shaders' && env.UBERHAR_OFFLINE_SIGNING != 'true'
         env:
           UBERHAR_RELEASE_KEYSTORE_B64: ${{ secrets.UBERHAR_RELEASE_KEYSTORE_B64 }}
           UBERHAR_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.UBERHAR_RELEASE_KEYSTORE_PASSWORD }}
@@ -294,10 +325,10 @@ jobs:
 
       - name: Build Android ARM64
         working-directory: src/android
-        # CodexAstraUlt-2: Only main receives the permanent password. Gradle
-        # already consumes the same environment password for store and key.
+        # CodexAstraUlt-2: Only ordinary main signing receives the password;
+        # an explicit unsigned handoff never receives any release secret.
         env:
-          UBERHAR_RELEASE_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/uberhar/hybrid-shaders' && secrets.UBERHAR_RELEASE_KEYSTORE_PASSWORD || '' }}
+          UBERHAR_RELEASE_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/uberhar/hybrid-shaders' && env.UBERHAR_OFFLINE_SIGNING != 'true' && secrets.UBERHAR_RELEASE_KEYSTORE_PASSWORD || '' }}
         run: |
           set -o pipefail
           export JAVA_HOME="$JAVA_HOME_17_X64"
@@ -306,12 +337,19 @@ jobs:
           # AstraEH: Make release-flavor signing use the exact key prepared above.
           # CodexAstraUlt-2: Use precisely the identity validated by preflight;
           # never regenerate a key or put the permanent password in arguments.
-          export ANDROID_KEYSTORE_FILE="$HOME/.android/debug.keystore"
-          if [[ "$GITHUB_REF" == 'refs/heads/uberhar/hybrid-shaders' ]]; then
+          signing_flags=()
+          if [[ "$UBERHAR_OFFLINE_SIGNING" == true ]]; then
+            # CodexAstraUlt-2: Missing secrets alone never select this path.
+            # Explicit Gradle null signing avoids its inherited debug fallback.
+            unset ANDROID_KEYSTORE_FILE ANDROID_KEYSTORE_PASS ANDROID_KEY_ALIAS
+            signing_flags=(-PuberharUnsigned=true)
+          elif [[ "$GITHUB_REF" == 'refs/heads/uberhar/hybrid-shaders' ]]; then
+            export ANDROID_KEYSTORE_FILE="$HOME/.android/debug.keystore"
             test -n "$UBERHAR_RELEASE_KEYSTORE_PASSWORD"
             export ANDROID_KEYSTORE_PASS="$UBERHAR_RELEASE_KEYSTORE_PASSWORD"
             export ANDROID_KEY_ALIAS=uberharrelease
           else
+            export ANDROID_KEYSTORE_FILE="$HOME/.android/debug.keystore"
             export ANDROID_KEYSTORE_PASS=android
             export ANDROID_KEY_ALIAS=androiddebugkey
           fi
@@ -320,6 +358,7 @@ jobs:
           bash ./gradlew --no-daemon --max-workers=2 \
             -PuberharArm64Only=true \
             -Pandroid.injected.testOnly=false \
+            "${signing_flags[@]}" \
             assembleUberharRelease 2>&1 | tee "$GITHUB_WORKSPACE/uberhar-build.log"
 
       # AstraEH: Exercise production naming/parser logic before publishing any download UI.
@@ -328,8 +367,15 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
+          # CodexAstraUlt-2: Unit tasks must configure the same unsigned release
+          # variant as assembly, never reintroduce the inherited debug fallback.
+          signing_flags=()
+          if [[ "$UBERHAR_OFFLINE_SIGNING" == true ]]; then
+            unset ANDROID_KEYSTORE_FILE ANDROID_KEYSTORE_PASS ANDROID_KEY_ALIAS
+            signing_flags=(-PuberharUnsigned=true)
+          fi
           bash ./gradlew --no-daemon --max-workers=2 -PuberharArm64Only=true \
-            -Pandroid.injected.testOnly=false testUberharReleaseUnitTest
+            -Pandroid.injected.testOnly=false "${signing_flags[@]}" testUberharReleaseUnitTest
 
       # AstraEH: Publish only an intact ARM64 app with the separate ID, label and valid signature.
       - name: Validate package and record provenance
@@ -369,18 +415,71 @@ jobs:
             --require-shell-profiling > artifacts/install-validation.txt
           validation_gate='APK alignment'
           "$ANDROID_SDK_ROOT/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$APK" > artifacts/alignment.txt
-          validation_gate='APK signature verification'
-          "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" > artifacts/signature.txt
-          # AstraEH: Reject a changed signing key instead of releasing an APK that cannot update.
-          # CodexAstraUlt-2: .59 starts the owner's new permanent identity; each
-          # route must match its own pin after full APK signature verification.
-          validation_gate='approved signing certificate'
-          if [[ "$GITHUB_REF" == 'refs/heads/uberhar/hybrid-shaders' ]]; then
-            signing_pin=tools/uberhar/release-certificate.sha256
+          if [[ "$UBERHAR_OFFLINE_SIGNING" == true ]]; then
+            # CodexAstraUlt-2: This is not a signed or installable release. Keep
+            # its APK/checksum/report names distinct; local signing must complete
+            # the withheld signature/pin gates before any release publication.
+            validation_gate='unsigned handoff signature absence'
+            if "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify "$APK" > artifacts/unsigned-signature-probe.txt 2>&1; then
+              echo 'Refusing an already signed APK in unsigned handoff mode' >&2
+              exit 1
+            fi
+            # CodexAstraUlt-2: A verifier error alone does not prove absence.
+            # Check ZIP signer entries and the APK v2/v3 signing-block position.
+            python3 - "$APK" <<'PY'
+          import struct, sys, zipfile
+          from pathlib import Path
+          apk = Path(sys.argv[1])
+          with zipfile.ZipFile(apk) as archive:
+              for name in archive.namelist():
+                  upper = name.upper()
+                  if upper.startswith('META-INF/') and upper.endswith(('.SF', '.RSA', '.DSA', '.EC')):
+                      raise SystemExit('Unsigned handoff contains JAR signature entries')
+          with apk.open('rb') as source:
+              source.seek(0, 2)
+              length = source.tell()
+              tail_size = min(length, 65557)
+              source.seek(length - tail_size)
+              tail = source.read()
+              end = len(tail)
+              while True:
+                  end = tail.rfind(b'PK\x05\x06', 0, end)
+                  if end < 0:
+                      raise SystemExit('Unsigned handoff lacks a valid ZIP end record')
+                  if end + 22 <= len(tail) and end + 22 + struct.unpack_from('<H', tail, end + 20)[0] == len(tail):
+                      break
+              directory_size, directory_offset = struct.unpack_from('<II', tail, end + 12)
+              if directory_offset + directory_size != length - tail_size + end:
+                  raise SystemExit('Unsigned handoff has an unsupported ZIP directory layout')
+              if directory_offset >= 16:
+                  source.seek(directory_offset - 16)
+                  if source.read(16) == b'APK Sig Block 42':
+                      raise SystemExit('Unsigned handoff contains an APK signing block')
+          PY
+            validation_gate='unsigned handoff naming'
+            mv "$APK" "artifacts/uberhar-$UBERHAR_VERSION-unsigned-arm64.apk"
+            APK="artifacts/uberhar-$UBERHAR_VERSION-unsigned-arm64.apk"
+            (cd artifacts && sha256sum "uberhar-$UBERHAR_VERSION-unsigned-arm64.apk" > unsigned-apk-sha256.txt)
+            rm artifacts/apk-sha256.txt
+            printf '%s\n' 'UNSIGNED HANDOFF: APK signature verification and certificate pin verification are PENDING local signing. NOT FOR INSTALLATION OR RELEASE.' > artifacts/signing-pending.txt
+            signature_report=artifacts/signing-pending.txt
+            validation_archive="artifacts/uberhar-$UBERHAR_VERSION-unsigned-validation.zip"
           else
-            signing_pin=tools/uberhar/development-certificate.sha256
+            validation_gate='APK signature verification'
+            "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" > artifacts/signature.txt
+            # AstraEH: Reject a changed signing key instead of releasing an APK that cannot update.
+            # CodexAstraUlt-2: .59 starts the owner's new permanent identity; each
+            # route must match its own pin after full APK signature verification.
+            validation_gate='approved signing certificate'
+            if [[ "$GITHUB_REF" == 'refs/heads/uberhar/hybrid-shaders' ]]; then
+              signing_pin=tools/uberhar/release-certificate.sha256
+            else
+              signing_pin=tools/uberhar/development-certificate.sha256
+            fi
+            grep -Fx "Signer #1 certificate SHA-256 digest: $(cat "$signing_pin")" artifacts/signature.txt
+            signature_report=artifacts/signature.txt
+            validation_archive="artifacts/uberhar-$UBERHAR_VERSION-validation.zip"
           fi
-          grep -Fx "Signer #1 certificate SHA-256 digest: $(cat "$signing_pin")" artifacts/signature.txt
           validation_gate='source revision provenance'
           git rev-parse HEAD > artifacts/uberhar-commit.txt
           # AstraEH: Native tombstones are useful only with symbols from this exact build.
@@ -395,10 +494,40 @@ jobs:
           git submodule status --recursive > artifacts/submodules.txt
           cp UBERHAR.md artifacts/
           cp "docs/releases/$UBERHAR_VERSION.md" artifacts/release-notes.md
+          if [[ "$UBERHAR_OFFLINE_SIGNING" == true ]]; then
+            # CodexAstraUlt-2: Bind local signing to this exact CI candidate;
+            # independent shader-job success still needs run-level verification.
+            python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          version = os.environ['UBERHAR_VERSION']
+          apk = Path('artifacts') / f'uberhar-{version}-unsigned-arm64.apk'
+          manifest = {
+              'schema': 1, 'status': 'unsigned_pending_local_signing',
+              'repository': os.environ['GITHUB_REPOSITORY'],
+              'ref': os.environ['GITHUB_REF'], 'event': os.environ['GITHUB_EVENT_NAME'],
+              'commit': Path('artifacts/uberhar-commit.txt').read_text().strip(),
+              'run_id': os.environ['GITHUB_RUN_ID'],
+              'run_attempt': os.environ['GITHUB_RUN_ATTEMPT'],
+              'version': version, 'apk': apk.name,
+              'unsigned_apk_sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
+              'required_certificate_sha256': Path('tools/uberhar/release-certificate.sha256').read_text().strip(),
+              'signature_verified': False, 'certificate_pin_verified': False,
+              'shader_validation': 'verify_successful_shader_job_for_this_run',
+          }
+          Path('artifacts/unsigned-handoff.json').write_text(json.dumps(manifest, indent=2) + '\n')
+          PY
+          fi
           validation_gate='validation report archive'
-          python3 -m zipfile -c "artifacts/uberhar-$UBERHAR_VERSION-validation.zip" \
+          # CodexAstraUlt-2: Keep the handoff identity and unsigned probe beside
+          # its pending report, never invent a successful signature certificate.
+          signing_reports=("$signature_report")
+          if [[ "$UBERHAR_OFFLINE_SIGNING" == true ]]; then
+            signing_reports+=(artifacts/unsigned-handoff.json artifacts/unsigned-signature-probe.txt)
+          fi
+          python3 -m zipfile -c "$validation_archive" \
             artifacts/package.txt artifacts/AndroidManifest.xml artifacts/install-validation.txt \
-            artifacts/native-validation.txt artifacts/alignment.txt artifacts/signature.txt \
+            artifacts/native-validation.txt artifacts/alignment.txt "${signing_reports[@]}" \
             artifacts/uberhar-commit.txt artifacts/submodules.txt artifacts/UBERHAR.md \
             artifacts/android-mapping.txt
 
@@ -406,7 +535,9 @@ jobs:
         with:
           # CodexAstraLocal: Distinguish the experiment download without changing
           # numeric app version, package identity, signing or ordinary releases.
-          name: uberhar-${{ steps.version.outputs.value }}${{ (github.head_ref == 'uberhar/cpu-only-048-comparison' || github.ref == 'refs/heads/uberhar/cpu-only-048-comparison') && '-cpu-only-comparison' || '' }}-arm64
+          # CodexAstraUlt-2: The unsigned artifact cannot match the publisher's
+          # ordinary signed-artifact lookup, even independently of its job guard.
+          name: uberhar-${{ steps.version.outputs.value }}${{ env.UBERHAR_OFFLINE_SIGNING == 'true' && '-unsigned-handoff' || ((github.head_ref == 'uberhar/cpu-only-048-comparison' || github.ref == 'refs/heads/uberhar/cpu-only-048-comparison') && '-cpu-only-comparison' || '') }}-arm64
           path: artifacts/
           if-no-files-found: error
           retention-days: 30
@@ -486,7 +617,9 @@ jobs:
   # AstraEH: Only the publishing job can write releases; compilation keeps read-only permissions.
   publish:
     # CodexAstraUlt: Comparison artifacts do not publish or reserve a shared version.
-    if: github.ref == 'refs/heads/uberhar/hybrid-shaders'
+    # CodexAstraUlt-2: A handoff never publishes; local signature/pin verification
+    # is pending even when its Android and independent shader jobs succeed.
+    if: github.ref == 'refs/heads/uberhar/hybrid-shaders' && !(github.event_name == 'workflow_dispatch' && inputs.offline_signing)
     needs: [android, shaders]
     runs-on: ubuntu-24.04
     timeout-minutes: 10

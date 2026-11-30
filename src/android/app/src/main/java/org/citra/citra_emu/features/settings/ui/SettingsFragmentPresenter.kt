@@ -342,11 +342,20 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
                 SwitchSetting(
                     BooleanSetting.CHECK_FOR_UPDATES,
                     R.string.check_for_updates,
-                    R.string.check_for_updates_description,
+                    // CodexAstraUlt-2: The normal Uberhar app now owns a separate
+                    // release feed; retain upstream wording for other variants.
+                    if (BuildConfig.FLAVOR == "uberhar") {
+                        R.string.uberhar_check_for_updates_description
+                    } else {
+                        R.string.check_for_updates_description
+                    },
                     BooleanSetting.CHECK_FOR_UPDATES.key,
                     BooleanSetting.CHECK_FOR_UPDATES.defaultValue,
                     // AstraEH: Upstream Azahar updates cannot update the separate Uberhar app.
-                    isEnabled = !BuildConfig.DEBUG && BuildConfig.FLAVOR != "uberhar"
+                    // CodexAstraUlt-2: Enable the owner's control for the new
+                    // dedicated main-app checker without enabling other variants.
+                    isEnabled = !BuildConfig.DEBUG && (BuildConfig.FLAVOR != "uberhar" ||
+                        BuildConfig.APPLICATION_ID == "org.uberhar.uberhar_emu")
                 )
             )
             if (!BuildUtil.isGooglePlayBuild) {
