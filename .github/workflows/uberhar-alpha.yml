@@ -175,6 +175,12 @@ jobs:
         if: github.ref == 'refs/heads/uberhar/hybrid-shaders'
         run: python3 tools/uberhar/test_unsigned_handoff.py
 
+      # CodexAstraUlt-2: A local signer must reject incomplete CI evidence and
+      # changed payloads; test that final publication boundary on trusted main.
+      - name: Test local signing finalization
+        if: github.ref == 'refs/heads/uberhar/hybrid-shaders'
+        run: python3 tools/uberhar/test_finalize_unsigned_apk.py
+
       # CodexAstraUlt: Comparison jobs only restore the existing cache; they do not
       # create a private-key cache or artifact. A missing/evicted key still fails closed.
       # CodexAstraUlt-2: Permanent main signing never reads or saves this cache;

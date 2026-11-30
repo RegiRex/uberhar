@@ -7,6 +7,9 @@
   and all unsigned-content checks remain intact.
 - `test_unsigned_handoff.py`: executes actual workflow shell routes and checks
   artifact isolation, signer absence, pending provenance and normal signing gates.
+- `finalize_unsigned_apk.py`, `test_finalize_unsigned_apk.py`: bind local signing
+  to exact successful CI/source evidence, preserve APK payload entries and require
+  native, manifest, alignment, signature and pin validation before atomic output.
 - [Offline signing contract](UBERHAR_OFFLINE_SIGNING.md): required CI identity,
   local key use, complete final APK validation and draft-first release ordering.
 

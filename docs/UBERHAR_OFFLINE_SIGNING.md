@@ -25,6 +25,13 @@ identity/digest and the unsigned manifest/checksum. Preserve the input artifact.
 Use the protected permanent keystore and password outside Git; never pass private
 values as command arguments or publish them in logs/artifacts.
 
+`tools/uberhar/finalize_unsigned_apk.py` enforces this boundary. Supply raw REST
+run and attempt-specific jobs JSON, the expected commit's Git commit and recursive
+tree JSON, and the expected run/attempt/commit/version. It verifies local validator
+and pin files against the published source, uses the private password through an
+environment variable, and creates a new output directory atomically only after
+all validation passes. Its CLI help lists the explicit input/tool paths.
+
 Sign a separate output using Android build-tools 35.0.0 and the permanent
 `uberharrelease` alias. Confirm all original APK payload entries are unchanged.
 Re-run native/ABI/dependency, package/version/label/test-only, merged-manifest,
