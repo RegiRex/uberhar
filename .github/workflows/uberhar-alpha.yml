@@ -1,11 +1,11 @@
-# AstraEH: Build, verify and publish the isolated ARM64 experimental app.
-# AstraEH: The same gated workflow now also publishes the Native beta milestone.
+# Build, verify and publish the isolated ARM64 experimental app.
+# The same gated workflow now also publishes the Native beta milestone.
 name: Uberhar ARM64 prerelease
 
 on:
   workflow_dispatch:
     inputs:
-      # CodexAstraUlt-2: A deliberate main-only handoff builds without any key;
+      # A deliberate main-only handoff builds without any key;
       # signature verification and release publication must then happen locally.
       offline_signing:
         description: Build an unsigned handoff for local signing; never publish automatically
@@ -13,7 +13,7 @@ on:
         required: false
         default: false
   push:
-    # CodexAstraUlt: Replace comparison push builds, which cannot see a sibling's
+    # Replace comparison push builds, which cannot see a sibling's
     # signing cache, with the trusted PR path below. Preserve release-branch pushes.
     branches: [uberhar/hybrid-shaders]
     paths:
@@ -24,7 +24,7 @@ on:
       - tools/uberhar/**
       - UBERHAR_VERSION
       - docs/releases/**
-  # CodexAstraUlt: A PR may restore its base branch's existing cache if retained.
+  # A PR may restore its base branch's existing cache if retained.
   # Both jobs reject forks/other heads; this is never a pull_request_target workflow.
   pull_request:
     branches: [uberhar/hybrid-shaders]
@@ -42,19 +42,19 @@ permissions:
   contents: read
 
 concurrency:
-  # CodexAstraUlt: Preserve the release queue while comparison jobs use their own
+  # Preserve the release queue while comparison jobs use their own
   # queue, so this parallel experiment cannot delay the owner's other builds.
   group: ${{ github.ref == 'refs/heads/uberhar/hybrid-shaders' && 'uberhar-alpha' || 'uberhar-alpha-comparison' }}
-  # CodexAstraUlt: Replace the failed-run supersession policy with queueing again:
+  # Replace the failed-run supersession policy with queueing again:
   # the owner wants the preceding comparison APK, so preserve its active build.
   cancel-in-progress: false
 
 jobs:
-  # AstraEH: Reuse the shader gate and require its success before publishing any pre-release.
+  # Reuse the shader gate and require its success before publishing any pre-release.
   shaders:
-    # CodexAstraUlt: Only the owner's exact same-repository comparison PR can run
+    # Only the owner's exact same-repository comparison PR can run
     # these jobs. Retain main pushes and deliberate main/comparison manual runs.
-    # CodexAstraLocal: The isolated .48 CPU comparison uses its own reusable
+    # The isolated .48 CPU comparison uses its own reusable
     # workflow below, so current main shader steps cannot run on historical code.
     if: >-
       (github.event_name == 'pull_request' &&
@@ -67,10 +67,10 @@ jobs:
         github.ref == 'refs/heads/uberhar/codexastra-diag-comparison'))
     uses: ./.github/workflows/uberhar-shaders.yml
     with:
-      # CodexAstraUlt: Test the exact comparison head, not GitHub's synthetic merge.
+      # Test the exact comparison head, not GitHub's synthetic merge.
       checkout_ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-  # CodexAstraLocal: Keep the comparison's historical shader gate definition
+  # Keep the comparison's historical shader gate definition
   # with its source branch while checking out the immutable event head. Only the
   # exact owner-repository branch is trusted; forks and other PR heads stay out.
   comparison_shaders:
@@ -87,9 +87,9 @@ jobs:
       checkout_ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
   android:
-    # CodexAstraUlt: Repeat the trust guard on the signing job itself; it must not
+    # Repeat the trust guard on the signing job itself; it must not
     # depend on a shader-job result to exclude untrusted branches and fork PRs.
-    # CodexAstraLocal: Admit only the additional exact CPU comparison head; the
+    # Admit only the additional exact CPU comparison head; the
     # inherited restore-only key path and certificate pin still fail closed.
     if: >-
       (github.event_name == 'pull_request' &&
@@ -107,21 +107,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
-      # CodexAstraUlt-2: Pushes/PRs cannot select the unsigned handoff implicitly.
+      # Pushes/PRs cannot select the unsigned handoff implicitly.
       UBERHAR_OFFLINE_SIGNING: ${{ github.event_name == 'workflow_dispatch' && inputs.offline_signing && 'true' || 'false' }}
     outputs:
       version: ${{ steps.version.outputs.value }}
     steps:
       - uses: actions/checkout@v6
         with:
-          # CodexAstraUlt: Keep concurrent base changes out of the comparison APK;
+          # Keep concurrent base changes out of the comparison APK;
           # the existing git rev-parse provenance records this checked-out SHA.
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           submodules: recursive
           persist-credentials: false
 
-      # CodexAstraUlt-2: A manual unsigned handoff is allowed only from this
+      # A manual unsigned handoff is allowed only from this
       # repository's trusted main; comparison and fork requests fail before build.
       - name: Validate signing handoff request
         run: |
@@ -135,7 +135,7 @@ jobs:
             *) echo 'Invalid signing handoff mode' >&2; exit 1 ;;
           esac
 
-      # AstraEH: Share one numeric release.beta.alpha version across Gradle, assets and publication.
+      # Share one numeric release.beta.alpha version across Gradle, assets and publication.
       - name: Read release version
         id: version
         run: |
@@ -146,7 +146,7 @@ jobs:
           echo "UBERHAR_VERSION=$UBERHAR_VERSION" >> "$GITHUB_ENV"
           python3 tools/uberhar/test_manifest.py
 
-      # CodexAstraUlt-2: Historical comparison heads lack these new tools. Read
+      # Historical comparison heads lack these new tools. Read
       # them from the immutable trusted PR base without changing the app checkout.
       - name: Read trusted signing tools for comparison PRs
         if: github.event_name == 'pull_request'
@@ -162,28 +162,28 @@ jobs:
             tools/uberhar/prepare_signing_key.py
             tools/uberhar/test_signing_preflight.py
 
-      # CodexAstraUlt-2: Verify the existing approved private key before costly
+      # Verify the existing approved private key before costly
       # compiler setup; a missing cache must never generate an incompatible key.
       - name: Test signing preflight
         env:
           UBERHAR_SIGNING_TOOL_ROOT: ${{ github.event_name == 'pull_request' && '.uberhar-signing-tools' || '.' }}
         run: python3 "$UBERHAR_SIGNING_TOOL_ROOT/tools/uberhar/test_signing_preflight.py"
 
-      # CodexAstraUlt-2: Exercise actual route/validation shell before main builds;
+      # Exercise actual route/validation shell before main builds;
       # historical comparison heads do not contain this new fixture.
       - name: Test unsigned handoff routes
         if: github.ref == 'refs/heads/uberhar/hybrid-shaders'
         run: python3 tools/uberhar/test_unsigned_handoff.py
 
-      # CodexAstraUlt-2: A local signer must reject incomplete CI evidence and
+      # A local signer must reject incomplete CI evidence and
       # changed payloads; test that final publication boundary on trusted main.
       - name: Test local signing finalization
         if: github.ref == 'refs/heads/uberhar/hybrid-shaders'
         run: python3 tools/uberhar/test_finalize_unsigned_apk.py
 
-      # CodexAstraUlt: Comparison jobs only restore the existing cache; they do not
+      # Comparison jobs only restore the existing cache; they do not
       # create a private-key cache or artifact. A missing/evicted key still fails closed.
-      # CodexAstraUlt-2: Permanent main signing never reads or saves this cache;
+      # Permanent main signing never reads or saves this cache;
       # retained historical comparisons still require their original identity.
       - name: Restore existing comparison signing key
         if: github.ref != 'refs/heads/uberhar/hybrid-shaders'
@@ -192,7 +192,7 @@ jobs:
           path: ~/.android/debug.keystore
           key: uberhar-development-signing-v1
 
-      # CodexAstraUlt-2: Main requires the permanent key and password secrets.
+      # Main requires the permanent key and password secrets.
       # Separate steps prevent an absent release secret selecting a legacy key.
       - name: Prepare permanent release signing key
         if: github.ref == 'refs/heads/uberhar/hybrid-shaders' && env.UBERHAR_OFFLINE_SIGNING != 'true'
@@ -205,7 +205,7 @@ jobs:
             --certificate-pin tools/uberhar/release-certificate.sha256 \
             --keytool "$JAVA_HOME_17_X64/bin/keytool"
 
-      # CodexAstraUlt-2: Historical comparisons keep their original secret/cache
+      # Historical comparisons keep their original secret/cache
       # and pin; the new main identity must not silently re-sign those builds.
       - name: Prepare approved signing key
         if: github.ref != 'refs/heads/uberhar/hybrid-shaders'
@@ -218,8 +218,8 @@ jobs:
             --certificate-pin tools/uberhar/development-certificate.sha256 \
             --keytool "$JAVA_HOME_17_X64/bin/keytool"
 
-      # CodexAstraUlt-2: Signing identity is now checked before this compilation.
-      # CodexAstraLocal: Execute the real overlay lifecycle methods before signing
+      # Signing identity is now checked before this compilation.
+      # Execute the real overlay lifecycle methods before signing
       # or building. Pin the official compiler archive before extraction; this
       # modeled Handler regression complements Android compilation and unit tests.
       - name: Test performance overlay callback lifecycle
@@ -248,7 +248,7 @@ jobs:
           python3 tools/uberhar/test_performance_overlay.py \
             --kotlinc "$overlay_tools/kotlinc/bin/kotlinc" --java "$overlay_java" \
             --output "$overlay_tools/regression"
-          # CodexAstraLocal: Reuse the pinned compiler for advisory-only comparison rules.
+          # Reuse the pinned compiler for advisory-only comparison rules.
           python3 tools/uberhar/test_tuning_engine.py \
             --kotlinc "$overlay_tools/kotlinc/bin/kotlinc" --java "$overlay_java" \
             --output "$overlay_tools/tuning-engine"
@@ -263,10 +263,9 @@ jobs:
           key: uberhar-android-v1-${{ github.run_id }}
           restore-keys: |
             uberhar-android-v1-
-            baseline-android-v1-
 
       - name: Install build tools
-        # CodexAstraLocal: Execute the production ARM64 return/ABI contract under
+        # Execute the production ARM64 return/ABI contract under
         # QEMU using the same NDK as the app before any candidate can be packaged.
         run: |
           sudo apt-get update
@@ -275,7 +274,7 @@ jobs:
             "platforms;android-35" "build-tools;35.0.0" \
             "ndk;27.3.13750724" "cmake;3.30.3"
 
-      # CodexAstraLocal: Catch private installer dependencies in Android's public AM header early.
+      # Catch private installer dependencies in Android's public AM header early.
       - name: Compile Android AM public header interface
         run: |
           python3 tools/uberhar/test_am_header_interface.py \
@@ -285,45 +284,45 @@ jobs:
         run: |
           export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/27.3.13750724"
           python3 tools/uberhar/test_shader_a64_return.py
-          # CodexAstraLocal: Qualify sleeping dispatch, fallback and borrowed-job
+          # Qualify sleeping dispatch, fallback and borrowed-job
           # lifetime on the app's NDK target within the existing required gate.
           python3 tools/uberhar/test_parallel_work_transport.py \
             --compiler "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" \
             --qemu "$(command -v qemu-aarch64)"
 
-      # CodexAstraLocal: Narrow writeback must preserve raw disabled lanes,
+      # Narrow writeback must preserve raw disabled lanes,
       # current output banks and preceding arithmetic/FP effects before packaging.
       - name: Execute ARM64 shader writeback contract
         run: |
           export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/27.3.13750724"
           python3 tools/uberhar/test_shader_a64_writeback.py
 
-      # CodexAstraLocal: Selected-output shader independence requires guest CPU
+      # Selected-output shader independence requires guest CPU
       # status isolation across real A64 service and memory callback boundaries.
       - name: Execute ARM64 guest FP status contract
         run: |
           export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/27.3.13750724"
           python3 tools/uberhar/test_guest_a64_fpsr.py
 
-      # CodexAstraLocal: Widen admission only after current A64 arithmetic,
+      # Widen admission only after current A64 arithmetic,
       # ordered FIFO/assembly and output-sensitive negative controls pass.
       - name: Execute ARM64 observable vertex contract
         run: |
           export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/27.3.13750724"
           python3 tools/uberhar/test_parallel_vertex_observable.py
-          # CodexAstraLocal: Execute the actual loader's packed-register contract
+          # Execute the actual loader's packed-register contract
           # on the app target, including inherited-decoder and failing controls.
           python3 tools/uberhar/test_vertex_register_decode.py \
             --compiler "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" \
             --qemu "$(command -v qemu-aarch64)"
 
-          # CodexAstraLocal: Execute retained-code lifetime and stale-identity
+          # Execute retained-code lifetime and stale-identity
           # controls with the exact Android JIT before compiling the app.
           python3 tools/uberhar/test_shader_jit_lease.py --a64 \
             --compiler "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" \
             --qemu "$(command -v qemu-aarch64)"
 
-          # CodexAstraLocal: Execute actual packet ownership, FIFO/state carry,
+          # Execute actual packet ownership, FIFO/state carry,
           # work admission and terminal completion with the target shader JIT.
           python3 tools/uberhar/test_cpu_draw_queue.py --a64 \
             --compiler "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++" \
@@ -331,7 +330,7 @@ jobs:
 
       - name: Build Android ARM64
         working-directory: src/android
-        # CodexAstraUlt-2: Only ordinary main signing receives the password;
+        # Only ordinary main signing receives the password;
         # an explicit unsigned handoff never receives any release secret.
         env:
           UBERHAR_RELEASE_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/uberhar/hybrid-shaders' && env.UBERHAR_OFFLINE_SIGNING != 'true' && secrets.UBERHAR_RELEASE_KEYSTORE_PASSWORD || '' }}
@@ -340,12 +339,12 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_17_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           export NDK_CCACHE="$(command -v ccache)"
-          # AstraEH: Make release-flavor signing use the exact key prepared above.
-          # CodexAstraUlt-2: Use precisely the identity validated by preflight;
+          # Make release-flavor signing use the exact key prepared above.
+          # Use precisely the identity validated by preflight;
           # never regenerate a key or put the permanent password in arguments.
           signing_flags=()
           if [[ "$UBERHAR_OFFLINE_SIGNING" == true ]]; then
-            # CodexAstraUlt-2: Missing secrets alone never select this path.
+            # Missing secrets alone never select this path.
             # Explicit Gradle null signing avoids its inherited debug fallback.
             unset ANDROID_KEYSTORE_FILE ANDROID_KEYSTORE_PASS ANDROID_KEY_ALIAS
             signing_flags=(-PuberharUnsigned=true)
@@ -359,7 +358,7 @@ jobs:
             export ANDROID_KEYSTORE_PASS=android
             export ANDROID_KEY_ALIAS=androiddebugkey
           fi
-          # AstraEH: IDE ABI injection implicitly marks APKs test-only in AGP 8.13.2.
+          # IDE ABI injection implicitly marks APKs test-only in AGP 8.13.2.
           # Use our ndk.abiFilters property and explicitly allow ordinary tap-to-install.
           bash ./gradlew --no-daemon --max-workers=2 \
             -PuberharArm64Only=true \
@@ -367,13 +366,13 @@ jobs:
             "${signing_flags[@]}" \
             assembleUberharRelease 2>&1 | tee "$GITHUB_WORKSPACE/uberhar-build.log"
 
-      # AstraEH: Exercise production naming/parser logic before publishing any download UI.
+      # Exercise production naming/parser logic before publishing any download UI.
       - name: Test Android log export names
         working-directory: src/android
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
-          # CodexAstraUlt-2: Unit tasks must configure the same unsigned release
+          # Unit tasks must configure the same unsigned release
           # variant as assembly, never reintroduce the inherited debug fallback.
           signing_flags=()
           if [[ "$UBERHAR_OFFLINE_SIGNING" == true ]]; then
@@ -383,11 +382,11 @@ jobs:
           bash ./gradlew --no-daemon --max-workers=2 -PuberharArm64Only=true \
             -Pandroid.injected.testOnly=false "${signing_flags[@]}" testUberharReleaseUnitTest
 
-      # AstraEH: Publish only an intact ARM64 app with the separate ID, label and valid signature.
+      # Publish only an intact ARM64 app with the separate ID, label and valid signature.
       - name: Validate package and record provenance
         run: |
           set -o pipefail
-          # CodexAstraUlt: Replace the opaque aggregate-step failure with fixed gate
+          # Replace the opaque aggregate-step failure with fixed gate
           # annotations. Preserve every gate and its exit status; never print commands
           # or environment values, and keep APK upload conditional on full success.
           validation_gate='artifact directory'
@@ -400,29 +399,29 @@ jobs:
           "$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt" dump badging "$APK" > artifacts/package.txt
           validation_gate='package identity'
           grep "package: name='org.uberhar.uberhar_emu'" artifacts/package.txt
-          # AstraEH: Verify beta launcher branding without changing the install identity.
+          # Verify beta launcher branding without changing the install identity.
           validation_gate='launcher label'
           grep -F "application-label:'Uberhar Beta'" artifacts/package.txt
-          # AstraEH: Signatures can verify even when Android refuses normal installation.
+          # Signatures can verify even when Android refuses normal installation.
           # aapt emits this marker only for test-only apps; reject before publishing.
           if grep -q '^testOnly=' artifacts/package.txt; then
-            # CodexAstraUlt: Explicit exits bypass ERR; retain the rejection with a visible annotation.
+            # Explicit exits bypass ERR; retain the rejection with a visible annotation.
             echo '::error title=APK validation gate failed::Refusing a test-only APK: normal Android installation would fail' >&2
             exit 1
           fi
-          # AstraEH: Inspect the final merged manifest, including third-party dependency declarations.
+          # Inspect the final merged manifest, including third-party dependency declarations.
           export JAVA_HOME="$JAVA_HOME_17_X64"
           validation_gate='merged manifest extraction'
           "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/apkanalyzer" manifest print "$APK" > artifacts/AndroidManifest.xml
           validation_gate='merged manifest install requirements'
-          # CodexAstraLocal: Require explicit shell profiling in the optimized
+          # Require explicit shell profiling in the optimized
           # Uberhar flavor so the next single-run CPU observation can use symbols.
           python3 tools/uberhar/validate_manifest.py artifacts/AndroidManifest.xml "$UBERHAR_VERSION" \
             --require-shell-profiling > artifacts/install-validation.txt
           validation_gate='APK alignment'
           "$ANDROID_SDK_ROOT/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$APK" > artifacts/alignment.txt
           if [[ "$UBERHAR_OFFLINE_SIGNING" == true ]]; then
-            # CodexAstraUlt-2: This is not a signed or installable release. Keep
+            # This is not a signed or installable release. Keep
             # its APK/checksum/report names distinct; local signing must complete
             # the withheld signature/pin gates before any release publication.
             validation_gate='unsigned handoff signature absence'
@@ -430,7 +429,7 @@ jobs:
               echo 'Refusing an already signed APK in unsigned handoff mode' >&2
               exit 1
             fi
-            # CodexAstraUlt-2: A verifier error alone does not prove absence.
+            # A verifier error alone does not prove absence.
             # Check ZIP signer entries and the APK v2/v3 signing-block position.
             python3 - "$APK" <<'PY'
           import struct, sys, zipfile
@@ -473,8 +472,8 @@ jobs:
           else
             validation_gate='APK signature verification'
             "$ANDROID_SDK_ROOT/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" > artifacts/signature.txt
-            # AstraEH: Reject a changed signing key instead of releasing an APK that cannot update.
-            # CodexAstraUlt-2: .59 starts the owner's new permanent identity; each
+            # Reject a changed signing key instead of releasing an APK that cannot update.
+            # .59 starts the owner's new permanent identity; each
             # route must match its own pin after full APK signature verification.
             validation_gate='approved signing certificate'
             if [[ "$GITHUB_REF" == 'refs/heads/uberhar/hybrid-shaders' ]]; then
@@ -488,7 +487,7 @@ jobs:
           fi
           validation_gate='source revision provenance'
           git rev-parse HEAD > artifacts/uberhar-commit.txt
-          # AstraEH: Native tombstones are useful only with symbols from this exact build.
+          # Native tombstones are useful only with symbols from this exact build.
           validation_gate='native debug symbols'
           SYMBOLS="src/android/app/build/outputs/native-debug-symbols/uberharRelease/native-debug-symbols.zip"
           test -s "$SYMBOLS"
@@ -501,7 +500,7 @@ jobs:
           cp UBERHAR.md artifacts/
           cp "docs/releases/$UBERHAR_VERSION.md" artifacts/release-notes.md
           if [[ "$UBERHAR_OFFLINE_SIGNING" == true ]]; then
-            # CodexAstraUlt-2: Bind local signing to this exact CI candidate;
+            # Bind local signing to this exact CI candidate;
             # independent shader-job success still needs run-level verification.
             python3 - <<'PY'
           import hashlib, json, os
@@ -525,7 +524,7 @@ jobs:
           PY
           fi
           validation_gate='validation report archive'
-          # CodexAstraUlt-2: Keep the handoff identity and unsigned probe beside
+          # Keep the handoff identity and unsigned probe beside
           # its pending report, never invent a successful signature certificate.
           signing_reports=("$signature_report")
           if [[ "$UBERHAR_OFFLINE_SIGNING" == true ]]; then
@@ -539,9 +538,9 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          # CodexAstraLocal: Distinguish the experiment download without changing
+          # Distinguish the experiment download without changing
           # numeric app version, package identity, signing or ordinary releases.
-          # CodexAstraUlt-2: The unsigned artifact cannot match the publisher's
+          # The unsigned artifact cannot match the publisher's
           # ordinary signed-artifact lookup, even independently of its job guard.
           name: uberhar-${{ steps.version.outputs.value }}${{ env.UBERHAR_OFFLINE_SIGNING == 'true' && '-unsigned-handoff' || ((github.head_ref == 'uberhar/cpu-only-048-comparison' || github.ref == 'refs/heads/uberhar/cpu-only-048-comparison') && '-cpu-only-comparison' || '') }}-arm64
           path: artifacts/
@@ -557,17 +556,17 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # CodexAstraLocal: Preserve synthetic execution/failure-control evidence
+      # Preserve synthetic execution/failure-control evidence
       # even when the ARM contract gate stops a candidate before app packaging.
-      # CodexAstraLocal: Include the observable gate's separate raw compiler/run
+      # Include the observable gate's separate raw compiler/run
       # streams and synthetic exports, not only its hashed provenance summary.
-      # CodexAstraLocal: Retain the new transport gate's raw outcomes on failure
+      # Retain the new transport gate's raw outcomes on failure
       # too, distinguishing deliberate terminal controls from a stalled job.
-      # CodexAstraLocal: Include packed-decoder compiler/semantic evidence even
+      # Include packed-decoder compiler/semantic evidence even
       # when a candidate fails before Android packaging or publication.
-      # CodexAstraLocal: Preserve typed renderer recovery in the existing guest
+      # Preserve typed renderer recovery in the existing guest
       # JIT gate, including raw outcomes and the exact extracted callback bodies.
-      # CodexAstraLocal: Retain early public-header compiler evidence on failure as well.
+      # Retain early public-header compiler evidence on failure as well.
       - name: Upload ARM64 shader contract evidence
         if: always()
         uses: actions/upload-artifact@v7
@@ -620,10 +619,10 @@ jobs:
             ~/.cache/ccache
           key: uberhar-android-v1-${{ github.run_id }}
 
-  # AstraEH: Only the publishing job can write releases; compilation keeps read-only permissions.
+  # Only the publishing job can write releases; compilation keeps read-only permissions.
   publish:
-    # CodexAstraUlt: Comparison artifacts do not publish or reserve a shared version.
-    # CodexAstraUlt-2: A handoff never publishes; local signature/pin verification
+    # Comparison artifacts do not publish or reserve a shared version.
+    # A handoff never publishes; local signature/pin verification
     # is pending even when its Android and independent shader jobs succeed.
     if: github.ref == 'refs/heads/uberhar/hybrid-shaders' && !(github.event_name == 'workflow_dispatch' && inputs.offline_signing)
     needs: [android, shaders]
@@ -644,24 +643,24 @@ jobs:
           cd artifacts
           sha256sum --check apk-sha256.txt
 
-      # AstraEH: Attach assets to a draft first; publish only when all uploads succeed.
+      # Attach assets to a draft first; publish only when all uploads succeed.
       # Existing release tags are never overwritten; same-version repairs use a revision tag.
-      # CodexAstraLocal: The same gated job publishes alpha prereleases
+      # The same gated job publishes alpha prereleases
       # and earned beta releases according to the version classification below.
       - name: Publish GitHub release
         run: |
-          # CodexAstraLocal: New alphas use their own immutable version tag;
+          # New alphas use their own immutable version tag;
           # the archived .56-r2 one-off must not redirect future publications.
           release_tag="$UBERHAR_VERSION"
           if gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             echo 'This release tag already exists; select a new version/revision before publishing again' >&2
             exit 1
           fi
-          # AstraEH: An inherited tag must never redirect this release to unrelated upstream code.
+          # An inherited tag must never redirect this release to unrelated upstream code.
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$release_tag" > existing-tag.json 2>/dev/null; then
             test "$(jq -r '.object.sha' existing-tag.json)" = "$GITHUB_SHA"
           fi
-          # CodexAstraLocal: Replace the unconditional prerelease flag with the owner's
+          # Replace the unconditional prerelease flag with the owner's
           # Full Release.Beta.Alpha rule: a zero alpha component publishes a full release.
           # Apply the same classification to draft creation and publication; all prior
           # correctness/signing/provenance gates and latest=false remain mandatory.

@@ -6,7 +6,7 @@
 #include <cstdint>
 
 namespace Vulkan {
-// CodexAstraLocal: Bound optional compiler work without permanently freezing a
+// Bound optional compiler work without permanently freezing a
 // long session. Time replenishes credit; eviction and failure never refund it.
 class CompileBudget {
 public:

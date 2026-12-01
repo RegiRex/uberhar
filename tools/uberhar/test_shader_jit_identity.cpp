@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// CodexAstraLocal: Execute actual JitEngine selection with deliberately identical
+// Execute actual JitEngine selection with deliberately identical
 // hash prefixes but distinct full source bytes. Exact artifact identity is a
 // prerequisite for a certificate made from the current ShaderSetup.
 #include <array>
@@ -15,7 +15,7 @@
 #include "video_core/shader/shader_interpreter.h"
 #include "video_core/shader/shader_jit.h"
 
-// CodexAstraLocal: Only diagnostic logging/settings are adapted by the driver;
+// Only diagnostic logging/settings are adapted by the driver;
 // both actual execution engines and their generated call contexts stay intact.
 namespace Common::Log {
 void Stop() {}
@@ -52,7 +52,7 @@ struct Program {
         swizzles[0] = swizzle.hex;
     }
     void Set(ShaderSetup& setup) const {
-        // CodexAstraLocal: The public upload API permits a reported prefix size;
+        // The public upload API permits a reported prefix size;
         // zero creates identical real hash inputs while full compiled arrays
         // differ. This deliberately simulates a combined-hash collision.
         setup.UpdateProgramCode(code, 0);
@@ -103,7 +103,7 @@ int main() try {
     }
     Need(first.cached_shader == add_owner && second.cached_shader == multiply_owner &&
              third.cached_shader == rotate_owner, "cache reuse changed compiled owner");
-    // CodexAstraLocal: Same-setup mutation must defeat the revision fast path;
+    // Same-setup mutation must defeat the revision fast path;
     // unchanged reuploads then reuse the exact existing compiled owner.
     multiply.Set(first); Compare(jit, first, 0);
     Need(first.cached_shader == multiply_owner, "revision failed to rebind");
@@ -113,7 +113,7 @@ int main() try {
     rotate.Set(first); Compare(jit, first, 0);
     Need(first.GetCodeRevision() != old_revision && first.cached_shader == rotate_owner,
          "identical upload did not safely reuse owner");
-    // CodexAstraLocal: A live uniform change is not source identity and remains
+    // A live uniform change is not source identity and remains
     // visible to the same borrowed context without recompilation.
     const auto live = jit.BindForDraw(first);
     first.uniforms.f[0] = Common::Vec4<f24>::AssignToAll(f24::FromFloat32(17));
@@ -121,7 +121,7 @@ int main() try {
     live.Run(live_unit);
     Need(live_unit.output[0][0].x.ToFloat32() == 22, "live uniforms frozen by source identity");
     Compare(jit, first, 0);
-    // CodexAstraLocal: Copy construction keeps the OpenGL cache's guest-state
+    // Copy construction keeps the OpenGL cache's guest-state
     // use valid. Copy assignment must invalidate the destination's own proof
     // epoch rather than importing a possibly convergent source revision.
     {
@@ -152,7 +152,7 @@ int main() try {
                  divergent.uniforms_dirty == destination.uniforms_dirty,
              "copy lost guest state");
         Compare(copied_jit, divergent, 0);
-        // CodexAstraLocal: One dirty-word update makes the fresh copy's local
+        // One dirty-word update makes the fresh copy's local
         // epoch match the older destination's without updating its cached code.
         divergent.UpdateProgramCode(0, multiply.code[0]);
         Need(destination.GetCodeRevision() == divergent.GetCodeRevision(),
@@ -170,7 +170,7 @@ int main() try {
              "self assignment changed identity");
         Compare(copied_jit, destination, 0);
     }
-    // CodexAstraLocal: Object-address reuse alone cannot validate a stale binding.
+    // Object-address reuse alone cannot validate a stale binding.
     // New construction resets cached_shader even when its local revision repeats.
     alignas(ShaderSetup) std::array<std::byte, sizeof(ShaderSetup)> storage;
     auto* reused = new (storage.data()) ShaderSetup;

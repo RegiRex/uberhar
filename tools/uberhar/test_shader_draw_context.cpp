@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// CodexAstraLocal: Execute the actual per-draw factory, extracted zero-count/diagnostic
+// Execute the actual per-draw factory, extracted zero-count/diagnostic
 // call sites and production FIFO/transport/assembler with live state. No GPU or device claim.
 #include <array>
 #include <bit>
@@ -13,7 +13,7 @@
 #include "common/logging/log.h"
 #include "common/microprofile.h"
 #include "video_core/pica/primitive_assembly.h"
-#include "video_core/pica/shader_setup.h" // CodexAstraLocal: Use the complete real setup type directly.
+#include "video_core/pica/shader_setup.h" // Use the complete real setup type directly.
 #include "video_core/pica/uberhar_vertex_input.h"
 #include "video_core/pica/uberhar_vertex_plan_cache.h"
 #include "video_core/shader/shader.h"
@@ -33,18 +33,18 @@ using S=nihstro::SourceRegister;
 using Format=PipelineRegs::VertexAttributeFormat;
 using Topology=PipelineRegs::TriangleTopology;
 using Semantic=RasterizerRegs::VSOutputAttributes::Semantic;
-// CodexAstraLocal: Count semantic assertions and observe the real profiler macro
+// Count semantic assertions and observe the real profiler macro
 // using tiny call-count adapters, not a profiler storage/scheduling simulation.
 u64 assertions{}, profile_enters{}, profile_leaves{};
 void Check(bool condition,const char* text) { ++assertions; if(!condition) throw std::runtime_error(text); }
 #if MICROPROFILE_ENABLED
-// CodexAstraLocal: Production interpreter defines the shared GPU_Shader token.
+// Production interpreter defines the shared GPU_Shader token.
 MicroProfileToken MicroProfileGetToken(const char*,const char*,uint32_t,MicroProfileTokenType) { return 42; }
 uint64_t MicroProfileEnter(MicroProfileToken token) { Check(token==42,"wrong profile token");return ++profile_enters; }
 void MicroProfileLeave(MicroProfileToken token,uint64_t) { Check(token==42,"wrong profile leave token");++profile_leaves; }
 #endif
 
-// CodexAstraLocal: Observe real engine calls without replacing SetupBatch, JIT or
+// Observe real engine calls without replacing SetupBatch, JIT or
 // interpreter execution. This detects accidental binding/shading of empty draws.
 class CountingEngine final : public ShaderEngine {
 public:
@@ -58,7 +58,7 @@ private:
     std::unique_ptr<ShaderEngine> engine;
 };
 
-// CodexAstraLocal: Use the production bytecode assembler for arithmetic; explicitly
+// Use the production bytecode assembler for arithmetic; explicitly
 // constructed flow words have finite forward targets. All programs are synthetic.
 struct Builder {
     ProgramCode program{};SwizzleData swizzle{};u32 pc{},words{};
@@ -164,7 +164,7 @@ struct Fixture {
         defaults[2]={f24::FromFloat32((ordinal%7)/8.f),f24::Zero(),f24::One(),f24::One()};
         setup.uniforms.f[0][0]=f24::FromFloat32(.75f+(ordinal%5)*.03125f);
         setup.uniforms.b[0]=(ordinal&1)!=0;
-        // CodexAstraLocal: The same absolute update is applied before each route;
+        // The same absolute update is applied before each route;
         // live backing bytes and default values must never become cached results.
         memory[0]=static_cast<u8>(ordinal);
     }
@@ -194,7 +194,7 @@ std::vector<u32> StateWords(const ShaderUnit& unit) {
     return result;
 }
 
-// CodexAstraLocal: Compare inherited dispatch, prepared ordinary dispatch and
+// Compare inherited dispatch, prepared ordinary dispatch and
 // the actual extracted diagnostic adapter. Each full draw owns exactly one FIFO
 // and live ShaderUnit, including untouched prefix/tail state and both output banks.
 template<int Variant>
@@ -239,7 +239,7 @@ NativeVertexCounts OneDraw(CountingEngine& engine,Fixture& fixture,NativeVertexP
     if constexpr(Variant==0) {
         counts=execute([&](ShaderUnit& state){engine.Run(setup,state);});
     } else {
-        // CodexAstraLocal: Test production call-site snippets using only modeled
+        // Test production call-site snippets using only modeled
         // enclosing draw/engine names; the factory, zero-count rule and adapter
         // bodies are read from PicaCore by the test driver rather than recopied.
         struct {u32 num_vertices;} pipeline{count};
@@ -271,7 +271,7 @@ void Equal(const Buffers& a,const Buffers& b,NativeVertexCounts x,NativeVertexCo
     Check(std::memcmp(a.triangles.data(),b.triangles.data(),a.triangle_count*sizeof(OutputVertex))==0,"triangle order/tails differ");
     Check(a.state==b.state&&a.misses==b.misses,"live shader state or miss invocation order differs");
 }
-// CodexAstraLocal: Rebind every changed entry/program/draw while preserving
+// Rebind every changed entry/program/draw while preserving
 // persistent assemblers across zero/short tails, FIFO eviction and winding flips.
 u64 Equivalence(u32 seed) {
     u64 comparisons=0;
@@ -295,7 +295,7 @@ u64 Equivalence(u32 seed) {
     return comparisons;
 }
 
-// CodexAstraLocal: Direct controls distinguish live borrowed uniforms and fresh
+// Direct controls distinguish live borrowed uniforms and fresh
 // entry/program rebinding from a superficially equivalent cached old invocation.
 void ApiChecks() {
     static_assert(sizeof(ShaderRunContext)==3*sizeof(void*));

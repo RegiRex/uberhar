@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""CodexAstraUlt-2: Execute production optional routing and GPU input packing.
+"""Execute production optional routing and GPU input packing.
 
 Real PICA register types, NativeVertexInputPlan and ShaderUnit supply CPU inputs.
 Only the rasterizer/device/buffer shell and unused serialization/logging interfaces
 are modeled. This regression proves input transport and fallback ordering, not
 GPU shader execution, Dark Moon scene coverage, or device image parity.
-CodexAstraUlt: Also reproduce default/stream conflicts, incomplete copied vertex
+Also reproduce default/stream conflicts, incomplete copied vertex
 tails and aliased input-register ordering before testing the early CPU fallback.
 """
 import argparse
@@ -47,12 +47,12 @@ def main() -> None:
 #include "common/logging/log.h"
 #include "video_core/pica/uberhar_vertex_input.h"
 #include "video_core/renderer_vulkan/uberhar_gpu_vertex_policy.h"
-// CodexAstraLocal: The extracted admission now also contains the production output guard.
+// The extracted admission now also contains the production output guard.
 #include "video_core/renderer_vulkan/uberhar_gpu_output_policy.h"
 
 namespace Common::Log { void Stop() {} }
 
-// CodexAstraLocal: The extracted uploader contains an opt-in diagnostic loader
+// The extracted uploader contains an opt-in diagnostic loader
 // description. Count construction independently of its caught exception so a
 // disabled-path regression cannot hide behind diagnostic error containment.
 namespace Pica {
@@ -67,7 +67,7 @@ struct VertexLoader {
 };
 }
 
-// CodexAstraUlt-2: Model device, cache and buffer plumbing; extract production routing/packing.
+// Model device, cache and buffer plumbing; extract production routing/packing.
 namespace Vulkan {
 struct Assigned {
     u32 value{};
@@ -99,7 +99,7 @@ struct TestMemory {
 struct TestStream {
     std::array<u8,32768> bytes{};
     u32 cursor{}, mapped{};
-    // CodexAstraUlt: Observe even an uncommitted speculative upload reservation.
+    // Observe even an uncommitted speculative upload reservation.
     u32 maps{};
     std::tuple<u8*,u64,bool> Map(u32 size,u32 alignment) {
         ++maps;
@@ -110,7 +110,7 @@ struct TestStream {
     void Commit(u32 size) { cursor=mapped+size; }
 };
 struct RasterizerVulkan {
-    // CodexAstraLocal: Preserve old route/input expectations with capture off.
+    // Preserve old route/input expectations with capture off.
     struct DisabledCapture {
         template<typename... T> void BeginDraw(T&&...) {}
         void EndDraw() {}
@@ -123,16 +123,16 @@ struct RasterizerVulkan {
     struct {
         Pica::PipelineRegs pipeline{};
         Pica::ShaderRegs vs{};
-        // CodexAstraLocal: Existing input fixtures consume no output semantics.
+        // Existing input fixtures consume no output semantics.
         Pica::RasterizerRegs rasterizer{};
-        // CodexAstraUlt: Existing transport fixtures are unlit; new cases vary this explicitly.
+        // Existing transport fixtures are unlit; new cases vary this explicitly.
         struct { bool disable{true}; } lighting;
     } regs;
     struct PicaShell {
-        // CodexAstraUlt: Observe that Custom bypasses optional admission before capability checks.
+        // Observe that Custom bypasses optional admission before capability checks.
         bool automatic{true};
         Pica::AttributeBuffer input_default_attributes{};
-        // CodexAstraLocal: Real shader storage keeps the new guard link-compatible.
+        // Real shader storage keeps the new guard link-compatible.
         Pica::ShaderSetup vs_setup;
         auto GetReadyGpuVertexAdmission() const {
             return ReadyVertexPolicy::Classify(automatic,false,true,false,
@@ -143,7 +143,7 @@ struct RasterizerVulkan {
     struct { u32 vs_input_index_min{}, vs_input_index_max{95}, vs_input_size{1536}; } vertex_info;
     struct {
         u32 GetMinVertexStrideAlignment() const { return 1; }
-        // CodexAstraUlt: Model available correction paths without a physical device.
+        // Model available correction paths without a physical device.
         bool geometry{}, barycentric{};
         bool UseGeometryShaders() const { return geometry; }
         bool IsFragmentShaderBarycentricSupported() const { return barycentric; }
@@ -166,13 +166,13 @@ struct RasterizerVulkan {
     void* ready_vertex_pipeline{};
     std::vector<u32> vertex_batch;
     u64 ready_vertex_zero_stride_rejections{};
-    // CodexAstraUlt: Match the production quaternion fallback's bounded counter.
+    // Match the production quaternion fallback's bounded counter.
     u64 ready_vertex_quaternion_rejections{};
-    // CodexAstraLocal: Match recovered output-guard state without changing input cases.
+    // Match recovered output-guard state without changing input cases.
     ReadyVertexPolicy::OutputWriteMemo<> ready_vertex_output_writes;
     u64 ready_vertex_output_checks{}, ready_vertex_output_w_checks{},
         ready_vertex_output_rejections{};
-    // CodexAstraUlt: Match the production per-reason accounting without device plumbing.
+    // Match the production per-reason accounting without device plumbing.
     std::array<u64, static_cast<std::size_t>(ReadyVertexPolicy::InputLayoutIssue::Count)>
         ready_vertex_layout_rejections{};
     u32 accelerated{};
@@ -188,13 +188,13 @@ struct RasterizerVulkan {
 '''
     tests = r'''
 
-} // CodexAstraUlt-2: namespace Vulkan
+} // namespace Vulkan
 
 void Check(bool result,const char* why) {
     if (!result) throw std::runtime_error(why);
 }
 
-// CodexAstraUlt: These fixtures use real CPU input conversion and the extracted
+// These fixtures use real CPU input conversion and the extracted
 // GPU uploader. Read staged float attributes with Vulkan's missing-component
 // defaults; no GPU execution or title-specific coverage is implied.
 using Float4 = std::array<float,4>;
@@ -272,7 +272,7 @@ void CheckOrdinary(Vulkan::RasterizerVulkan& renderer,
     }
 }
 
-// CodexAstraUlt: Each unsafe fixture first proves the existing uploader diverges,
+// Each unsafe fixture first proves the existing uploader diverges,
 // then checks production optional routing rejects it before work. Its repaired
 // ordinary counterpart must still accelerate with all 96 CPU/GPU inputs equal.
 void TestAdditionalInputLayouts() {
@@ -356,7 +356,7 @@ void TestAdditionalInputLayouts() {
         CheckOrdinary(renderer,descriptions);
     }
     {
-        // CodexAstraUlt: Leading alignment padding and unused trailing padding
+        // Leading alignment padding and unused trailing padding
         // are safe when all decoded attribute bytes fit the copied stride.
         Vulkan::RasterizerVulkan renderer;
         InitInputFixture(renderer,1);
@@ -370,7 +370,7 @@ void TestAdditionalInputLayouts() {
         CheckOrdinary(renderer,descriptions);
     }
 }
-// CodexAstraUlt: Exercise the actual optional admission body across the five useful
+// Exercise the actual optional admission body across the five useful
 // lighting/correction combinations. Rejected draws cannot read indices, warm fragments
 // or reserve uploads; Custom remains outside this optional route entirely.
 void TestQuaternionAdmission() {
@@ -450,7 +450,7 @@ int main() {
     Check(result==Pica::NativeVertexInputPlan::Result::Ready,"CPU rejected zero-stride fixture");
     Check(IsEligible(renderer.pica.GetReadyGpuVertexAdmission()),"Fixture topology is not eligible");
 
-    // CodexAstraUlt-2: Every rejected optional attempt must precede reads and GPU setup.
+    // Every rejected optional attempt must precede reads and GPU setup.
     renderer.memory.reads=0;
     for (u32 retry=0;retry<10;retry++) {
         Check(!renderer.AccelerateDrawBatchReady(retry%2),"Zero-stride draw reached GPU promotion");
@@ -463,7 +463,7 @@ int main() {
     Check(renderer.ready_vertex_zero_stride_rejections==10 && TestLog::info_lines==4,
           "Fallback count or four-record diagnostic bound changed");
 
-    // CodexAstraUlt-2: Recovery retains live zero-stride values and the complete vertex order.
+    // Recovery retains live zero-stride values and the complete vertex order.
     Pica::ShaderUnit cpu;
     u32 recovered=0;
     for (u32 vertex=0;vertex<96;vertex++) {
@@ -478,7 +478,7 @@ int main() {
     plan.Load(cpu,renderer.pica.input_default_attributes,95);
     Check(cpu.input[1].x.ToFloat32()==live_red,"CPU recovery cached zero-stride source bytes");
 
-    // CodexAstraUlt-2: Reproduce the inherited mismatch, independently of the new guard.
+    // Reproduce the inherited mismatch, independently of the new guard.
     renderer.SetupVertexArray();
     const auto& layout=renderer.pipeline_info.state.vertex_layout;
     const auto& attr=layout.attributes[1];
@@ -487,7 +487,7 @@ int main() {
     std::memcpy(gpu.data(),renderer.stream_buffer.bytes.data()+address,sizeof(gpu));
     Check(gpu==std::array<float,4>{0,0,0,1},"Known inherited fallback packing changed; revisit guard");
 
-    // CodexAstraUlt-2: Normal nonzero streams still reach the original accelerator.
+    // Normal nonzero streams still reach the original accelerator.
     color.byte_count.Assign(16);
     Check(renderer.AccelerateDrawBatchReady(false),"Normal vertex layout was rejected");
     Check(renderer.accelerated==1 && renderer.pipeline_cache.preflights==1,
@@ -497,7 +497,7 @@ int main() {
     Check(renderer.ready_vertex_zero_stride_rejections==10 && TestLog::info_lines==4,
           "Normal layout changed rejection accounting");
 
-    // CodexAstraUlt-2: Cover every loader slot, inactive descriptors, and legal field limits.
+    // Cover every loader slot, inactive descriptors, and legal field limits.
     u32 cases=0;
     for (u32 slot=0;slot<12;slot++) {
         for (u32 components : {0U,1U,12U,15U}) {
@@ -515,13 +515,13 @@ int main() {
     std::printf("PASS: %u input-layout cases; %u CPU vertices retained; "
                 "zero-stride GPU mismatch quarantined before uploads; four diagnostic records\n",
                 cases,recovered);
-    // CodexAstraUlt: Keep historical zero-stride assertions independent of the
+    // Keep historical zero-stride assertions independent of the
     // additional fallback records and report only completed differential checks.
     TestAdditionalInputLayouts();
     std::printf("PASS: four additional CPU/GPU divergences quarantined before GPU work; "
                 "three reasons with four-record limits; five ordinary layouts retain parity\n");
     TestQuaternionAdmission();
-    // CodexAstraLocal: The production uploader catches optional-description
+    // The production uploader catches optional-description
     // failures, so check the durable counter after every ordinary-route fixture.
     Check(Pica::diagnostic_loader_constructions==0,
           "disabled capture constructed a diagnostic vertex loader");
@@ -531,8 +531,8 @@ int main() {
     args.output.parent.mkdir(parents=True, exist_ok=True)
     cpp = args.output.with_suffix(".cpp")
     cpp.write_text(header + functions + tests)
-    # CodexAstraUlt-2: These unused interfaces avoid unrelated SDK/dependency setup;
-    # CodexAstraUlt-2: actual input conversion, register fields and routing remain production code.
+    # These unused interfaces avoid unrelated SDK/dependency setup;
+    # actual input conversion, register fields and routing remain production code.
     stubs = args.output.parent / "gpu-input-parity-stubs"
     definitions = {
         "boost/serialization/access.hpp":
@@ -540,7 +540,7 @@ int main() {
         "boost/serialization/base_object.hpp":
             "#pragma once\nnamespace boost::serialization { template<typename Base,typename Derived> "
             "Base& base_object(Derived& d) { return static_cast<Base&>(d); } }\n",
-        # CodexAstraLocal: ShaderSetup's packed-uniform type includes this unused interface.
+        # ShaderSetup's packed-uniform type includes this unused interface.
         "boost/serialization/binary_object.hpp":
             "#pragma once\n#include <boost/serialization/access.hpp>\n",
         "common/logging/log.h":
@@ -555,7 +555,7 @@ int main() {
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
     flags = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"] if args.sanitize else ["-O2"]
-    # CodexAstraLocal: Link real shader storage/hashing for the newly extracted output guard.
+    # Link real shader storage/hashing for the newly extracted output guard.
     subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", *flags,
                     f"-I{stubs}", "-Isrc", "-Iexternals/nihstro/include",
                     "-Iexternals/xxHash", "-DXXH_INLINE_ALL", str(cpp),

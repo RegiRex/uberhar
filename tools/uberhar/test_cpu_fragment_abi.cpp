@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// CodexAstraLocal: Private bridge probe uses actual CPU conversion, assembly and trivial-VS generator.
+// Private bridge probe uses actual CPU conversion, assembly and trivial-VS generator.
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -43,7 +43,7 @@ using HV=VideoCore::RasterizerAccelerated::HardwareVertex;
 using Pica::f24;
 void Check(bool x,const char* s) { if(!x)throw std::runtime_error(s); }
 void Binary(const std::filesystem::path& p,const void* data,size_t n) { std::ofstream s(p,std::ios::binary);s.write(static_cast<const char*>(data),n); Check(s.good(),"binary write"); }
-// CodexAstraLocal: Compile-time complete-lane offsets rule out hidden padding/layout assumptions.
+// Compile-time complete-lane offsets rule out hidden padding/layout assumptions.
 static_assert(sizeof(HV)==88);
 static_assert(offsetof(HV,position)==0 && offsetof(HV,color)==16 && offsetof(HV,tex_coord0)==32 &&
               offsetof(HV,tex_coord1)==40 && offsetof(HV,tex_coord2)==48 && offsetof(HV,tex_coord0_w)==56 &&
@@ -70,13 +70,13 @@ Pica::OutputVertex Make(unsigned index,bool fullscreen) {
 }
 int main(int argc,char** argv) {
     Check(argc==2,"output directory"); const std::filesystem::path out{argv[1]};std::filesystem::create_directories(out);
-    J report;report["author"]="CodexAstraLocal";
-    // CodexAstraLocal: Emit exact production layout values and complete generated trivial shaders.
+    J report;report["author"]="Uberhar";
+    // Emit exact production layout values and complete generated trivial shaders.
     VideoCore::RasterizerAccelerated layout;layout.MakeSoftwareVertexLayout();
     report["stride"]=layout.software_layout.bindings[0].byte_count.Value();
     for(unsigned i=0;i<8;++i){const auto&a=layout.software_layout.attributes[i];report["attributes"].push_back({{"binding",a.binding.Value()},{"location",a.location.Value()},{"offset",a.offset.Value()},{"size",a.size.Value()},{"type",static_cast<unsigned>(a.type.Value())}});}
     for(bool clip:{false,true})std::ofstream(out/(clip?"trivial-clip.vert":"trivial.vert"))<<"#version 450\n#define VULKAN 1\n"<<Pica::Shader::Generator::GLSL::GenerateTrivialVertexShader(clip,true);
-    // CodexAstraLocal: Real list/Shader/strip assembly retains reuse, winding and pending tails before AddTriangle.
+    // Real list/Shader/strip assembly retains reuse, winding and pending tails before AddTriangle.
     using Top=Pica::PipelineRegs::TriangleTopology;
     for(unsigned fixture=0;fixture<4;++fixture) {
         const bool fullscreen=fixture==0;
@@ -93,7 +93,7 @@ int main(int argc,char** argv) {
         J row={{"id",fixture},{"count",sink.vertex_batch.size()},{"indices",indices},{"topology",static_cast<unsigned>(topology)},{"all_complete_triangles_retained",true}};
         report["fixtures"].push_back(row);
     }
-    // CodexAstraLocal: Serialize semantic UBO fields into zero padding, not uninitialized object bytes.
+    // Serialize semantic UBO fields into zero padding, not uninitialized object bytes.
     for(unsigned u=0;u<4;++u){
         Pica::Shader::Generator::VSUniformData uniform{};uniform.flip_viewport=u&1;uniform.enable_clip1=(u>>1)&1;
         uniform.clip_coef={1.f,.25f,0.f,.1f}; std::array<std::byte,32> bytes{};

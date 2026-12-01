@@ -15,7 +15,7 @@
 
 namespace Pica::VertexTiming {
 
-// CodexAstraLocal: A finite opt-in observation never owns guest state, changes
+// A finite opt-in observation never owns guest state, changes
 // draw admission, or estimates unsampled work. These bounds include failed rows.
 inline constexpr u32 MaxChunks = 64, MaxChunkVertices = 64, MaxVertices = 4096;
 inline constexpr u32 MaxDrawInputs = 4096;
@@ -34,7 +34,7 @@ struct Config {
         max_chunks{32}, max_vertices{1024}, seed{};
 };
 
-// CodexAstraLocal: Injection is for host regression only. The production clock
+// Injection is for host regression only. The production clock
 // reads CLOCK_THREAD_CPUTIME_ID on the executing owner, never another thread.
 struct Clock {
     void* context{};
@@ -46,7 +46,7 @@ struct Clock {
 Clock HostClock() noexcept;
 std::optional<Config> ParseConfig(std::string_view bytes, u64 title) noexcept;
 
-// CodexAstraLocal: Value-only cohort and clock records never retain guest
+// Value-only cohort and clock records never retain guest
 // pointers. Counts and validity flags survive partial/failed observation.
 struct Draw {
     u64 program{}, swizzle{};
@@ -80,7 +80,7 @@ struct Summary {
     Stop stop{Stop::None};
 };
 
-// CodexAstraLocal: One PICA-owned collector is loaded once and exported once at
+// One PICA-owned collector is loaded once and exported once at
 // normal teardown. Terminal states stop all diagnostic clocks, not rendering.
 class Session {
 public:
@@ -103,7 +103,7 @@ public:
     const Summary& GetSummary() const noexcept { return summary; }
     const Calibration& GetCalibration() const noexcept { return calibration; }
     const auto& Records() const noexcept { return records; }
-    // CodexAstraLocal: A fixed caller buffer bounds both ordinary serialization
+    // A fixed caller buffer bounds both ordinary serialization
     // and regression fixtures. No unbounded JSON dump or background writer.
     std::optional<std::size_t> Serialize(std::span<char> output) const noexcept;
 

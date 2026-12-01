@@ -16,7 +16,7 @@ PAddr ScreenAddress(const Pica::FramebufferConfig& fb, bool right_eye) {
 }
 ScreenInfo CaptureScreen(const Pica::FramebufferConfig& framebuffer,
                          const Pica::ColorFill& color_fill, std::span<const u8> memory) {
-    // CodexAstraLocal: LCD fill never requires configured guest framebuffer memory.
+    // LCD fill never requires configured guest framebuffer memory.
     if (color_fill.is_enabled) {
         return {1, 1, {static_cast<u8>(color_fill.color_r), static_cast<u8>(color_fill.color_g),
                        static_cast<u8>(color_fill.color_b), 255}};
@@ -29,7 +29,7 @@ ScreenInfo CaptureScreen(const Pica::FramebufferConfig& framebuffer,
         throw VideoCore::ShaderRecoveryError{message.c_str()};
     }
     const u32 bpp = Pica::BytesPerPixel(framebuffer.color_format);
-    // CodexAstraLocal: Match GL/Vulkan AccelerateDisplay's visible row extent.
+    // Match GL/Vulkan AccelerateDisplay's visible row extent.
     // Guest LCD format/stride writes can temporarily describe fewer pixels than
     // the width register; only complete pixels within each row are scanned out.
     const u32 width = std::min(framebuffer.width.Value(), framebuffer.stride / bpp);
@@ -37,10 +37,10 @@ ScreenInfo CaptureScreen(const Pica::FramebufferConfig& framebuffer,
     const u64 row_bytes = static_cast<u64>(width) * bpp;
     const u64 required = static_cast<u64>(height - 1) * framebuffer.stride + row_bytes;
     const u64 output_bytes = static_cast<u64>(width) * height * 4;
-    // CodexAstraLocal: Validate the visible final row before reading; stride
+    // Validate the visible final row before reading; stride
     // padding must never become visible pixels or an unchecked host overread.
     if (required > memory.size() || output_bytes > std::numeric_limits<std::size_t>::max()) {
-        // CodexAstraLocal: Terminal errors retain the actual register/span tuple;
+        // Terminal errors retain the actual register/span tuple;
         // a short or unmapped nonempty scanout is never replaced by a blank frame.
         const auto message = fmt::format(
             "CPU Software: invalid LCD framebuffer span (size={}x{} visible_width={} stride={} "
@@ -52,7 +52,7 @@ ScreenInfo CaptureScreen(const Pica::FramebufferConfig& framebuffer,
     ScreenInfo screen{width, height, std::vector<u8>(static_cast<std::size_t>(output_bytes))};
     for (u32 y = 0; y < width; ++y) {
         for (u32 x = 0; x < height; ++x) {
-            // CodexAstraLocal: width-1-y fixes the inherited width-y overread
+            // width-1-y fixes the inherited width-y overread
             // while preserving the LCD's quarter-turn and visible dimensions.
             const u8* pixel = memory.data() + static_cast<std::size_t>(x) * framebuffer.stride +
                               static_cast<std::size_t>(width - 1 - y) * bpp;

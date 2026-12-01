@@ -8,7 +8,7 @@
 
 namespace Pica {
 
-// AstraPro: Reuse ONLY the pure register-to-semantic plan, never guest memory,
+// Reuse ONLY the pure register-to-semantic plan, never guest memory,
 // input/default values, constants, output vertices or shader execution results.
 // Compare the complete constructor inputs on every lookup, so restores and
 // register edits need no dirty-bit or hash-collision assumptions. One entry
@@ -42,11 +42,11 @@ private:
         result[2] = shader.input_attribute_to_register_map_high;
         result[3] = shader.output_mask.Value();
         result[4] = rasterizer.vs_output_total & 7;
-        // AstraPro: NativeVertexPlan reads only active output-map words. Inactive
+        // NativeVertexPlan reads only active output-map words. Inactive
         // words stay zero here; changing an active count includes newly read maps.
         for (u32 i = 0; i < result[4]; ++i)
             result[5 + i] = rasterizer.vs_output_attributes[i].raw;
-        // CodexAstraLocal: Execution policy is part of this pure plan's identity.
+        // Execution policy is part of this pure plan's identity.
         result[12] = fast_conversion;
         return result;
     }

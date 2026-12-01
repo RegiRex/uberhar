@@ -8,7 +8,7 @@
 
 namespace Common::Log::Retention {
 
-// AstraPro: Modify only the final filename suffix, never a directory containing
+// Modify only the final filename suffix, never a directory containing
 // ".txt". Preserve the existing current/.old.txt names; .older.txt is disk-only.
 inline std::string GenerationName(const std::string& filename, std::string_view generation) {
     const auto end = filename.ends_with(".txt") ? filename.size() - 4 : filename.size();
@@ -17,7 +17,7 @@ inline std::string GenerationName(const std::string& filename, std::string_view 
 
 enum class Result { NoData, Rotated, Failed };
 
-// AstraPro: Rotate before opening the writer, independently of orderly shutdown.
+// Rotate before opening the writer, independently of orderly shutdown.
 // Missing/empty current files do not evict useful history. On failure the caller
 // MUST append (never truncate): preserving the current crash evidence takes
 // precedence over separating sessions. Each successful rename is independently
@@ -38,7 +38,7 @@ Result Rotate(Files& files, const std::string& current) {
     if (files.Exists(old)) {
         if (files.IsDirectory(old))
             return Result::Failed;
-        // AstraPro: Delete only the oldest generation, and stop if any
+        // Delete only the oldest generation, and stop if any
         // operation fails. Never delete old/current to make a rename fit.
         if (!files.Delete(older) || !files.Rename(old, older))
             return Result::Failed;
@@ -46,7 +46,7 @@ Result Rotate(Files& files, const std::string& current) {
     return files.Rename(current, old) ? Result::Rotated : Result::Failed;
 }
 
-// AstraPro: Reuse entry timestamps, avoiding a clock syscall per log line.
+// Reuse entry timestamps, avoiding a clock syscall per log line.
 // Flush the first written entry and periodically while queued records are being
 // consumed. This limits stdio buffering, not records still in the async queue,
 // and is not fsync/power-loss durability or a guaranteed final crash backtrace.

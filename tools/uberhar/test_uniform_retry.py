@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AstraPro: Exercise the production uniform-sync body across abandoned GPU draws.
+"""Exercise the production uniform-sync body across abandoned GPU draws.
 
 The harness uses the real register, dirty-table and uniform types. Only the owning
 rasterizer/PICA shell is replaced; no Vulkan submission or image parity is claimed.
@@ -68,7 +68,7 @@ int main() {
     r.SyncDrawUniforms();
     Require(!r.vs_data_dirty && !r.fs_data_dirty, "clean sync requests a redundant upload");
 
-    // AstraPro: A GPU attempt consumes register dirty bits before it discovers
+    // A GPU attempt consumes register dirty bits before it discovers
     // a pending pipeline. CPU retry must retain the unuploaded clip block.
     r.regs.rasterizer.clip_enable.Assign(1);
     r.pica.dirty_regs.Set(PICA_REG_INDEX(rasterizer.clip_enable));
@@ -85,7 +85,7 @@ int main() {
     r.SyncDrawUniforms();
     Require(!r.vs_data_dirty, "uploaded block did not become clean");
 
-    // AstraPro: Pending disable must survive as well as pending enable.
+    // Pending disable must survive as well as pending enable.
     r.regs.rasterizer.clip_enable.Assign(0);
     r.pica.dirty_regs.Set(PICA_REG_INDEX(rasterizer.clip_enable));
     r.SyncDrawUniforms();
@@ -93,7 +93,7 @@ int main() {
     Require(r.vs_data_dirty && r.vs_data.enable_clip1 == 0, "clip disable lost on retry");
     r.vs_data_dirty = false;
 
-    // AstraPro: Force a flip discrepancy without depending on framebuffer layout
+    // Force a flip discrepancy without depending on framebuffer layout
     // encoding. First sync reconciles it, subsequent unchanged sync must keep dirty.
     r.vs_data.flip_viewport = !r.regs.framebuffer.framebuffer.IsFlipped();
     r.SyncDrawUniforms();
@@ -103,7 +103,7 @@ int main() {
     Require(r.vs_data_dirty, "flip upload lost on retry");
     r.vs_data_dirty = false;
 
-    // AstraPro: Fragment dirty bits already accumulate; the VS correction must
+    // Fragment dirty bits already accumulate; the VS correction must
     // not disturb that behavior or turn fragment-only edits into VS uploads.
     r.regs.framebuffer.output_merger.alpha_test.ref.Assign(91);
     r.pica.dirty_regs.Set(PICA_REG_INDEX(framebuffer.output_merger.alpha_test));

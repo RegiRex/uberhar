@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Run bounded actual-engine lease lifetime/invalidation controls, without a device."""
+"""Run bounded actual-engine lease lifetime/invalidation controls, without a device."""
 import argparse
 import hashlib
 import json
@@ -44,7 +44,7 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix='run-', dir=args.output.resolve()))
     sources = out / 'source'
-    # CodexAstraLocal: Copy only the actual JIT ownership interface/implementation.
+    # Copy only the actual JIT ownership interface/implementation.
     # The weak observer affects the private header; repository inputs stay intact.
     jit_inputs = [ROOT / 'src/video_core/shader' / name
                   for name in ('shader.h', 'shader_jit.h', 'shader_jit.cpp')]
@@ -54,13 +54,13 @@ def main():
         shutil.copyfile(path, target)
     fixture_path = Path(__file__).with_suffix('.cpp')
     shutil.copyfile(fixture_path, sources / 'fixture.cpp')
-    # CodexAstraLocal: The only test-header adaptation permits a weak ownership
+    # The only test-header adaptation permits a weak ownership
     # observer. Executable selection and lease implementation remain real bodies.
     header = sources / 'video_core/shader/shader_jit.h'
     header.write_text(change(header.read_text(), 'private:\n',
-        'private:\n    friend struct LeaseTestAccess; // CodexAstraLocal: Test-only weak owner observation.\n'))
+        'private:\n    friend struct LeaseTestAccess; // Test-only weak owner observation.\n'))
     stubs = out / 'stubs/common'; stubs.mkdir(parents=True)
-    (stubs / 'settings.h').write_text('''// CodexAstraLocal: Standalone diagnostic policy only.
+    (stubs / 'settings.h').write_text('''// Standalone diagnostic policy only.
 #pragma once
 namespace Settings {
 enum class UberharTestMode { Custom };
@@ -75,7 +75,7 @@ inline struct { Setting uberhar_test_mode; } values;
         'src/video_core/shader/shader_jit_x64_compiler.cpp')]
     inputs = [Path(__file__).resolve(), fixture_path, *actual, *jit_inputs,
               ROOT / 'tools/uberhar/test_shader_jit_identity.cpp']
-    proof = {'author': 'CodexAstraLocal', 'scope': __doc__, 'passed': False,
+    proof = {'author': 'Uberhar', 'scope': __doc__, 'passed': False,
              'target': 'NDK API29 A64/QEMU' if args.a64 else 'host x64',
              'sources_before': {str(p): sha(p) for p in inputs},
              'commands': [], 'dependencies': {}, 'variants': []}
@@ -94,7 +94,7 @@ inline struct { Setting uberhar_test_mode; } values;
             print(result.stderr.decode(errors='replace')[-6000:])
             raise RuntimeError(name + ' unexpected exit ' + str(result.returncode))
         return result
-    # CodexAstraLocal: Reuse an installed toolchain and fail if unavailable.
+    # Reuse an installed toolchain and fail if unavailable.
     # Keep clang++'s invocation spelling instead of resolving its clang symlink.
     if args.a64:
         ndk = os.environ.get('ANDROID_NDK_HOME') or os.environ.get('ANDROID_NDK_ROOT')
@@ -138,7 +138,7 @@ inline struct { Setting uberhar_test_mode; } values;
         fixture = compile_one(sources / 'fixture.cpp', 'fixture')
         jit_source = sources / 'video_core/shader/shader_jit.cpp'
         body = jit_source.read_text()
-        # CodexAstraLocal: Every defect changes an actual admission/ownership
+        # Every defect changes an actual admission/ownership
         # seam. An explicit fixture failure is required; crashes/timeouts do not pass.
         variants = [
             ('positive', body, 'all', None),
@@ -182,7 +182,7 @@ inline struct { Setting uberhar_test_mode; } values;
             proof['variants'].append({'name': name, 'passed': True, 'source_sha256': sha(path),
                                       'binary_sha256': sha(binary), 'output': text})
             print(name + ': ' + text.strip(), flush=True)
-        # CodexAstraLocal: The original actual-engine identity fixture still
+        # The original actual-engine identity fixture still
         # executes unchanged; this checks synchronous cache/copy compatibility.
         legacy_obj = compile_one(ROOT / 'tools/uberhar/test_shader_jit_identity.cpp', 'identity')
         legacy = out / 'identity'

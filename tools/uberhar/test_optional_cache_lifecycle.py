@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Compile and run the production optional cache contract fixture."""
+"""Compile and run the production optional cache contract fixture."""
 from pathlib import Path
 import hashlib
 import json

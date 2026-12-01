@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Finite incremental retention of compact frame JSONL, never game input.
+"""Finite incremental retention of compact frame JSONL, never game input.
 
 Import collect_once into the root-owned capture loop, or invoke once per capture cycle.
 There is no recorder lifetime cutoff. Local-source mode never calls adb.
@@ -38,7 +38,7 @@ class LocalSource:
 
 
 class AdbSource:
-    # CodexAstraLocal: Construction is inert. Only the explicitly selected root CLI
+    # Construction is inert. Only the explicitly selected root CLI
     # mode issues read-only exec-out calls; timeout is per probe, never session duration.
     def __init__(self, serial, directory):
         self.serial, self.directory = serial, directory.rstrip('/')
@@ -190,7 +190,7 @@ def collect_once(source, destination, max_bytes_per_file=1024 * 1024):
     present = {name for name, _ in rows}
     for name in state['files'].keys() - present:
         event('source_absent_archive_preserved', source=name)
-    # CodexAstraLocal: Raw bytes are flushed before offsets commit. A crash leaving
+    # Raw bytes are flushed before offsets commit. A crash leaving
     # extra bytes creates another segment next time instead of truncating evidence.
     atomic_json(state_path, state)
     report['finished_unix'] = time.time()

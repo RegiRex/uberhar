@@ -14,7 +14,7 @@ import androidx.fragment.app.DialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.citra.citra_emu.R
 
-// CodexAstraUlt-2: Bundle arguments survive Android recreation. A browser handoff
+// Bundle arguments survive Android recreation. A browser handoff
 // uses the exact validated release; downloading/installing remains owner controlled.
 class UberharUpdateNotificationFragment : DialogFragment() {
     val offeredVersion: String get() = arguments?.getString(ARG_VERSION).orEmpty()
@@ -26,7 +26,7 @@ class UberharUpdateNotificationFragment : DialogFragment() {
             .setTitle(R.string.uberhar_update_available)
             .setMessage(getString(R.string.uberhar_update_available_description, version))
             .setPositiveButton(R.string.uberhar_download_update) { _, _ ->
-                // CodexAstraUlt-2: Revalidate restored arguments before a browser
+                // Revalidate restored arguments before a browser
                 // intent and tolerate stripped-down Android without a URL handler.
                 if (VERSION_PATTERN.matches(version)) {
                     try {
@@ -56,7 +56,7 @@ class UberharUpdateNotificationFragment : DialogFragment() {
         private val VERSION_PATTERN =
             Regex("(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)")
 
-        // CodexAstraUlt-2: Only numeric release tags enter this dialog; no server
+        // Only numeric release tags enter this dialog; no server
         // supplied URL is persisted or accepted by the external intent.
         fun newInstance(version: String): UberharUpdateNotificationFragment {
             require(VERSION_PATTERN.matches(version))

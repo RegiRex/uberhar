@@ -5,13 +5,13 @@
 #pragma once
 
 #include <mutex>
-#include <atomic> // CodexAstraLocal: Publish sampled worker metadata without a new wait.
-#include <chrono> // CodexAstraLocal: Owner-frame diagnostic cadence, never a per-draw clock.
+#include <atomic> // Publish sampled worker metadata without a new wait.
+#include <chrono> // Owner-frame diagnostic cadence, never a per-draw clock.
 
 #include "common/math_util.h"
 #include "video_core/renderer_vulkan/vk_common.h"
 #include "video_core/renderer_vulkan/uberhar_pass_union.h"
-#include "video_core/renderer_vulkan/uberhar_pass_counters.h" // CodexAstraUlt-2: Query-free pass census.
+#include "video_core/renderer_vulkan/uberhar_pass_counters.h" // Query-free pass census.
 
 namespace VideoCore {
 enum class PixelFormat : u32;
@@ -24,9 +24,9 @@ class Scheduler;
 class Framebuffer;
 class PipelineCache;
 
-// CodexAstraLocal TEST-ONLY LOG: Count existing boundaries without changing them;
+// TEST-ONLY LOG: Count existing boundaries without changing them;
 // remove after attachment/pass-cost qualification. Feedback counts requests too.
-// CodexAstraUlt-2: Preserve the first four historical reason IDs; distinguish
+// Preserve the first four historical reason IDs; distinguish
 // resource work and the selector's own probe from actual compute dispatches.
 enum class PassEndReason : u32 {
     Explicit, PassChange, Submission, Feedback, Transfer, Compute, ComputeProbe,
@@ -68,16 +68,16 @@ public:
     /// Exits from any currently active renderpass instance
     void EndRendering(PassEndReason reason = PassEndReason::Explicit);
 
-    // CodexAstraLocal TEST-ONLY LOG: Call only after an actual graphics draw enqueue.
+    // TEST-ONLY LOG: Call only after an actual graphics draw enqueue.
     // The sampled observer reads the worker's fulfilled binding, never a requested
     // shader that may lose fallback arbitration. Remove with pass-cost diagnostics.
     void RecordDiagnosticDraw(const PipelineCache& pipelines, u32 color_addr, u32 depth_addr);
 
-    // CodexAstraLocal TEST-ONLY LOG: Resolve sparse GPU samples at the existing
+    // TEST-ONLY LOG: Resolve sparse GPU samples at the existing
     // frame/teardown boundary; remove after pass/submission costs are qualified.
     void PollDiagnostics(bool final = false) noexcept;
 
-    // CodexAstraUlt-2 TEST-ONLY LOG: Count only after a real enqueue, on the
+    // TEST-ONLY LOG: Count only after a real enqueue, on the
     // existing owner thread. Remove these hooks after pass-boundary qualification.
     // Direct presentation/clear paths share this census, never its GPU queries.
     void RecordPassBegin(PassCounters::Kind kind, u64 pixels) noexcept {
@@ -105,13 +105,13 @@ private:
     vk::UniqueRenderPass CreateRenderPass(vk::Format color, vk::Format depth,
                                           vk::AttachmentLoadOp load_op) const;
 
-    // CodexAstraLocal: Query reset/start is outside the natural pass; its end
+    // Query reset/start is outside the natural pass; its end
     // includes the existing attachment dependency and never adds a pass split.
     void BeginDiagnosticPass(const RenderPass& info, bool framebuffer_pass);
     void EndDiagnosticPass();
     bool ShouldFlushPass() const;
 
-    // CodexAstraUlt-2: One bounded optional record joins counters and frame IDs;
+    // One bounded optional record joins counters and frame IDs;
     // omitted records are detectable from sequence and recoverable cumulative totals.
     void ReportPassCounters(bool final) noexcept;
     void UpdatePassCounterIdentity(u64 game_submissions, u64 command_lists, u64 session,
@@ -125,16 +125,16 @@ private:
     std::array<vk::Image, 2> images;
     std::array<vk::ImageAspectFlags, 2> aspects;
     bool shadow_rendering{};
-    // CodexAstraLocal: Eligibility belongs to the original active pass; even an
+    // Eligibility belongs to the original active pass; even an
     // exact-area shadow/storage draw revokes later contained-area reuse.
     bool containment_eligible{};
     vk::Extent2D pass_extent{};
     RenderPass pass{};
-    // CodexAstraLocal: Requested state stays distinct from an expanded active
+    // Requested state stays distinct from an expanded active
     // area, so containment cannot invent or erase a driver submission boundary.
     RenderPass last_requested_pass{};
     u32 num_draws{};
-    // CodexAstraUlt-2 TEST-ONLY LOG: No per-draw clock or atomic. Counter setup
+    // TEST-ONLY LOG: No per-draw clock or atomic. Counter setup
     // precedes the optional timestamp observer's early return; remove on qualification.
     bool counter_enabled{}, counter_finalized{}, counter_identity_set{};
     PassCounters pass_counters{};
@@ -143,13 +143,13 @@ private:
     u64 counter_submissions{}, counter_command_lists{}, counter_discontinuities{};
     u64 counter_callback_submissions{}, counter_callback_command_lists{};
     std::chrono::steady_clock::time_point counter_next_report{};
-    // CodexAstraLocal TEST-ONLY LOG: Fixed residency and per-frame sample budget
+    // TEST-ONLY LOG: Fixed residency and per-frame sample budget
     // bound observer cost. A pending slot is reused only after GPU completion
     // AND query availability; remove with the pass-cost experiment.
     struct PassSample {
         u64 tick{}, pixels{};
         bool pending{}, ended{}, clear{}, framebuffer_pass{};
-        // CodexAstraLocal: Owner metadata is fixed before queueing; attribution
+        // Owner metadata is fixed before queueing; attribution
         // is worker-only until the end command publishes and the GPU tick retires.
         u64 pass_id{}, frame_begin{}, frame_end{};
         PassEndReason end_reason{};
@@ -161,11 +161,11 @@ private:
         } attribution;
     };
     vk::UniqueQueryPool diagnostic_queries;
-    // CodexAstraLocal: Mechanism statistics are independent of query allocation.
+    // Mechanism statistics are independent of query allocation.
     bool reuse_contained_pass{};
     u64 contained_pass_reuses{}, containment_refusals{};
     u64 containment_submission_boundaries{}, mechanism_frames{};
-    // CodexAstraLocal TEST-ONLY LOG: Separate actual next-pass unions from later
+    // TEST-ONLY LOG: Separate actual next-pass unions from later
     // contained reuses; remove after pass-area/traffic qualification. No history
     // survives an explicit resource, feedback, clear or submission boundary.
     u64 union_candidates{}, union_incompatible{}, union_submission_refusals{};
@@ -173,7 +173,7 @@ private:
     u64 union_requested_pixels{}, union_started_pixels{};
     std::chrono::steady_clock::time_point mechanism_next_report{};
     std::array<PassSample, 16> diagnostic_samples{};
-    // CodexAstraLocal: Acquire/release covers host metadata explicitly; query
+    // Acquire/release covers host metadata explicitly; query
     // availability alone is not C++ synchronization. Slots retain GPU gating too.
     std::array<std::atomic_bool, 16> diagnostic_published{};
     int diagnostic_active{-1};
@@ -184,7 +184,7 @@ private:
     u64 diagnostic_passes{}, diagnostic_clears{}, diagnostic_reuses{}, diagnostic_flushes{};
     u64 diagnostic_sampled{}, diagnostic_full{}, diagnostic_unavailable{}, diagnostic_errors{};
     u64 diagnostic_pixels{}, diagnostic_max_ns{}, diagnostic_clear_samples{};
-    // CodexAstraLocal TEST-ONLY LOG: Fixed counters and one representative for
+    // TEST-ONLY LOG: Fixed counters and one representative for
     // each report interval, with no shader map or per-sample logging.
     u64 diagnostic_frame{1}, diagnostic_draws{}, diagnostic_unattributed{};
     u64 diagnostic_mixed_shader_samples{}, diagnostic_mixed_pipeline_samples{};
@@ -193,7 +193,7 @@ private:
     PassSample diagnostic_slowest{};
     double diagnostic_slowest_ns{};
     double diagnostic_ns{};
-    // CodexAstraLocal TEST-ONLY LOG: Separate sampled framebuffer graphics from
+    // TEST-ONLY LOG: Separate sampled framebuffer graphics from
     // explicit clear/utility passes; neither includes unmeasured presentation.
     std::array<double, 2> diagnostic_kind_ns{};
     std::array<u64, 2> diagnostic_kind_samples{};

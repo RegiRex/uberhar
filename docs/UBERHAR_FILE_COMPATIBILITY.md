@@ -1,6 +1,5 @@
 # Installer safety and encrypted file compatibility
 
-<!-- CodexAstraLocal: Pin the narrowly selected upstream ports and their validation boundary. -->
 The development base is submitted Uberhar 0.1.55 commit
 `db72da0a3704510d66c943d33fabd097928af845`, tree
 `869d878985b3ae4e0e1f596949b710c27dab0695`. Its local backup sibling and all
@@ -34,7 +33,6 @@ establish real-game installation or gameplay qualification. APK generation,
 publication and device testing are separate owner-directed steps.
 
 
-<!-- CodexAstraLocal: Record local safety adaptations required by the newly accepted input paths. -->
 The compatibility port keeps nested console-unique/Z3DS input and the existing
 installed-output wrappers. External imports deliberately enable supplied-key
 crypto without changing guest HLE authorization. Ticket, TMD and provided content
@@ -68,7 +66,6 @@ installation/gameplay qualification. A process/power interruption during staged
 promotion can leave recovery backups; the transaction is not a crash journal.
 
 
-<!-- CodexAstraLocal: Report host evidence separately from device/release acceptance. -->
 The source candidate passed all six focused fixtures (including compiled negative
 controls), eight affected real C++ units with pinned Android r27d ARM64/libc++, and
 Android resource compilation. The independent correction review found no remaining

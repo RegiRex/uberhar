@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// AstraEH: Differential input transport against the inherited two-step algorithm.
+// Differential input transport against the inherited two-step algorithm.
 // The reference intentionally retains per-attribute resolution, format dispatch,
 // attribute-buffer materialization and the production ShaderUnit::LoadInput.
 #include <bit>
@@ -11,7 +11,7 @@
 #include <vector>
 #include "common/logging/log.h"
 #include "video_core/pica/uberhar_vertex_input.h"
-#include "video_core/pica/uberhar_index_bounds.h" // AstraPro: Actual-domain recovery tests.
+#include "video_core/pica/uberhar_index_bounds.h" // Actual-domain recovery tests.
 
 namespace Common::Log {
 void Stop() {}
@@ -53,7 +53,7 @@ void ReferenceAttribute(const u8* data, u32 elements, Common::Vec4<f24>& value) 
         value[component] = f24::FromFloat32(source);
     }
 }
-// AstraEH: Independent scalar reference; memcpy gives the old typed-read value
+// Independent scalar reference; memcpy gives the old typed-read value
 // without making the test itself undefined on unaligned guest buffer addresses.
 void Reference(Fixture& fixture, ShaderUnit& unit, u32 available, u32 vertex) {
     AttributeBuffer input{};
@@ -180,7 +180,7 @@ void Boundaries() {
     Reference(f,b,1,255); plan.Load(a,f.defaults,255); Same(a,b);
 }
 
-// AstraPro: Production scanning and failed-prepare/retry contract. Late live-index
+// Production scanning and failed-prepare/retry contract. Late live-index
 // escape must use legacy transport, never an unproven pinned host span.
 u64 IndexedRecovery() {
     std::mt19937 rng{0xA57A018};
@@ -225,7 +225,7 @@ u64 IndexedRecovery() {
     return comparisons;
 }
 
-// CodexAstraLocal: Exercise all four recognized shared-stride recipes against
+// Exercise all four recognized shared-stride recipes against
 // the inherited decoder, with aliases, unaligned live data, zero/mixed strides,
 // defaults and rejected retries. The numeric offset is the only reused value.
 u64 SharedStrideRecipes() {

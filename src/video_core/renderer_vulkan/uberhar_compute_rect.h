@@ -14,29 +14,29 @@
 
 namespace Vulkan {
 
-// AstraEH: The first compute rasterizer accepts only an exactly recognizable solid
+// The first compute rasterizer accepts only an exactly recognizable solid
 // rectangle. No textures, clipping, depth, stencil, blending or interpolation are
 // approximated.
-// CodexAstraLocal: This optional helper proves only its compute packet after
+// This optional helper proves only its compute packet after
 // CPU vertices; other draws retain complete graphics rendering. The independent
 // renderer is retired; Combo retains this exact rectangle path.
 struct ComputeRectPacket {
     std::array<s32, 4> rect; // x, y, width, height in the current surface's pixels.
     u32 color;               // RGBA8 in the R32_UINT storage view's little-endian order.
-    // CodexAstraLocal: Replace one unused padding word with a byte-lane mask;
+    // Replace one unused padding word with a byte-lane mask;
     // old full-color packets retain their exact overwrite behavior and 32B ABI.
     u32 byte_mask{0xffffffff};
     std::array<u32, 2> padding{};
 
-    // AstraEH: Keep area arithmetic unsigned even for the largest admitted rectangle.
+    // Keep area arithmetic unsigned even for the largest admitted rectangle.
     u64 PixelCount() const {
         return static_cast<u64>(rect[2]) * static_cast<u64>(rect[3]);
     }
 };
 static_assert(sizeof(ComputeRectPacket) == 32);
 
-// AstraEH: Non-exclusive reasons explain zero coverage without logging every draw.
-// CodexAstraLocal: Unsafe components still reject this optional subset;
+// Non-exclusive reasons explain zero coverage without logging every draw.
+// Unsafe components still reject this optional subset;
 // its caller retains complete graphics rendering for every rejected draw.
 enum class ComputeRectReject : unsigned {
     Shadow,
@@ -86,13 +86,13 @@ inline u32 ComputeRectStateRejections(const Pica::RegsInternal& regs) {
     reject(ComputeRectReject::Blend, !replace);
     return reasons;
 }
-// CodexAstraLocal: Internal exact proofs serve only newly admitted
+// Internal exact proofs serve only newly admitted
 // masked/endpoint replacements. Prepared state replaces the unused boolean-only
 // wrapper while retaining raw rejection diagnostics and the inherited shape path.
 namespace ComputeRectSupport {
 using FB = Pica::FramebufferRegs;
 using T = Pica::TexturingRegs::TevStageConfig;
-// CodexAstraLocal: Decode a canonical signed 2^-16 grid with integer operations.
+// Decode a canonical signed 2^-16 grid with integer operations.
 // The supported viewport bounds make each admitted projection intermediate an
 // exactly representable binary32 value; no fuzzy endpoint comparison is used.
 inline std::optional<s32> Grid(float value) {
@@ -128,7 +128,7 @@ bool StrictGeometry(std::span<const Vertex> vertices, const std::array<s32, 4>& 
         if (std::bit_cast<u32>(p.w) != 0x3f800000 || !std::isfinite(p.z) ||
             p.z < -1.f || p.z > -0.25f)
             return false;
-        // CodexAstraLocal: Keeping Z in this clip interval and away from zero
+        // Keeping Z in this clip interval and away from zero
         // avoids the inherited epsilon sanitation branch in this new-route proof.
         original[i] = {std::bit_cast<u32>(p.x), std::bit_cast<u32>(p.y),
                        std::bit_cast<u32>(p.z), std::bit_cast<u32>(p.w)};
@@ -148,7 +148,7 @@ bool StrictGeometry(std::span<const Vertex> vertices, const std::array<s32, 4>& 
             points[i][axis] = static_cast<s32>(screen);
         }
     }
-    // CodexAstraLocal: Equal projected duplicates must really share all original
+    // Equal projected duplicates must really share all original
     // homogeneous coordinates. This is independent of the old rounded shape test.
     for (unsigned i = 0; i < 6; ++i)
         for (unsigned j = 0; j < i; ++j)
@@ -157,7 +157,7 @@ bool StrictGeometry(std::span<const Vertex> vertices, const std::array<s32, 4>& 
     return true;
 }
 
-// CodexAstraLocal: This is a sufficient endpoint proof through the actual
+// This is a sufficient endpoint proof through the actual
 // supported Replace chain, not an inference from packet byte quantization.
 // Arbitrary near-zero/one primary values remain conservatively unknown even
 // where the production shader's first byte-round could produce an endpoint.
@@ -217,7 +217,7 @@ inline std::optional<unsigned> Factor(FB::BlendFactor factor,
 
 } // namespace ComputeRectSupport
 
-// CodexAstraLocal: Retain the raw diagnostic mask separately from effective
+// Retain the raw diagnostic mask separately from effective
 // admission and carry only immutable draw-local proof data, never a register copy.
 struct ComputeRectState {
     u32 raw_rejections{};
@@ -236,7 +236,7 @@ ComputeRectState PrepareComputeRectState(const Pica::RegsInternal& regs,
         return {0, 0xffffffff, false};
     constexpr u32 allowed = (1U << unsigned(ComputeRectReject::ColorWrite)) |
                             (1U << unsigned(ComputeRectReject::Blend));
-    // CodexAstraLocal: Native preserves its inherited state gate and performs no
+    // Native preserves its inherited state gate and performs no
     // new endpoint/strict-geometry work. Unsupported modes never enable compute.
     if (!allow_expanded || (raw & ~allowed))
         return {raw, 0, true};
@@ -259,7 +259,7 @@ ComputeRectState PrepareComputeRectState(const Pica::RegsInternal& regs,
         if (!replace)
             return {raw, 0, true};
     }
-    // CodexAstraLocal: A nonzero mask changes enabled bytes and preserves the
+    // A nonzero mask changes enabled bytes and preserves the
     // others. Source-zero/destination-one no-op blending was rejected above.
     u32 mask = 0;
     for (unsigned channel = 0; channel < 4; ++channel)
@@ -268,7 +268,7 @@ ComputeRectState PrepareComputeRectState(const Pica::RegsInternal& regs,
     return {raw, mask, true};
 }
 
-// CodexAstraLocal: Reuse the original shape/color work after state preparation,
+// Reuse the original shape/color work after state preparation,
 // without normalizing or copying all 3072 bytes of guest registers per draw.
 template <typename Vertex>
 std::optional<ComputeRectPacket> MakeComputeRectPrepared(const Pica::RegsInternal& regs,
@@ -278,13 +278,13 @@ std::optional<ComputeRectPacket> MakeComputeRectPrepared(const Pica::RegsInterna
                                                  const ComputeRectState& state) {
     if (vertices.size() != 6 || !state)
         return {};
-    // CodexAstraLocal: Only new masked/endpoint admissions require the stricter
+    // Only new masked/endpoint admissions require the stricter
     // dyadic/shared-endpoint certificate; old accepts keep their inherited test.
     if (state.exact_geometry && !ComputeRectSupport::StrictGeometry(
             vertices, viewport, regs.framebuffer.framebuffer.IsFlipped()))
         return {};
 
-    // AstraEH: Project exactly as the trivial Vulkan VS does, and accept only
+    // Project exactly as the trivial Vulkan VS does, and accept only
     // integral edges wholly inside the clip volume. This avoids emulating edge
     // precision or clipping rules before they have independent correctness tests.
     std::array<std::array<s32, 2>, 6> points;
@@ -330,7 +330,7 @@ std::optional<ComputeRectPacket> MakeComputeRectPrepared(const Pica::RegsInterna
     if ((masks[0] | masks[1]) != 15 || (common != 6 && common != 9))
         return {};
 
-    // AstraEH: Evaluate constant Replace-only combiners as data. Source/operand
+    // Evaluate constant Replace-only combiners as data. Source/operand
     // decoding is bounded to six stages; no executable shader code is generated.
     using T = Pica::TexturingRegs::TevStageConfig;
     std::array<u32, 4> primary{}, previous{};
@@ -383,7 +383,7 @@ std::optional<ComputeRectPacket> MakeComputeRectPrepared(const Pica::RegsInterna
                              state.byte_mask};
 }
 
-// CodexAstraLocal: Standalone callers still use one complete admission entry;
+// Standalone callers still use one complete admission entry;
 // the renderer carries its already-prepared state to avoid duplicate decoding.
 template <typename Vertex>
 std::optional<ComputeRectPacket> MakeComputeRect(const Pica::RegsInternal& regs,
@@ -394,7 +394,7 @@ std::optional<ComputeRectPacket> MakeComputeRect(const Pica::RegsInternal& regs,
                                    PrepareComputeRectState(regs, vertices));
 }
 
-// AstraEH: Learn GPU execution costs only from comparable solid-rectangle size
+// Learn GPU execution costs only from comparable solid-rectangle size
 // buckets. No duplicate rendering or blocking benchmark is needed. Exploration
 // continues occasionally because clocks and workload costs can change.
 class ComputeRectSelector {
@@ -413,7 +413,7 @@ public:
             return (turn & 1) != 0;
         return b.ns[1] < b.ns[0];
     }
-    // AstraEH: Periodic exploration must actually be sampled. A global every-N
+    // Periodic exploration must actually be sampled. A global every-N
     // throttle can otherwise alias with alternating routes and never learn one.
     bool NeedsSample(unsigned bucket) const {
         const auto& b = buckets[bucket];

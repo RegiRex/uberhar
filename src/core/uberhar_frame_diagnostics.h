@@ -4,15 +4,15 @@
 #include <algorithm>
 #include <array>
 #include "common/common_types.h"
-#include "common/uberhar_activity.h" // AstraEH: Explicit phase and guest-I/O context.
+#include "common/uberhar_activity.h" // Explicit phase and guest-I/O context.
 
 namespace Core {
-// AstraEH: Fixed-size frame accounting independent of the overlay's resettable statistics.
+// Fixed-size frame accounting independent of the overlay's resettable statistics.
 // Times are supplied by the caller so pause, clock and savestate boundaries are testable.
 // These are emulator frame-end intervals, not Android display presentation timestamps.
 class UberharFrameDiagnostics {
 public:
-    // AstraPro: Sample setting values at frame boundaries, not just when a
+    // Sample setting values at frame boundaries, not just when a
     // five-second report is emitted. Unknown is distinct from automatic scale 0.
     struct RenderContext {
         static constexpr u32 Unknown = ~u32{};
@@ -49,10 +49,10 @@ public:
         double limit_min{}, limit_max{};
         u64 temporary_limit_frames{};
         std::array<u64, 8> intervals{};
-        // AstraEH: Keep unknown/mixed time visible instead of hiding it as loading.
+        // Keep unknown/mixed time visible instead of hiding it as loading.
         std::array<u64, Common::UberharActivity::PhaseCount> phase_frames{};
         u64 read_requests{}, requested_bytes{};
-        RenderContextCounters render_context; // AstraPro: No timing samples are discarded.
+        RenderContextCounters render_context; // No timing samples are discarded.
     };
     struct SlowFrame {
         u64 frame{}, end_ns{}, interval_ns{}, work_ns{};
@@ -84,7 +84,7 @@ public:
             Add(phase_bands[static_cast<std::size_t>(phase)], elapsed, guest_elapsed, games,
                 work_ns, frame_limit, temporary_limit, phase, reads, bytes,
                 last_render_context, render_context);
-            // AstraEH: Separate normal, fast-forward and uncapped throughput without
+            // Separate normal, fast-forward and uncapped throughput without
             // per-frame logging. A limit transition remains in overall timing, but
             // cannot be assigned wholly to either band, so exclude it from bands.
             if (frame_limit == last_limit && temporary_limit == last_temporary) {
@@ -94,7 +94,7 @@ public:
             } else {
                 ++limit_transitions;
             }
-            // AstraEH: Loading must not evict all gameplay evidence. Retain the
+            // Loading must not evict all gameplay evidence. Retain the
             // global eight plus four per explicit phase, all fixed-size.
             if (elapsed >= 50'000'000) {
                 const SlowFrame event{total.frames, now_ns, elapsed, work_ns,
@@ -113,7 +113,7 @@ public:
         last_render_context = render_context;
     }
 
-    // AstraEH: Discard the interval crossing an explicit pause; retain all completed samples.
+    // Discard the interval crossing an explicit pause; retain all completed samples.
     void BreakInterval() {
         anchored = false;
     }
@@ -132,11 +132,11 @@ public:
     u64 Discontinuities() const {
         return discontinuities;
     }
-    // AstraEH: Three fixed, lifetime bands; explicit pauses never enter them.
+    // Three fixed, lifetime bands; explicit pauses never enter them.
     const std::array<Counters, 3>& Bands() const {
         return bands;
     }
-    // AstraEH: Lifetime phase bands retain every valid interval, including mixed boundaries.
+    // Lifetime phase bands retain every valid interval, including mixed boundaries.
     const auto& Phases() const {
         return phase_bands;
     }
@@ -151,7 +151,7 @@ public:
     }
 
 private:
-    // AstraEH: Same stable ordering in both bounded retention banks.
+    // Same stable ordering in both bounded retention banks.
     template <std::size_t Size>
     static void Retain(std::array<SlowFrame, Size>& bank, const SlowFrame& event) {
         if (event.interval_ns <= bank.back().interval_ns)

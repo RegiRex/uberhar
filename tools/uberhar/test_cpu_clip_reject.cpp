@@ -79,7 +79,7 @@ int main() {
     assert(Compact(std::span<Vertex>{records.data(), 2}, yes, position).malformed);
     auto all = original; all[4].position[0] = 3;
     assert(Compact(std::span{all}, yes, position).output_vertices == 0);
-    // CodexAstraLocal: Integer classification cannot add/clear host FP exception state.
+    // Integer classification cannot add/clear host FP exception state.
     std::feclearexcept(FE_ALL_EXCEPT); std::feraiseexcept(FE_INVALID | FE_DIVBYZERO);
     const int before = std::fetestexcept(FE_ALL_EXCEPT);
     volatile bool rejected = Classify(yes, right).Rejected(); (void)rejected;

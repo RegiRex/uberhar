@@ -1,4 +1,4 @@
-// CodexAstraLocal: Synthetic ISA cases and raw input seeds for the observable
+// Synthetic ISA cases and raw input seeds for the observable
 // certificate gate. The observable table below supplies its distinct admission
 // contract; no retained title program, hash or payload is embedded here.
 #pragma once
@@ -22,7 +22,7 @@ using Dst = nihstro::DestRegister;
 using Swizzle = nihstro::SwizzlePattern;
 enum class Expect { Accept, Reject };
 
-// CodexAstraLocal: Keep exact source and an explicit refusal expectation beside
+// Keep exact source and an explicit refusal expectation beside
 // every case; adapters may map their own status names without weakening accept.
 struct Case {
     std::string name;
@@ -34,7 +34,7 @@ struct Case {
     bool safe_to_execute{true};
 };
 
-// CodexAstraLocal: Encode actual ISA bitfields, with lane masks in XYZW bit0..3
+// Encode actual ISA bitfields, with lane masks in XYZW bit0..3
 // order and explicit descriptor selectors. A failed bound is a fixture failure.
 struct Builder {
     Case value;
@@ -111,7 +111,7 @@ struct Builder {
     Case Finish() { Flow(Op::END); return std::move(value); }
 };
 
-// CodexAstraLocal: Seed cases exercise recurrence, status-only and overwritten
+// Seed cases exercise recurrence, status-only and overwritten
 // state. The observable table below replaces historical state-only refusals with
 // the final output/control expectations; unsafe flow remains non-executable.
 inline std::vector<Case> BuildCases() {
@@ -253,7 +253,7 @@ inline std::vector<Case> BuildCases() {
     return cases;
 }
 
-// CodexAstraLocal: Seed only raw IEEE bits without host arithmetic. The rotated
+// Seed only raw IEEE bits without host arithmetic. The rotated
 // set puts sNaN/qNaN/zeros/subnormals in enabled lanes across seeds and invocations;
 // the separate input updater also supplies finite changing values.
 inline constexpr std::array<u32, 16> Special = {
@@ -283,7 +283,7 @@ inline void SetInput(Pica::ShaderUnit& unit, u32 vertex, bool special) {
     }
 }
 
-// CodexAstraLocal: Compare all semantic register bytes in both banks, avoiding
+// Compare all semantic register bytes in both banks, avoiding
 // compiler padding and the owner-only emitter pointer. FP flags are separate.
 using RawState = std::array<u32, 262>;
 inline RawState Capture(const Pica::ShaderUnit& unit) {
@@ -302,14 +302,14 @@ inline RawState Capture(const Pica::ShaderUnit& unit) {
 
 } // namespace CarryChallenge
 
-// CodexAstraLocal: Relabel only state/status-only refusals for this separate
+// Relabel only state/status-only refusals for this separate
 // output/control contract, then add live reductions, aliases and joins.
 namespace ObservableChallenge {
 using namespace CarryChallenge;
 
 inline std::vector<Case> BuildCases() {
     auto cases = CarryChallenge::BuildCases();
-    // CodexAstraLocal: These five remain outside the output/control contract.
+    // These five remain outside the output/control contract.
     // Other old refusals concern dead storage/status or replay-record bounds.
     constexpr std::array<std::string_view, 5> refused{
         "carried_output_0", "carried_relative_uniform", "carried_branch_condition",
@@ -326,7 +326,7 @@ inline std::vector<Case> BuildCases() {
         cases.push_back(b.Finish());
     };
 
-    // CodexAstraLocal: Source taints must be snapshotted before any lane write;
+    // Source taints must be snapshotted before any lane write;
     // writing X first must not erase the old X dependency of swapped Y.
     for (u32 lane : {0U, 1U}) {
         Builder b("observable_alias_swap_lane_" + std::to_string(lane)); b.Output();
@@ -342,7 +342,7 @@ inline std::vector<Case> BuildCases() {
         add(b, false);
     }
 
-    // CodexAstraLocal: The actual reductions distinguish discarded W from a
+    // The actual reductions distinguish discarded W from a
     // live W product, including DPH's replacement of only source1.W with one.
     for (auto op : {Op::DP3, Op::DP4}) {
         Builder b("observable_dot_" + std::to_string(static_cast<u32>(op)));
@@ -359,7 +359,7 @@ inline std::vector<Case> BuildCases() {
         add(b, !second);
     }
 
-    // CodexAstraLocal: Scalar instructions broadcast selected X, even though
+    // Scalar instructions broadcast selected X, even though
     // their swizzle load/negation may also touch irrelevant vector components.
     for (auto op : {Op::RCP, Op::RSQ, Op::EX2, Op::LG2}) for (bool x : {false, true}) {
         Builder b("observable_scalar_" + std::to_string(static_cast<u32>(op)) + (x ? "_X" : "_YZW"));
@@ -369,7 +369,7 @@ inline std::vector<Case> BuildCases() {
         add(b, !x);
     }
 
-    // CodexAstraLocal: Every reachable alternative must define the selected
+    // Every reachable alternative must define the selected
     // value; an independent condition does not make a one-sided definition safe.
     for (bool both : {false, true}) {
         Builder b(both ? "observable_join_both_defined" : "observable_join_one_defined"); b.Output();
@@ -392,7 +392,7 @@ inline std::vector<Case> BuildCases() {
         cases.push_back(std::move(test));
     }
 
-    // CodexAstraLocal: Tainted but unread condition/address destinations may
+    // Tainted but unread condition/address destinations may
     // differ; the exact later selector determines whether control is observable.
     for (bool y : {false, true}) {
         Builder b(y ? "observable_condition_Y_used" : "observable_condition_Y_dead"); b.Output();
@@ -421,7 +421,7 @@ inline std::vector<Case> BuildCases() {
         add(b, address == 1);
     }
 
-    // CodexAstraLocal: A late independent write still changes the next call's
+    // A late independent write still changes the next call's
     // input state. Only an early overwrite kills that inter-invocation dependence.
     for (bool early : {false, true}) {
         Builder b(early ? "observable_early_reset" : "observable_late_reset"); b.Output();
@@ -455,14 +455,14 @@ inline std::vector<Case> BuildCases() {
 }
 } // namespace ObservableChallenge
 
-// CodexAstraLocal: Guard removal must change actual selected output, rather
+// Guard removal must change actual selected output, rather
 // than merely disagreeing with an expected admission label.
 namespace ObservableSensitive {
 using namespace CarryChallenge;
 inline std::vector<Case> BuildCases() {
     std::vector<Case> cases;
     {
-        // CodexAstraLocal: The next invocation selects genuinely different
+        // The next invocation selects genuinely different
         // input vectors using this invocation's final CMP. A fresh grain's
         // condition therefore cannot replace the serial carried condition.
         Builder b("observable_sensitive_carried_branch"); b.Output();
@@ -475,7 +475,7 @@ inline std::vector<Case> BuildCases() {
         cases.push_back(b.Finish());
     }
     {
-        // CodexAstraLocal: The fixture must supply distinct immutable uniform
+        // The fixture must supply distinct immutable uniform
         // vectors (the reviewed A64 fixture already does). Current output uses
         // the preceding invocation's address before live input replaces it.
         Builder b("observable_sensitive_carried_address");

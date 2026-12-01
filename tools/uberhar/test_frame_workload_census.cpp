@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version. Refer to license.txt.
-// CodexAstraLocal: Execute the production helper and text adapter on host inputs;
+// Execute the production helper and text adapter on host inputs;
 // these tests measure no device performance and simulate no Vulkan execution.
 #include <atomic>
 #include <chrono>
@@ -14,7 +14,7 @@
 #include "video_core/uberhar_frame_workload_census_log.h"
 
 std::atomic<std::size_t> allocations{};
-// CodexAstraLocal: Keep replacement allocation boundaries opaque to GCC's
+// Keep replacement allocation boundaries opaque to GCC's
 // mismatched-new-delete heuristic; new/delete intentionally share malloc/free.
 [[gnu::noinline]] void* operator new(std::size_t n) {
     allocations.fetch_add(1, std::memory_order_relaxed);
@@ -32,7 +32,7 @@ void Check(bool good, const char* reason) {
     if (!good) throw std::runtime_error(reason);
 }
 
-// CodexAstraLocal: Substitute only the asynchronous logger endpoint; all tuple
+// Substitute only the asynchronous logger endpoint; all tuple
 // formatting and the truthful Unknown-delivery adapter are production code.
 struct Log { Common::Log::Delivery delivery; std::string text; };
 std::vector<Log> logs;
@@ -207,7 +207,7 @@ void TestProductionText() {
           "maximum integer tuple payload fits bounded buffer");
 }
 
-// CodexAstraLocal: Host synthetic cost only. Opaque call boundary and observable
+// Host synthetic cost only. Opaque call boundary and observable
 // counts retain both OFF/ON loops; formatting, queueing and renderer field setup
 // are excluded. This is not an Android frame-time or device-overhead result.
 #if defined(__GNUC__)

@@ -1,11 +1,11 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version. Refer to license.txt.
-// AstraEH: Validate effective native values and untouched resolution/custom
+// Validate effective native values and untouched resolution/custom
 // behavior.
 #include <cstdio>
 #include <stdexcept>
 #include "common/uberhar_test_profile.h"
-#include "video_core/renderer_vulkan/uberhar_gpu_vertex_policy.h" // CodexAstraUlt: Real admission policy.
+#include "video_core/renderer_vulkan/uberhar_gpu_vertex_policy.h" // Real admission policy.
 
 Settings::Values Settings::values;
 void Check(bool ok, const char* text) {
@@ -14,23 +14,23 @@ void Check(bool ok, const char* text) {
 }
 int main() {
     using namespace Settings;
-    // CodexAstraUlt: Persisted IDs are a compatibility contract; append the diagnostic preset.
+    // Persisted IDs are a compatibility contract; append the diagnostic preset.
     static_assert(static_cast<u32>(UberharTestMode::Custom) == 0);
     static_assert(static_cast<u32>(UberharTestMode::Native) == 1);
-    // CodexAstraLocal: Retired value 2 remains a migration input, never an enum choice.
+    // Retired value 2 remains a migration input, never an enum choice.
     static_assert(MigrateUberharTestMode(static_cast<UberharTestMode>(2)) == UberharTestMode::Native);
     static_assert(static_cast<u32>(UberharTestMode::Automatic) == 3);
-    // CodexAstraLocal: Retired choices are explicit migration inputs, not new modes.
+    // Retired choices are explicit migration inputs, not new modes.
     static_assert(MigrateUberharTestMode(static_cast<UberharTestMode>(4)) == UberharTestMode::Automatic);
     static_assert(MigrateUberharTestMode(static_cast<UberharTestMode>(5)) == UberharTestMode::Native);
     for (auto mode : {UberharTestMode::Native, UberharTestMode::Automatic}) {
         values.uberhar_test_mode = mode;
         values.graphics_api = GraphicsAPI::OpenGL;
-        // CodexAstraLocal: Profile selection must preserve the saved GLSL comparison.
+        // Profile selection must preserve the saved GLSL comparison.
         values.spirv_shader_gen = false;
         values.use_hw_shader = true;
         values.use_shader_jit = false;
-        // CodexAstraLocal: Exercise deliberate choices opposite to every former
+        // Exercise deliberate choices opposite to every former
         // blanket profile default; none are requirements of Native/Combo.
         values.disable_spirv_optimizer = false;
         values.shaders_accurate_mul = false;
@@ -53,10 +53,10 @@ int main() {
         values.uberhar_hybrid_tev = false;
         values.resolution_factor = 3;
         values.use_integer_scaling = true;
-        // CodexAstraLocal: The independent placement preference survives preset
+        // The independent placement preference survives preset
         // application and never changes fragment/compute capabilities below.
         values.uberhar_cpu_vertex_only = true;
-        // CodexAstraLocal: Presets must not erase independently saved controls.
+        // Presets must not erase independently saved controls.
         values.uberhar_native_full_fragments = false;
         values.uberhar_cpu_prefix_overlap = false;
         values.uberhar_parallel_texture_decode = false;
@@ -86,17 +86,17 @@ int main() {
                   !values.async_custom_loading.GetValue() && values.use_skip_duplicate_frames.GetValue(),
               "profile erased texture replacement/dump or duplicate-frame preferences");
         Check(values.uberhar_hybrid_tev.GetValue(), "generic CPU recovery disabled");
-        // CodexAstraUlt: Replace AstraPro's three-mode expectation with an independent
+        // Replace the earlier three-mode expectation with an independent
         // four-mode matrix: existing Combo alone permits optional specialized fragments.
         Check(values.uberhar_force_tev.GetValue() == (mode != UberharTestMode::Automatic),
               "incorrect forced-generic profile");
         Check(values.resolution_factor.GetValue() == 3 && values.use_integer_scaling.GetValue(),
               "resolution changed");
-        // CodexAstraUlt: Verify capabilities against persisted IDs, not the helper's own result.
+        // Verify capabilities against persisted IDs, not the helper's own result.
         const auto id = static_cast<u32>(mode);
         Check(UsesReadyGpuVertices(mode) == (id == 3), "vertex capability changed");
         Check(AllowsSpecializedFragments(mode) == (id == 3), "fragment capability changed");
-        // CodexAstraLocal: Native gains full CPU-layout fragments only; these
+        // Native gains full CPU-layout fragments only; these
         // independent assertions retain every original GPU route restriction.
         Check(AllowsFullCpuFragments(mode) == (id == 1 || id == 3),
               "CPU full-fragment capability changed");
@@ -111,12 +111,12 @@ int main() {
         const auto admission = Classify(UsesReadyGpuVertices(mode), false, true, false,
             Pica::PipelineRegs::TriangleTopology::List, 96, false, true);
         Check(IsEligible(admission) == (id == 3), "eligible GPU draw lost route");
-        // CodexAstraUlt: New mode must retain pending/failed/mismatched CPU recovery guards.
+        // New mode must retain pending/failed/mismatched CPU recovery guards.
         Check(!CanSelect(false, false, 7, 7) && !CanSelect(true, true, 7, 7) &&
                   !CanSelect(true, false, 7, 8) && CanSelect(true, false, 7, 7),
               "ready GPU selection bypasses completion/failure/identity");
     }
-    // CodexAstraLocal: Hardware is an independent preference except for Combo CPU-only.
+    // Hardware is an independent preference except for Combo CPU-only.
     for (const auto mode : {UberharTestMode::Native, UberharTestMode::Automatic}) {
         for (bool requested : {false, true}) {
             values.uberhar_test_mode = mode;
@@ -126,7 +126,7 @@ int main() {
             Check(!values.use_hw_shader.GetValue(), "retired ordinary GPU route re-enabled in a profile");
         }
     }
-    // CodexAstraLocal: Retirement preserves requested scale, guest CPU/timing and
+    // Retirement preserves requested scale, guest CPU/timing and
     // saved CPU vertex preferences; legacy Software no longer claims CPU pixels.
     for (u32 id : {2U, 4U, 5U}) {
         values.uberhar_test_mode = static_cast<UberharTestMode>(id);
@@ -147,7 +147,7 @@ int main() {
                   !values.uberhar_cpu_vertex_only.GetValue(),
               "migration erased saved resolution, CPU, timing or vertex preference");
     }
-    // AstraEH: Config::ReadValues reloads original INI values before applying a
+    // Config::ReadValues reloads original INI values before applying a
     // mode.
     values.uberhar_test_mode = UberharTestMode::Custom;
     values.use_shader_jit = true;
@@ -161,7 +161,7 @@ int main() {
     ApplyUberharTestProfile();
     Check(values.uberhar_test_mode.GetValue() == UberharTestMode::Custom,
           "invalid profile accepted");
-    // CodexAstraUlt: Unknown/Custom modes cannot accidentally enable diagnostic capabilities.
+    // Unknown/Custom modes cannot accidentally enable diagnostic capabilities.
     for (const auto mode : {UberharTestMode::Custom, static_cast<UberharTestMode>(99)}) {
         Check(!IsUberharTestProfile(mode) && !UsesReadyGpuVertices(mode) &&
                   !AllowsSpecializedFragments(mode) && !AllowsComputeRendering(mode),

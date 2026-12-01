@@ -10,7 +10,7 @@ namespace Pica::TevLiveness {
 
 using Config = TexturingRegs::TevStageConfig;
 
-// CodexAstraLocal: The existing consumers differ at stage zero. Make that
+// The existing consumers differ at stage zero. Make that
 // distinction explicit instead of changing either renderer's Previous semantics
 // while removing computations with no path to the final fragment.
 enum class Stage0Policy { Software, GeneratedGlsl };
@@ -50,7 +50,7 @@ struct Plan {
     }
 };
 
-// CodexAstraLocal: Analyze pure TEV data flow once at the consuming draw or
+// Analyze pure TEV data flow once at the consuming draw or
 // triangle. Final RGB and alpha remain live for fog, alpha/depth/stencil tests,
 // blend/logic operations and shadow output. Never infer liveness from values:
 // in particular, multiplication by zero does not make a NaN operand unused.
@@ -68,7 +68,7 @@ inline Plan Analyze(std::span<const Config, 6> stages, u32 rgb_update_mask,
                     plan.stages[index - 1].alpha |= alpha;
                 } // Stage zero's unresolved Previous is the initial constant.
             } else if (source == Source::PreviousBuffer) {
-                // CodexAstraLocal: The buffer is advanced AFTER evaluating a
+                // The buffer is advanced AFTER evaluating a
                 // stage. An update at j is first visible at j+2, independently
                 // for RGB and alpha; an earlier unobserved write stays dead.
                 const auto producer = [&](u32 mask, bool color) {

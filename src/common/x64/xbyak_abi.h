@@ -51,58 +51,6 @@ inline std::bitset<32> BuildRegSet(std::initializer_list<Xbyak::Reg> regs) {
 constexpr inline std::bitset<32> ABI_ALL_GPRS(0x0000FFFF);
 constexpr inline std::bitset<32> ABI_ALL_XMMS(0xFFFF0000);
 
-#ifdef _WIN32
-
-// Microsoft x64 ABI
-constexpr inline Xbyak::Reg ABI_RETURN = Xbyak::util::rax;
-constexpr inline Xbyak::Reg ABI_PARAM1 = Xbyak::util::rcx;
-constexpr inline Xbyak::Reg ABI_PARAM2 = Xbyak::util::rdx;
-constexpr inline Xbyak::Reg ABI_PARAM3 = Xbyak::util::r8;
-constexpr inline Xbyak::Reg ABI_PARAM4 = Xbyak::util::r9;
-
-const std::bitset<32> ABI_ALL_CALLER_SAVED = BuildRegSet({
-    // GPRs
-    Xbyak::util::rcx,
-    Xbyak::util::rdx,
-    Xbyak::util::r8,
-    Xbyak::util::r9,
-    Xbyak::util::r10,
-    Xbyak::util::r11,
-    // XMMs
-    Xbyak::util::xmm0,
-    Xbyak::util::xmm1,
-    Xbyak::util::xmm2,
-    Xbyak::util::xmm3,
-    Xbyak::util::xmm4,
-    Xbyak::util::xmm5,
-});
-
-const std::bitset<32> ABI_ALL_CALLEE_SAVED = BuildRegSet({
-    // GPRs
-    Xbyak::util::rbx,
-    Xbyak::util::rsi,
-    Xbyak::util::rdi,
-    Xbyak::util::rbp,
-    Xbyak::util::r12,
-    Xbyak::util::r13,
-    Xbyak::util::r14,
-    Xbyak::util::r15,
-    // XMMs
-    Xbyak::util::xmm6,
-    Xbyak::util::xmm7,
-    Xbyak::util::xmm8,
-    Xbyak::util::xmm9,
-    Xbyak::util::xmm10,
-    Xbyak::util::xmm11,
-    Xbyak::util::xmm12,
-    Xbyak::util::xmm13,
-    Xbyak::util::xmm14,
-    Xbyak::util::xmm15,
-});
-
-constexpr std::size_t ABI_SHADOW_SPACE = 0x20;
-
-#else
 
 // System V x86-64 ABI
 constexpr inline Xbyak::Reg ABI_RETURN = Xbyak::util::rax;
@@ -152,7 +100,6 @@ const std::bitset<32> ABI_ALL_CALLEE_SAVED = BuildRegSet({
 
 constexpr std::size_t ABI_SHADOW_SPACE = 0;
 
-#endif
 
 struct ABIFrameInfo {
     s32 subtraction;

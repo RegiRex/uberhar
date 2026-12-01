@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraUlt-2: Execute actual pass-report methods with real pinned fmt.
+"""Execute actual pass-report methods with real pinned fmt.
 
 Production formatting, identity and frame/final lifecycle execute against an
 optional logger that can drop or throw. This does not model file durability.
@@ -48,7 +48,7 @@ def main():
     (output / 'counter-reasons.inc').write_text(reason.group())
     (output / 'counter-hooks.inc').write_text(hooks)
     (output / 'fixture.cpp').write_text(fixture.read_text())
-    # CodexAstraUlt-2: The exact production constructor must initialize cheap
+    # The exact production constructor must initialize cheap
     # accounting before its timestamp-OFF early return; no query mock hides it.
     if source.index('counter_enabled = uberhar;') > source.index('if (!diagnostics_enabled) return;'):
         raise RuntimeError('Counter initialization moved behind timestamp gate')

@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// CodexAstraUlt-2: Fault-inject production publication and scheduler handoff.
+// Fault-inject production publication and scheduler handoff.
 #include <atomic>
 #include <chrono>
 #include <cstdio>

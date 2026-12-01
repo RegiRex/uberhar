@@ -48,7 +48,7 @@ public:
         Pop<PopMode::WaitWithStopToken>(t, stop_token);
     }
 
-    // AstraEH: A bounded idle wait lets the logging worker flush its final quiet record.
+    // A bounded idle wait lets the logging worker flush its final quiet record.
     // Stop is checked in the predicate; even a racing notification is bounded by timeout.
     template <typename Rep, typename Period>
     bool PopWaitFor(T& t, std::stop_token token,
@@ -96,7 +96,7 @@ private:
         std::unique_lock notify_lock{consumer_cv_mutex, std::defer_lock};
 
         if constexpr (Mode == PushMode::Try) {
-            // CodexAstraUlt-2: Reserve the notification lock before publishing. A failed
+            // Reserve the notification lock before publishing. A failed
             // try must not consume its arguments or wait behind the queue's consumer.
             if (!notify_lock.try_lock()) {
                 return false;
@@ -193,7 +193,7 @@ class MPSCQueue {
 public:
     template <typename... Args>
     bool TryEmplace(Args&&... args) {
-        // CodexAstraUlt-2: A normal producer can hold this mutex while a full queue
+        // A normal producer can hold this mutex while a full queue
         // waits for storage IO. Flush barriers must fail instead of waiting with it.
         std::unique_lock lock{write_mutex, std::try_to_lock};
         if (!lock.owns_lock()) {
@@ -220,7 +220,7 @@ public:
         spsc_queue.PopWait(t, stop_token);
     }
 
-    // AstraEH: Reuse the single consumer's timed wait; no extra thread or polling loop.
+    // Reuse the single consumer's timed wait; no extra thread or polling loop.
     template <typename Rep, typename Period>
     bool PopWaitFor(T& t, std::stop_token token,
                     const std::chrono::duration<Rep, Period>& timeout) {

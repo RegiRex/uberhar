@@ -61,7 +61,7 @@ private:
 
     /// Writes the code to emulate the specified TEV stage
     void WriteTevStage(s32 index);
-    // CodexAstraLocal: Keep exact live formulas, omit only dead pure work.
+    // Keep exact live formulas, omit only dead pure work.
     void WritePrunedTevStage(s32 index);
 
     /// Defines the basic texture sampling functions for a unit

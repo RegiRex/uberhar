@@ -108,12 +108,12 @@ object SettingsFile {
         view: SettingsActivityView?,
         accepts: (AbstractSetting) -> Boolean = { true }
     ): HashMap<String, SettingSection?> {
-        // CodexAstraLocal: A missing title file means inheritance, not a broken settings screen.
+        // A missing title file means inheritance, not a broken settings screen.
         val ini = getCustomGameSettingsFile(gameId, false) ?: return SettingsSectionMap()
         return readFile(ini, true, view, accepts)
     }
 
-    // CodexAstraLocal: Canonical title IDs prevent path traversal and collisions between launch/editor paths.
+    // Canonical title IDs prevent path traversal and collisions between launch/editor paths.
     fun normalizeGameId(gameId: String): String? = gameId.trim().takeIf {
         it.matches(Regex("[0-9a-fA-F]{1,16}")) && it.any { c -> c != '0' }
     }?.uppercase()?.padStart(16, '0')
@@ -129,7 +129,7 @@ object SettingsFile {
                 ?: throw IOException("Cannot create title settings")
             val resolver = CitraApplication.appContext.contentResolver
             val writer = resolver.openInputStream(ini.uri)!!.use { Wini(it) }
-            // CodexAstraLocal: Only requested keys are removed; unrecognized future settings survive.
+            // Only requested keys are removed; unrecognized future settings survive.
             for (section in writer.values) removedKeys.forEach(section::remove)
             settings.forEach { writer.put(it.section, it.key, it.valueAsString) }
             resolver.openOutputStream(ini.uri, "wt")!!.use { writer.store(it) }
@@ -141,7 +141,7 @@ object SettingsFile {
         }
     }
 
-    // CodexAstraLocal: Resolve Testing against saved ordinary choices without changing enum-backed
+    // Resolve Testing against saved ordinary choices without changing enum-backed
     // editor values. A missing title/config is an empty layer, never a write or model reset.
     fun readRawSettingsFile(gameId: String? = null): Wini = try {
         val ini = if (gameId == null) getOptionalConfigFile(FILE_NAME_CONFIG, false)
@@ -153,13 +153,13 @@ object SettingsFile {
         Wini()
     }
 
-    // CodexAstraLocal: Independent overlay/driver stores preserve ordinary config and title inheritance.
+    // Independent overlay/driver stores preserve ordinary config and title inheritance.
     fun readTestingFile(): Wini = readAuxiliaryFile("testing")
     fun saveTestingFile(writer: Wini): Boolean = saveAuxiliaryFile("testing", writer)
     fun readDriverFile(): Wini = readAuxiliaryFile("drivers")
     fun saveDriverFile(writer: Wini): Boolean = saveAuxiliaryFile("drivers", writer)
 
-    // CodexAstraLocal: Retire only the two removed quick controls. Preserve their saved
+    // Retire only the two removed quick controls. Preserve their saved
     // values as inert metadata; migrate active Filtering into ordinary settings only
     // when that scope has no explicit ordinary choice. Never promote the rejected HW route.
     fun migrateRetiredTestingSettings(titleId: String?): Boolean {
@@ -186,7 +186,7 @@ object SettingsFile {
                 try {
                     val existing = if (id == null) getOptionalConfigFile(FILE_NAME_CONFIG, false)
                         else getCustomGameSettingsFile(id, false)
-                    // CodexAstraLocal: Read errors are not empty files; fail before overwriting anything.
+                    // Read errors are not empty files; fail before overwriting anything.
                     val ordinary = if (existing == null) Wini() else
                         CitraApplication.appContext.contentResolver.openInputStream(existing.uri)!!.use { Wini(it) }
                     if (ordinary.get("Renderer", "filter_mode") == null) {
@@ -199,7 +199,7 @@ object SettingsFile {
                         }
                     }
                 } catch (e: Exception) {
-                    // CodexAstraLocal: A failed migration never erases the owner's legacy preference.
+                    // A failed migration never erases the owner's legacy preference.
                     Log.error("[SettingsFile] Cannot migrate retired Testing Filtering: ${e.message}")
                     return false
                 }
@@ -215,7 +215,7 @@ object SettingsFile {
     }
 
     private fun readAuxiliaryFile(name: String): Wini {
-        // CodexAstraLocal: Home Options may be reopened after storage permission loss; show defaults safely.
+        // Home Options may be reopened after storage permission loss; show defaults safely.
         return try {
             val ini = getOptionalConfigFile(name, false) ?: return Wini()
             CitraApplication.appContext.contentResolver.openInputStream(ini.uri)!!.use { Wini(it) }
@@ -351,7 +351,7 @@ object SettingsFile {
         section: String?,
         accepts: (AbstractSetting) -> Boolean
     ): AbstractSetting? {
-        // CodexAstraLocal: Split once so parameter packages containing '=' remain intact.
+        // Split once so parameter packages containing '=' remain intact.
         val parts = line.split('=', limit = 2)
         if (parts.size != 2 || parts[0].trim().startsWith('#') ||
             parts[0].trim().startsWith(';')) return null
@@ -363,7 +363,7 @@ object SettingsFile {
         return if (applyValue(setting, parts[1].trim())) setting else null
     }
 
-    // CodexAstraLocal: Reuse typed enum parsing for global/title loads and reset-to-global snapshots.
+    // Reuse typed enum parsing for global/title loads and reset-to-global snapshots.
     fun applyValue(setting: AbstractSetting, value: String): Boolean {
         return try {
             when (setting) {

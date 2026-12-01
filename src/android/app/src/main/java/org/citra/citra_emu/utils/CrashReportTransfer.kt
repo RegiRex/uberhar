@@ -8,7 +8,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 
-// AstraEH: Publish incident files only. Verify destination bytes before retiring the private
+// Publish incident files only. Verify destination bytes before retiring the private
 // staging copy, and never overwrite an existing report with different content.
 object CrashReportTransfer {
     interface Destination {

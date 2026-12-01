@@ -1,5 +1,5 @@
 // Copyright 2026 Uberhar contributors; GPLv2 or later; see license.txt.
-// AstraPro: Test cached plans against freshly constructed plans and inherited
+// Test cached plans against freshly constructed plans and inherited
 // output transport. No vertex payload or constants may become part of this cache.
 #include <cstdio>
 #include <random>
@@ -91,7 +91,7 @@ int main() {
             ++checks;
         }
     }
-    // CodexAstraLocal: Launch policy belongs in the cached execution recipe even
+    // Launch policy belongs in the cached execution recipe even
     // when every guest mapping word is unchanged; toggling back rebuilds too.
     shader.output_mask.Assign(1); raster.vs_output_total.Assign(0);
     cache.Get(shader, raster, false);

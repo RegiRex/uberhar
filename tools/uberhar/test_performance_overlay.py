@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Execute real overlay/lifecycle Kotlin against a modeled queue.
+"""Execute real overlay/lifecycle Kotlin against a modeled queue.
 
 This is a host regression for callback ownership, not Android lifecycle/device
 validation. The fixture compiles the actual fragment methods without rewriting
@@ -22,7 +22,7 @@ FRAGMENT = ROOT / "src/android/app/src/main/java/org/citra/citra_emu/fragments/E
 
 
 def method(source, name, optional=False):
-    # CodexAstraLocal: Keep braces in strings/comments out of the extractor's
+    # Keep braces in strings/comments out of the extractor's
     # nesting count; every returned method body remains byte-for-byte source.
     match = re.search(r"^    (?:(?:private|override) )?fun " + name + r"\(", source, re.M)
     if not match:
@@ -56,7 +56,7 @@ def method(source, name, optional=False):
 
 
 def fixture(source):
-    # CodexAstraLocal: Preserve both the old companion Handler and the current
+    # Preserve both the old companion Handler and the current
     # instance form, so a baseline run demonstrates the original ownership bug.
     declarations = []
     for name in ("perfStatsUpdateHandler", "perfStatsUpdater", "performanceOverlayResumed"):
@@ -77,7 +77,7 @@ def fixture(source):
         "\n\n".join(declarations + bodies) + "\n}\n" + SCENARIOS
 
 
-# CodexAstraLocal: Android plumbing is modeled only at its boundary: a single
+# Android plumbing is modeled only at its boundary: a single
 # main queue, independent views, settings and a counted destructive native read.
 MODEL = r'''
 import java.io.File
@@ -228,7 +228,7 @@ FIXTURE_MEMBERS = r'''
     fun heldCallback() = perfStatsUpdater
 '''
 
-# CodexAstraLocal: Exercise queued and already-held stale callbacks, including
+# Exercise queued and already-held stale callbacks, including
 # cancellation/replacement during the native read, then a later title fragment.
 SCENARIOS = r'''
 var checks = 0
@@ -387,7 +387,7 @@ fun main() {
 '''
 
 
-# CodexAstraLocal: Compile actual extracted methods under the chosen JDK
+# Compile actual extracted methods under the chosen JDK
 # and preserve commands/results; Android queues remain explicitly modeled.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -408,7 +408,7 @@ def main():
     env["JAVA_HOME"] = str(Path(args.java).resolve().parent.parent)
     compile_command = [str(Path(args.kotlinc).resolve()), str(kotlin), "-include-runtime", "-d", str(jar)]
     execution_command = [str(Path(args.java).resolve()), "-jar", str(jar)]
-    metadata = {"author": "CodexAstraLocal", "source": str(args.source.resolve()),
+    metadata = {"author": "Uberhar", "source": str(args.source.resolve()),
                 "source_sha256": hashlib.sha256(source.encode()).hexdigest(),
                 "fixture_sha256": hashlib.sha256(kotlin.read_bytes()).hexdigest(),
                 "compile_command": compile_command, "execution_command": execution_command,

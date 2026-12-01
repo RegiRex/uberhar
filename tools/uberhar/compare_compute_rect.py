@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AstraEH: Compare production compute output to actual native triangle rasterization.
+"""Compare production compute output to actual native triangle rasterization.
 
 The shader is unchanged except for Vulkan descriptor/push-constant transport.
 This tests Mesa offscreen execution, not Adreno performance or Android integration.
@@ -44,7 +44,7 @@ size = w * h * 4
 seed = random.Random(1009)
 reference = ctx.texture((w, h), 4, dtype="f1")
 target = ctx.texture((w, h), 1, dtype="u4")
-# CodexAstraLocal: The shared kernel now also supports preserved destination lanes.
+# The shared kernel now also supports preserved destination lanes.
 target.bind_to_image(0, read=True, write=True)
 framebuffer = ctx.framebuffer([reference])
 framebuffer.use()
@@ -58,7 +58,7 @@ vao = ctx.simple_vertex_array(native, vertex_buffer, "position")
 def draw(rect, rgba):
     x, y, rw, rh = rect
     color = int.from_bytes(bytes(rgba), "little")
-    # CodexAstraLocal: Preserve these inherited full-overwrite controls while
+    # Preserve these inherited full-overwrite controls while
     # the original-vertex companion gate covers nonzero partial masks.
     state.write(struct.pack("4i4I", *rect, color, 0xffffffff, 0, 0))
     compute.run((rw + 7) // 8, (rh + 7) // 8, 1)
@@ -73,7 +73,7 @@ for case in range(256):
     background = bytes(seed.randrange(256) for _ in range(size))
     target.write(background)
     reference.write(background)
-    # AstraEH: Successive overlapping draws also test preservation and ordered overwrite.
+    # Successive overlapping draws also test preservation and ordered overwrite.
     for _ in range(1 + case % 4):
         rect = (seed.randrange(-3,w), seed.randrange(-3,h), seed.randrange(1,w+5), seed.randrange(1,h+5))
         draw(rect, [seed.randrange(256) for _ in range(4)])
@@ -83,7 +83,7 @@ for case in range(256):
         raise AssertionError(f"case {case}: {differing} differing bytes")
 print(f"PASS: 256 compute/native pixel comparisons with clipping, partial workgroups, ordered overlaps; {ctx.info['GL_RENDERER']}")
 
-# CodexAstraLocal: The legacy kernel checks above use ideal packet rectangles.
+# The legacy kernel checks above use ideal packet rectangles.
 # Bind the release gate also to actual helper-produced packets and original
 # HardwareVertex/trivial-VS/generic-FS inputs, including deliberate unsafe cases.
 import hashlib

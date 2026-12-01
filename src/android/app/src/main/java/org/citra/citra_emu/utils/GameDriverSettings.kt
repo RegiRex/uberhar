@@ -15,7 +15,7 @@ import org.citra.citra_emu.R
 import org.citra.citra_emu.activities.EmulationActivity
 import org.citra.citra_emu.features.settings.model.DriverSettings
 
-// CodexAstraLocal: Choose an already imported driver per title; library changes occur only at next launch.
+// Choose an already imported driver per title; library changes occur only at next launch.
 object GameDriverSettings {
     fun selectionLabel(context: Context, titleId: String): String =
         DriverSettings.load(titleId)?.label ?: context.getString(R.string.uberhar_game_driver_inherit)

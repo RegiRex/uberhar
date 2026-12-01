@@ -1,6 +1,5 @@
 # Bounded tuning decisions
 
-<!-- CodexAstraLocal: Integration contract for the Android-free .58 tuning evaluator. -->
 
 `UberharTuningEngine` is in
 `org.citra.citra_emu.features.settings.model`. It evaluates measurements; it does

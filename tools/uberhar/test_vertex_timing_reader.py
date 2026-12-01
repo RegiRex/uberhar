@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Independent malformed/partial accounting regressions for reports."""
+"""Independent malformed/partial accounting regressions for reports."""
 import copy
 import json
 import unittest
@@ -8,7 +8,7 @@ import vertex_timing as vt
 
 
 def fixture():
-    # CodexAstraLocal: Deliberately author this small accounting witness separately
+    # Deliberately author this small accounting witness separately
     # from the producer. Three inputs include one hit and two different load routes.
     return {
         "schema": 1, "diagnostic_id": "synthetic-01", "mode": "detailed",
@@ -45,7 +45,7 @@ def fixture():
     }
 
 
-# CodexAstraLocal: Separate accepted measurements from malformed or
+# Separate accepted measurements from malformed or
 # censored rows; empty/boundary data must not become invented stage times.
 class ReportTests(unittest.TestCase):
     def accepted(self, report):

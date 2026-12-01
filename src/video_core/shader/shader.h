@@ -8,7 +8,7 @@
 #include <memory>
 #include <span>
 #include <utility>
-#include "common/arch.h" // CodexAstraLocal: Keep each existing generated-call pointer type exact.
+#include "common/arch.h" // Keep each existing generated-call pointer type exact.
 #include "common/common_types.h"
 
 namespace Pica {
@@ -18,7 +18,7 @@ struct ShaderUnit;
 struct Uniforms;
 namespace Shader { class JitEngine; }
 
-// CodexAstraLocal: A borrowed, draw-local call tuple resolves the already compiled
+// A borrowed, draw-local call tuple resolves the already compiled
 // entry once after SetupBatch. It owns no code or uniforms and must never survive
 // this synchronous draw; every setup/program/entry change requires a new tuple.
 struct ShaderRunContext {
@@ -36,7 +36,7 @@ struct ShaderRunContext {
     void Run(ShaderUnit& state) const { program(uniforms, &state, entry); }
 };
 
-// CodexAstraLocal: A deferred job retains the exact compiled source and executable
+// A deferred job retains the exact compiled source and executable
 // allocation independently of ShaderSetup and JitEngine lifetime. Bind explicitly
 // borrows the packet's uniforms; its context and read-only source views remain
 // valid only while this lease (or a copy) and those uniforms remain alive. Acquire
@@ -71,7 +71,7 @@ class ShaderEngine {
 public:
     virtual ~ShaderEngine() = default;
 
-    // AstraEH: Report the engine actually constructed, including non-JIT host fallback.
+    // Report the engine actually constructed, including non-JIT host fallback.
     virtual const char* EngineName() const {
         return "cpu_interpreter";
     }
@@ -90,15 +90,15 @@ public:
      */
     virtual void Run(const ShaderSetup& setup, ShaderUnit& state) const = 0;
 
-    // CodexAstraLocal: Unsupported/interpreter engines retain their existing Run
+    // Unsupported/interpreter engines retain their existing Run
     // path. Callers select the prepared or inherited loop once, outside the FIFO.
     virtual ShaderRunContext BindForDraw(const ShaderSetup&) const { return {}; }
 
-    // CodexAstraLocal: Deferred execution requires explicit compiled ownership;
+    // Deferred execution requires explicit compiled ownership;
     // unsupported engines retain the synchronous path rather than borrowed code.
     virtual ShaderRunLease LeaseForDraw(const ShaderSetup&) const { return {}; }
 
-    // CodexAstraLocal: Only an audited emitter may opt into selected-output
+    // Only an audited emitter may opt into selected-output
     // independence. Callers still prove the program and exclude GS/observers,
     // preserve FP controls and establish guest-backend status isolation.
     virtual bool SupportsObservableVertexContract() const { return false; }

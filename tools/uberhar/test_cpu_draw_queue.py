@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Real generated shader/owned CPU packet regression on host or Android API29/QEMU.
+"""Real generated shader/owned CPU packet regression on host or Android API29/QEMU.
 
 The fixture uses synthetic programs only. Actual input/FIFO/output/assembler,
 accelerated HardwareVertex/writer bodies and JitEngine execute unchanged.
@@ -51,20 +51,20 @@ def main():
     parser.add_argument('--a64', action='store_true')
     parser.add_argument('--compiler', type=Path)
     parser.add_argument('--qemu', type=Path)
-    # CodexAstraLocal: Local changed-behavior check; CI retains the full gate.
+    # Local changed-behavior check; CI retains the full gate.
     parser.add_argument('--reset-only', action='store_true')
-    # CodexAstraLocal: Focus new grouping/publication/ready-prefix behavior in
+    # Focus new grouping/publication/ready-prefix behavior in
     # local checks; the default CI invocation still runs every older control.
     parser.add_argument('--groups-only', action='store_true')
-    # CodexAstraLocal: One bounded local port check; default CI remains complete.
+    # One bounded local port check; default CI remains complete.
     parser.add_argument('--cpu-preparation-only', action='store_true')
-    # CodexAstraLocal: Focus the lazy-start seed-fixture repair without repeating
+    # Focus the lazy-start seed-fixture repair without repeating
     # unrelated controls. CI does not pass this flag and retains every check.
     parser.add_argument('--pending-seed-only', action='store_true')
-    # CodexAstraLocal: Bounded .58 opt-in admission check, without unrelated mutants.
+    # Bounded .58 opt-in admission check, without unrelated mutants.
     parser.add_argument('--cost-seeds-only', action='store_true')
     parser.add_argument('--fused-packing-only', action='store_true',
-                        help='CodexAstraLocal: affected exact packet/chunk packing only')
+                        help='affected exact packet/chunk packing only')
     args = parser.parse_args()
     if args.pending_seed_only and (args.reset_only or args.groups_only or args.cpu_preparation_only or args.cost_seeds_only):
         parser.error('--pending-seed-only cannot be combined with another focused check')
@@ -90,7 +90,7 @@ def main():
         shutil.copy(original, target); inputs.append(original)
     shutil.copy(fixture_source, source / 'fixture.cpp')
     shutil.copy(root / 'tools/uberhar/test_parallel_vertex_observable_cases.h', source)
-    # CodexAstraLocal: Exercise the actual owner reset sites and reconciliation,
+    # Exercise the actual owner reset sites and reconciliation,
     # without booting an unrelated guest system. Only the pre-drain worker gate
     # is injected, so a broken blocking branch produces an immediate diagnostic.
     pica_path = source_root / 'video_core/pica/pica_core.cpp'
@@ -105,7 +105,7 @@ def main():
     restart = reset_branch('restart_primitive', 'vs_default_attributes_setup.index')
     reconcile = body(pica, 'void PicaCore::ReconcileDeferredVertices(bool wait)').replace('PicaCore::', 'ResetOwner::')
     reconcile = change(reconcile, '        state.executor.Drain();', '        Gate(true);\n        state.executor.Drain();')
-    owner = '''// CodexAstraLocal: Source-extracted owner operations, real queue and assembler.
+    owner = '''// Source-extracted owner operations, real queue and assembler.
 struct ResetOwner {
     struct DeferredState {
         CpuDrawExecutor executor{4, 64, 8 * 1024 * 1024, Start};
@@ -130,7 +130,7 @@ struct ResetOwner {
 ''' + reconcile + '\n'
     owner_path = source / 'actual_reset_owner.h'
     owner_path.write_text(owner)
-    # CodexAstraLocal: Extract exact real writer/converter bodies. Only fixture
+    # Extract exact real writer/converter bodies. Only fixture
     # type visibility and the receiver name differ; no pixel/vertex oracle model.
     renderer = (source_root / 'video_core/rasterizer_accelerated.cpp').read_text()
     constructor = body(renderer, 'RasterizerAccelerated::HardwareVertex::HardwareVertex(')
@@ -139,7 +139,7 @@ struct ResetOwner {
         'void RasterizerAccelerated::AddTriangle(', 'void TransportSink::AddTriangle(', 1)
     writer = body(renderer, 'void RasterizerAccelerated::WriteDeferredTriangles(').replace(
         'void RasterizerAccelerated::WriteDeferredTriangles(', 'void ActualWriter(', 1)
-    (source / 'actual_writer.h').write_text('''// CodexAstraLocal: Exact current production bodies, synthetic data only.
+    (source / 'actual_writer.h').write_text('''// Exact current production bodies, synthetic data only.
 #pragma once
 #include "video_core/rasterizer_accelerated.h"
 namespace VideoCore {
@@ -153,7 +153,7 @@ struct TransportSink {
 };
 ''' + append + '\n' + writer + '\n}\n')
     stubs = out / 'stubs/common'; stubs.mkdir(parents=True)
-    (stubs / 'settings.h').write_text('''// CodexAstraLocal: Standalone shader diagnostic policy only.
+    (stubs / 'settings.h').write_text('''// Standalone shader diagnostic policy only.
 #pragma once
 namespace Settings {
 enum class UberharTestMode { Custom };
@@ -181,7 +181,7 @@ inline struct { Setting uberhar_test_mode; } values;
         'video_core/shader/shader_jit_a64_compiler.cpp' if args.a64 else
         'video_core/shader/shader_jit_x64_compiler.cpp')]
     inputs += actual
-    proof = {'author': 'CodexAstraLocal', 'passed': False,
+    proof = {'author': 'Uberhar', 'passed': False,
         'target': 'Android API29 A64/QEMU' if args.a64 else 'host x64',
         'scope': __doc__, 'source_sha256': {str(p): sha(p) for p in inputs},
         'tool_sha256': {'compiler': sha(compiler)}, 'commands': [], 'dependencies': {}, 'variants': []}
@@ -219,13 +219,13 @@ inline struct { Setting uberhar_test_mode; } values;
     original = (source / logical[1]).read_text()
     header_path = source / logical[2]
     header = header_path.read_text()
-    instrumented = '// CodexAstraLocal: Test-only deterministic exceptional boundaries.\n' + \
+    instrumented = '// Test-only deterministic exceptional boundaries.\n' + \
         'namespace PacketProbe { void BeforeWave(); void BeforeInvocation(); void BeforeThreadStart(); }\n' + original
     instrumented = change(instrumented, '                const auto result = pool->Run(',
         '                PacketProbe::BeforeWave();\n                const auto result = pool->Run(')
     instrumented = change(instrumented, '                    context.Run(unit);',
         '                    PacketProbe::BeforeInvocation();\n                    context.Run(unit);')
-    # CodexAstraLocal: Only the copied test source injects resource failure.
+    # Only the copied test source injects resource failure.
     instrumented = change(instrumented, '            pool = std::make_unique<Common::Uberhar::ParallelWork>(',
         '            PacketProbe::BeforeThreadStart();\n            pool = std::make_unique<Common::Uberhar::ParallelWork>(')
     variants = [
@@ -262,7 +262,7 @@ inline struct { Setting uberhar_test_mode; } values;
         ('stale_work_bound',instrumented,change(header,'    if (work) *work = {};',
             '    if (work) {}'),'work','refusal reused stale work'),
     ]
-    # CodexAstraLocal: These defects challenge real admission/publication and
+    # These defects challenge real admission/publication and
     # completed-prefix behavior, with actual JIT bytes rather than mock results.
     grouped_variants = [
         ('missing_pending_seed', change(instrumented,
@@ -293,7 +293,7 @@ inline struct { Setting uberhar_test_mode; } values;
             'if (!*progress_lane)', 'if (false)'), header,
             'groups', 'no-lane publication failed synchronous progress'),
     ]
-    # CodexAstraLocal: Mutation checks target the new exact-key precheck/reuse and
+    # Mutation checks target the new exact-key precheck/reuse and
     # lazy-start invariants; old renderer/group policy is still exercised unchanged.
     preparation_variants = [
         ('forgot_cached_boolean', change(instrumented, 'effect.booleans == booleans', 'true'),
@@ -302,8 +302,8 @@ inline struct { Setting uberhar_test_mode; } values;
             'Impl::Matches(candidate, source.shader_lease, booleans)', 'true'),
          header, 'preparation', 'stale Boolean token reused'),
         ('eager_policy_start', change(instrumented,
-            '    impl->capture_at_capacity = false;\n    // CodexAstraLocal: Invalid shapes',
-            '    impl->StartProgress();\n    impl->capture_at_capacity = false;\n    // CodexAstraLocal: Invalid shapes'),
+            '    impl->capture_at_capacity = false;\n    // Invalid shapes',
+            '    impl->StartProgress();\n    impl->capture_at_capacity = false;\n    // Invalid shapes'),
          header, 'preparation', 'negative policy reserved progress'),
     ]
     if args.fused_packing_only:
@@ -325,7 +325,7 @@ inline struct { Setting uberhar_test_mode; } values;
         fixture = compile_one(source / 'fixture.cpp','fixture')
         for name, cpp_text, header_text, selected, expected in variants:
             header_path.write_text(header_text)
-            # CodexAstraLocal: Retain each exact header defect separately so CI
+            # Retain each exact header defect separately so CI
             # evidence can be reconstructed after the baseline copy is restored.
             (out / (name + '-header.h')).write_text(header_text)
             selected_fixture = fixture
@@ -348,7 +348,7 @@ inline struct { Setting uberhar_test_mode; } values;
                                       'binary_sha256':sha(binary),'result':result})
             print(name+': '+str(result),flush=True)
         if not args.pending_seed_only and not args.cost_seeds_only and not args.fused_packing_only:
-            # CodexAstraLocal: Two targeted controls prove the new regression detects
+            # Two targeted controls prove the new regression detects
             # a restored redundant drain and failure to retain the serialized tail.
             header_path.write_text(header)
             queue_cpp = out / 'reset-queue.cpp'; queue_cpp.write_text(instrumented)
@@ -385,7 +385,7 @@ inline struct { Setting uberhar_test_mode; } values;
         owner_path.write_text(owner)
         if str(owner_path.resolve()) in proof['dependencies']:
             proof['dependencies'][str(owner_path.resolve())] = sha(owner_path)
-        # CodexAstraLocal: Header mutants are retained separately in the variant
+        # Header mutants are retained separately in the variant
         # hashes/commands; the final dependency record binds the restored baseline.
         if str(header_path.resolve()) in proof['dependencies']:
             proof['dependencies'][str(header_path.resolve())] = sha(header_path)

@@ -6,7 +6,7 @@
 #include "common/hash.h"
 
 namespace Vulkan::UberharSpirvCache {
-// AstraEH: A bounded cache envelope, independent of driver binaries. Source and
+// A bounded cache envelope, independent of driver binaries. Source and
 // compiler-setting fingerprints prevent reuse across incompatible generated programs.
 // The checksum detects damaged local files; it is not an authentication mechanism.
 constexpr u32 Magic = 0x55535056;

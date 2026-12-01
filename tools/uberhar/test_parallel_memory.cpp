@@ -1,7 +1,7 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
 
-// CodexAstraLocal: Only ownership/dependency shells are modeled. Every predicate
+// Only ownership/dependency shells are modeled. Every predicate
 // and counter method below is extracted verbatim from the current production file.
 #include <atomic>
 #include <cstdint>
@@ -25,7 +25,7 @@ struct KernelSystem {
     @PENDING@
     std::atomic<int> pending_async_operations{};
 };
-// CodexAstraLocal: Only containing types/architecture selection are modeled;
+// Only containing types/architecture selection are modeled;
 // the CPU/emitter capability methods and selected contract enum are verbatim.
 #define UBERHAR_FP_HOST 0
 #define CITRA_ARCH(NAME) UBERHAR_FP_HOST
@@ -35,7 +35,7 @@ struct ARM_Interface { virtual ~ARM_Interface()=default; @CPU_DEFAULT@ };
 struct ARM_Dynarmic final : ARM_Interface { @CPU_JIT@ };
 struct ShaderEngine { virtual ~ShaderEngine()=default; @SHADER_DEFAULT@ };
 struct JitEngine final : ShaderEngine { @SHADER_JIT@ };
-// CodexAstraLocal: The production sink capabilities and Pica guard are extracted
+// The production sink capabilities and Pica guard are extracted
 // below; modeled aliased memory demonstrates why submission cannot be deferred.
 struct RasterizerInterface { virtual ~RasterizerInterface()=default; @RASTER_DEFAULT@ };
 struct RasterizerAccelerated final : RasterizerInterface { @RASTER_ACCELERATED@ };
@@ -50,7 +50,7 @@ static void CheckSubmissionAlias() {
     RasterizerAccelerated accelerated;
     Need(!AllowsDeferredLoad(&software), "immediate submission must refuse");
     Need(AllowsDeferredLoad(&accelerated), "append-only submission must admit");
-    // CodexAstraLocal: First-triangle rasterization changes the next vertex's
+    // First-triangle rasterization changes the next vertex's
     // input byte. Serial loading observes 99; unsafe plan-ahead observes 4.
     int later_input = 4;
     const bool deferred = AllowsDeferredLoad(&software);
@@ -76,9 +76,9 @@ static void Need(bool ok, const char* label) {
     ++checks;
     if (!ok) throw std::runtime_error(label);
 }
-// CodexAstraLocal: Execute the actual selector expression with only its global
+// Execute the actual selector expression with only its global
 // singleton lookup rebound to the modeled owner, including empty/null/teardown.
-// CodexAstraLocal: Deliberate omission mutants may stop consuming one argument;
+// Deliberate omission mutants may stop consuming one argument;
 // keep those binaries compilable so only the runtime oracle can detect them.
 static ParallelVertexContract Select([[maybe_unused]] System& system,
                                     [[maybe_unused]] const ShaderEngine* shader_engine) {
@@ -132,7 +132,7 @@ static void Check() {
     Need(!s.HasConcurrentGuestMemoryWriters(), "serial LLE should admit");
     s.dsp_core=std::make_unique<DspLle>(true);
     Need(s.HasConcurrentGuestMemoryWriters(), "parallel LLE must refuse");
-    // CodexAstraLocal: A mutable settings surrogate changes after construction;
+    // A mutable settings surrogate changes after construction;
     // the actual engine query must continue to reflect its immutable mode.
     bool setting=true;
     s.dsp_core=std::make_unique<DspLle>(setting);
@@ -148,7 +148,7 @@ static void Check() {
     s.rpc_server.reset();
     Need(!s.HasConcurrentGuestMemoryWriters(), "removed RPC should admit");
 #endif
-    // CodexAstraLocal: Two independent jobs and a finished-but-not-delivered job
+    // Two independent jobs and a finished-but-not-delivered job
     // prove the actual atomic count is neither a boolean nor a worker-only span.
     s.kernel->ReportAsyncState(true);
     s.kernel->ReportAsyncState(true);
@@ -174,7 +174,7 @@ static void Check() {
     std::cout << "PASS " << checks << " runtime-query controls\n";
 }
 
-// CodexAstraLocal: Expected mutants return a diagnostic failure without aborting
+// Expected mutants return a diagnostic failure without aborting
 // the process or creating an unrelated host crash dump.
 int main() {
     try { Check(); }

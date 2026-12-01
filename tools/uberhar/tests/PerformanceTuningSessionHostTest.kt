@@ -15,7 +15,7 @@ import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
 
-// CodexAstraLocal: Exercise the real journal/evaluator; only platform and native boundaries
+// Exercise the real journal/evaluator; only platform and native boundaries
 // are adapted. Actual Wini/JSONObject parse the preference bytes and persisted evidence.
 private val typed = "uberhar_typed_primitive_append"
 private val adaptive = "uberhar_adaptive_cpu_workers"
@@ -108,7 +108,7 @@ private class Fixture(candidates: List<UberharTuningEngine.Candidate> = listOf(o
 }
 
 fun main() {
-    // CodexAstraLocal: Actual bounded export helper preserves complete JSONL records
+    // Actual bounded export helper preserves complete JSONL records
     // without chasing appended bytes or presenting a partial final record as complete.
     val snapshotFolder = java.nio.file.Files.createTempDirectory("telemetry-export-").toFile()
     try {
@@ -172,7 +172,7 @@ fun main() {
     expect(f.value().getString("state") == "cancelled", "Cancel only changes journal state")
     f.close()
 
-    // CodexAstraLocal: Wrong effective flags/title/driver/quality cannot enter the finite ledger.
+    // Wrong effective flags/title/driver/quality cannot enter the finite ledger.
     for (kind in listOf("flags", "title", "driver", "quality")) {
         val x = Fixture()
         if (kind in listOf("driver", "quality")) x.measure()
@@ -189,7 +189,7 @@ fun main() {
         x.close()
     }
 
-    // CodexAstraLocal: A reboot/build/fixed preference edit is historical evidence, not current advice.
+    // A reboot/build/fixed preference edit is historical evidence, not current advice.
     for (kind in listOf("fixed-settings", "boot", "build", "version", "device")) {
         val x = Fixture()
         val old = x.value(); val journalBefore = x.journal.readBytes()

@@ -5,10 +5,6 @@
 // Include the vulkan platform specific header
 #if defined(ANDROID)
 #define VK_USE_PLATFORM_ANDROID_KHR
-#elif defined(WIN32)
-#define VK_USE_PLATFORM_WIN32_KHR
-#elif defined(__APPLE__)
-#define VK_USE_PLATFORM_METAL_EXT
 #else
 #define VK_USE_PLATFORM_WAYLAND_KHR
 #define VK_USE_PLATFORM_XLIB_KHR
@@ -105,14 +101,6 @@ std::shared_ptr<Common::DynamicLibrary> OpenLibrary(
     }
 #endif
     auto library = std::make_shared<Common::DynamicLibrary>();
-#ifdef __APPLE__
-    const std::string filename = Common::DynamicLibrary::GetLibraryName("vulkan");
-    if (!library->Load(filename)) {
-        // Fall back to directly loading bundled MoltenVK library.
-        const std::string mvk_filename = Common::DynamicLibrary::GetLibraryName("MoltenVK");
-        void(library->Load(mvk_filename));
-    }
-#else
     std::string filename = Common::DynamicLibrary::GetLibraryName("vulkan", 1);
     LOG_DEBUG(Render_Vulkan, "Trying Vulkan library: {}", filename);
     if (!library->Load(filename)) {
@@ -121,7 +109,6 @@ std::shared_ptr<Common::DynamicLibrary> OpenLibrary(
         LOG_DEBUG(Render_Vulkan, "Trying Vulkan library (second attempt): {}", filename);
         void(library->Load(filename));
     }
-#endif
     return library;
 }
 
@@ -130,21 +117,7 @@ vk::SurfaceKHR CreateSurface(vk::Instance instance, const Frontend::EmuWindow& e
     vk::SurfaceKHR surface{};
     vk::Result res;
 
-#if defined(VK_USE_PLATFORM_WIN32_KHR)
-    if (window_info.type == Frontend::WindowSystemType::Windows) {
-        const vk::Win32SurfaceCreateInfoKHR win32_ci = {
-            .hinstance = nullptr,
-            .hwnd = static_cast<HWND>(window_info.render_surface),
-        };
-
-        if ((res = instance.createWin32SurfaceKHR(&win32_ci, nullptr, &surface)) !=
-            vk::Result::eSuccess) {
-            LOG_CRITICAL(Render_Vulkan, "Failed to initialize Win32 surface: {}",
-                         vk::to_string(res));
-            UNREACHABLE();
-        }
-    }
-#elif defined(VK_USE_PLATFORM_XLIB_KHR) || defined(VK_USE_PLATFORM_WAYLAND_KHR)
+#if defined(VK_USE_PLATFORM_XLIB_KHR) || defined(VK_USE_PLATFORM_WAYLAND_KHR)
     if (window_info.type == Frontend::WindowSystemType::X11) {
         const vk::XlibSurfaceCreateInfoKHR xlib_ci = {
             .dpy = static_cast<Display*>(window_info.display_connection),
@@ -166,19 +139,6 @@ vk::SurfaceKHR CreateSurface(vk::Instance instance, const Frontend::EmuWindow& e
             vk::Result::eSuccess) {
             LOG_ERROR(Render_Vulkan, "Failed to initialize Wayland surface: {}",
                       vk::to_string(res));
-            UNREACHABLE();
-        }
-    }
-#elif defined(VK_USE_PLATFORM_METAL_EXT)
-    if (window_info.type == Frontend::WindowSystemType::MacOS) {
-        const vk::MetalSurfaceCreateInfoEXT macos_ci = {
-            .pLayer = static_cast<const CAMetalLayer*>(window_info.render_surface),
-        };
-
-        if ((res = instance.createMetalSurfaceEXT(&macos_ci, nullptr, &surface)) !=
-            vk::Result::eSuccess) {
-            LOG_CRITICAL(Render_Vulkan, "Failed to initialize MacOS surface: {}",
-                         vk::to_string(res));
             UNREACHABLE();
         }
     }
@@ -217,29 +177,16 @@ std::vector<const char*> GetInstanceExtensions(Frontend::WindowSystemType window
     std::vector<const char*> extensions;
     extensions.reserve(7);
 
-#if defined(__APPLE__)
-    extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
-    // For configuring MoltenVK.
-    extensions.push_back(VK_EXT_LAYER_SETTINGS_EXTENSION_NAME);
-#endif
 
     switch (window_type) {
     case Frontend::WindowSystemType::Headless:
         break;
-#if defined(VK_USE_PLATFORM_WIN32_KHR)
-    case Frontend::WindowSystemType::Windows:
-        extensions.push_back(VK_KHR_WIN32_SURFACE_EXTENSION_NAME);
-        break;
-#elif defined(VK_USE_PLATFORM_XLIB_KHR) || defined(VK_USE_PLATFORM_WAYLAND_KHR)
+#if defined(VK_USE_PLATFORM_XLIB_KHR) || defined(VK_USE_PLATFORM_WAYLAND_KHR)
     case Frontend::WindowSystemType::X11:
         extensions.push_back(VK_KHR_XLIB_SURFACE_EXTENSION_NAME);
         break;
     case Frontend::WindowSystemType::Wayland:
         extensions.push_back(VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME);
-        break;
-#elif defined(VK_USE_PLATFORM_METAL_EXT)
-    case Frontend::WindowSystemType::MacOS:
-        extensions.push_back(VK_EXT_METAL_SURFACE_EXTENSION_NAME);
         break;
 #elif defined(VK_USE_PLATFORM_ANDROID_KHR)
     case Frontend::WindowSystemType::Android:
@@ -278,11 +225,7 @@ std::vector<const char*> GetInstanceExtensions(Frontend::WindowSystemType window
 }
 
 vk::InstanceCreateFlags GetInstanceFlags() {
-#if defined(__APPLE__)
-    return vk::InstanceCreateFlagBits::eEnumeratePortabilityKHR;
-#else
     return static_cast<vk::InstanceCreateFlags>(0);
-#endif
 }
 
 vk::UniqueInstance CreateInstance(const Common::DynamicLibrary& library,
@@ -354,35 +297,6 @@ vk::UniqueInstance CreateInstance(const Common::DynamicLibrary& library,
         .ppEnabledExtensionNames = extensions.data(),
     };
 
-#ifdef __APPLE__
-    // Use synchronous queue submits if async presentation is enabled, to avoid threading
-    // indirection.
-    const auto synchronous_queue_submits = Settings::values.async_presentation.GetValue();
-    // If the device is lost, make an attempt to resume if possible to avoid crashes.
-    constexpr auto resume_lost_device = true;
-    // Maximize concurrency to improve shader compilation performance.
-    constexpr auto maximize_concurrent_compilation = true;
-
-    constexpr auto layer_name = "MoltenVK";
-    const vk::LayerSettingEXT layer_settings[] = {
-        {layer_name, "MVK_CONFIG_SYNCHRONOUS_QUEUE_SUBMITS", vk::LayerSettingTypeEXT::eBool32, 1,
-         &synchronous_queue_submits},
-        {layer_name, "MVK_CONFIG_RESUME_LOST_DEVICE", vk::LayerSettingTypeEXT::eBool32, 1,
-         &resume_lost_device},
-        {layer_name, "MVK_CONFIG_SHOULD_MAXIMIZE_CONCURRENT_COMPILATION",
-         vk::LayerSettingTypeEXT::eBool32, 1, &maximize_concurrent_compilation},
-    };
-    const vk::LayerSettingsCreateInfoEXT layer_settings_ci = {
-        .pNext = nullptr,
-        .settingCount = static_cast<uint32_t>(std::size(layer_settings)),
-        .pSettings = layer_settings,
-    };
-
-    if (std::find(extensions.begin(), extensions.end(), VK_EXT_LAYER_SETTINGS_EXTENSION_NAME) !=
-        extensions.end()) {
-        instance_ci.pNext = &layer_settings_ci;
-    }
-#endif
 
     auto instance = vk::createInstanceUnique(instance_ci);
 

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- Uberhar: The launcher label is a Gradle placeholder so a side-by-side branch
+    <!-- FableAi: The launcher label is a Gradle placeholder so a side-by-side branch
          build (-PuberharSideBySide=name) shows its own name next to the main app. -->
     <application
         android:label="${uberharLabel}"
         tools:replace="android:label">
-        <!-- CodexAstraLocal: Allow the connected development shell to sample the
+        <!-- Allow the connected development shell to sample the
              optimized Uberhar build with Android's system profiler. This flavor
              remains non-debuggable; profiling starts only when explicitly run. -->
         <profileable android:shell="true" />

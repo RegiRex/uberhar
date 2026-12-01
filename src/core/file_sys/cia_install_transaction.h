@@ -14,7 +14,7 @@
 
 namespace FileSys {
 
-// CodexAstraLocal: External CIA imports stage beside each destination so key, input,
+// External CIA imports stage beside each destination so key, input,
 // disk and rename failures cannot overwrite an existing title before validation.
 // Existing files move to backups without copying multi-gigabyte installed content.
 class CIAInstallTransaction {
@@ -37,7 +37,7 @@ public:
         }
     }
 
-    // CodexAstraLocal: Reuse an owned staging path; refuse collisions without touching their data.
+    // Reuse an owned staging path; refuse collisions without touching their data.
     std::string Stage(const std::string& destination, bool metadata = false) {
         for (const auto& entry : entries) {
             if (entry.destination == destination) {
@@ -54,7 +54,7 @@ public:
         return entry.staged;
     }
 
-    // CodexAstraLocal: Publish TMD last and reverse successful renames if promotion fails.
+    // Publish TMD last and reverse successful renames if promotion fails.
     bool Commit() {
         std::stable_sort(entries.begin(), entries.end(),
                          [](const Entry& a, const Entry& b) { return a.metadata < b.metadata; });
@@ -95,7 +95,7 @@ private:
         bool promoted{};
     };
 
-    // CodexAstraLocal: Keep a backup on disk if recovery itself fails; never delete the last copy.
+    // Keep a backup on disk if recovery itself fails; never delete the last copy.
     void Rollback() {
         for (auto it = entries.rbegin(); it != entries.rend(); ++it) {
             if (it->promoted) {

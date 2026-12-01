@@ -219,12 +219,12 @@ class HomeSettingsFragment : Fragment() {
         setInsets()
     }
 
-    // CodexAstraLocal: A remembered target makes per-title presets one tap away below the home logo.
+    // A remembered target makes per-title presets one tap away below the home logo.
     private fun setupTestingPanel() {
-        // CodexAstraLocal: Release.beta.alpha availability comes from native version metadata, not flavor.
+        // Release.beta.alpha availability comes from native version metadata, not flavor.
         binding.testingPanel.root.isVisible = TestingSettings.available
         if (!TestingSettings.available) return
-        // CodexAstraLocal: Options owns global defaults; title choices belong to Game Settings.
+        // Options owns global defaults; title choices belong to Game Settings.
         testingController = TestingPanelController(binding.testingPanel, viewLifecycleOwner, "")
     }
 
@@ -268,7 +268,7 @@ class HomeSettingsFragment : Fragment() {
             homeViewModel.setGamesDir(requireActivity(), result.path!!)
         }
 
-    // AstraEH: Let the user choose the session; never infer it from the stale launch flag.
+    // Let the user choose the session; never infer it from the stale launch flag.
     private fun shareLog() {
         if (parentFragmentManager.findFragmentByTag("log_export") == null) {
             LogExportDialogFragment().show(parentFragmentManager, "log_export")

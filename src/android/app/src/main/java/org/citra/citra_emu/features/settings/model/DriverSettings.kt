@@ -5,7 +5,7 @@ package org.citra.citra_emu.features.settings.model
 
 import org.citra.citra_emu.features.settings.utils.SettingsFile
 
-// CodexAstraLocal: Driver exceptions never rewrite the global installed driver or ordinary title INI.
+// Driver exceptions never rewrite the global installed driver or ordinary title INI.
 object DriverSettings {
     const val SYSTEM = "system"
     data class Selection(val driver: String, val label: String)

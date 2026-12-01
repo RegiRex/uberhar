@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version
-// AstraEH: Pure parsing/naming logic shared by log exports and JVM regression tests.
+// Pure parsing/naming logic shared by log exports and JVM regression tests.
 package org.citra.citra_emu.utils
 
 import java.net.URLDecoder
@@ -16,7 +16,7 @@ object LogExportNames {
 
     data class Metadata(val date: OffsetDateTime?, val games: List<String>, val build: String?)
 
-    // AstraEH: Read metadata from this log, never the active game's settings/library list.
+    // Read metadata from this log, never the active game's settings/library list.
     // The previous file's mtime is used only when pre-0.0.4 logs lack a session marker.
     fun parse(lines: Sequence<String>, modifiedMillis: Long, zone: ZoneId): Metadata {
         var date: OffsetDateTime? = null
@@ -67,7 +67,7 @@ object LogExportNames {
         )
     }
 
-    // AstraEH: Older logs only expose paths. Decode SAF escapes without turning literal
+    // Older logs only expose paths. Decode SAF escapes without turning literal
     // plus signs into spaces, then remove the extension and trailing region/dump tags.
     internal fun legacyTitle(path: String): String {
         val decoded = runCatching {
@@ -81,7 +81,7 @@ object LogExportNames {
         return stem.replace(Regex("(?:\\s*\\([^()]*\\)|\\s*\\[[^\\[\\]]*\\])+$"), "").trim()
     }
 
-    // AstraEH: Keep numeric words intact (3D, 7); single-word titles use up to three
+    // Keep numeric words intact (3D, 7); single-word titles use up to three
     // characters. ASCII output is portable across Android, Windows and cloud providers.
     fun abbreviation(title: String, style: Style): String {
         val ascii = Normalizer.normalize(title, Normalizer.Form.NFKD)
@@ -92,7 +92,7 @@ object LogExportNames {
         return words.joinToString("") { if (it.first().isDigit()) it else it.take(1) }.take(32)
     }
 
-    // AstraEH: Deduplicate replayed games while preserving play order. Keep filenames
+    // Deduplicate replayed games while preserving play order. Keep filenames
     // below common filesystem limits; an overflow count preserves notice of extra games.
     fun filename(metadata: Metadata, style: Style): String {
         val stamp =

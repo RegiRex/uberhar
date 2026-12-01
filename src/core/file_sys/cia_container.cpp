@@ -160,7 +160,7 @@ Loader::ResultStatus CIAContainer::Load(std::span<const u8> file_data) {
 }
 
 Loader::ResultStatus CIAContainer::LoadHeader(std::span<const u8> header_data, std::size_t offset) {
-    // CodexAstraLocal: Enforce PR2648's metadata cap before all loader allocations, not only
+    // Enforce PR2648's metadata cap before all loader allocations, not only
     // streaming writes.
     has_header = false;
     if (offset > header_data.size() || header_data.size() - offset < sizeof(CIAHeader)) {
@@ -240,7 +240,7 @@ const std::unique_ptr<Loader::SMDH>& CIAContainer::GetSMDH() const {
 }
 
 u64 CIAContainer::GetCertificateOffset() const {
-    // CodexAstraLocal: Header-sized media fields must not wrap before the metadata cap check.
+    // Header-sized media fields must not wrap before the metadata cap check.
     return Common::AlignUp<u64>(cia_header.header_size, CIA_SECTION_ALIGNMENT);
 }
 
@@ -292,7 +292,7 @@ u64 CIAContainer::GetTotalContentSize() const {
 
 u64 CIAContainer::GetContentSize(std::size_t index) const {
     // If the content doesn't exist in the CIA, it doesn't have a size.
-    // CodexAstraLocal: CIA bitmap bits address encoded TMD indices, including sparse DLC bundles.
+    // CIA bitmap bits address encoded TMD indices, including sparse DLC bundles.
     if (!cia_header.IsContentPresent(cia_tmd.GetContentIndexByIndex(index))) {
         return 0;
     }

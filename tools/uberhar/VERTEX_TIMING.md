@@ -1,6 +1,5 @@
 # Bounded CPU vertex timing
 
-<!-- CodexAstraLocal: Define the diagnostic's population and observer limits before presenting durations as optimization evidence. -->
 
 This opt-in 0.1.27 diagnostic measures selected
 contiguous chunks in Combo's prepared no-geometry-shader CPU vertex path. It does
@@ -20,7 +19,6 @@ an absent or disabled request leaves the ordinary path selected.
 
 ## One finite request
 
-<!-- CodexAstraLocal: Keep the explicit arm separate from the opening action and use safe unique IDs so a later run cannot overwrite earlier evidence. -->
 
 Place a UTF-8 JSON file named `uberhar_vertex_timing.json` in Uberhar's user
 `config` directory before launching the title. Use a fresh `diagnostic_id` for
@@ -74,7 +72,6 @@ the diagnostic run so later launches stay ordinary. The report contains metadata
 counts and durations, not shader words, uniforms or vertex payloads. Retain raw
 reports privately and publish only reviewed derived findings.
 
-<!-- CodexAstraLocal: Refuse providers that cannot preserve exclusive creation; optional capture failure cannot change game storage behavior. -->
 Raw Android/Linux filesystem access supports exclusive report creation. True
 Android SAF, Windows and libretro providers disable this diagnostic because their
 current file adapters do not preserve that exclusive-create contract. Normal
@@ -82,7 +79,6 @@ emulation and storage remain available on those providers.
 
 ## Interpretation and controls
 
-<!-- CodexAstraLocal: Complete accounting within a small selected population still does not make that population representative or eliminate timing perturbation. -->
 
 Compare a request-free run, a boundary-only run and a detailed run with the same
 cold setup, normal speed limit, resolution, power conditions and scene evidence.
@@ -119,9 +115,8 @@ Both enabled modes suppress the old sparse vertex sample in a selected draw to
 avoid overlapping timing brackets. Off/on comparisons therefore measure the net
 observer change, including that suppression, rather than purely added clock cost.
 
-New explanatory comments and diagnostic attribution use **CodexAstraLocal**.
+New explanatory comments and diagnostic attribution use **Uberhar**.
 
-<!-- CodexAstraLocal: The independent host reader validates counts and flags before deriving only retained-population totals. -->
 Read a retained report locally with:
 
 ```sh

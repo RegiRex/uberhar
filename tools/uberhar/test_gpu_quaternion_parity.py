@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraUlt: Reproduce quaternion interpolation divergence with production vertex paths.
+"""Reproduce quaternion interpolation divergence with production vertex paths.
 
 CPU conversion/AddTriangle are extracted, and the real guest-program GLSL generator
 emits a no-GS vertex shader. The host probe measures a nondegenerate interior sample;
@@ -15,7 +15,7 @@ import subprocess
 
 
 def extract(source, signature):
-    # CodexAstraUlt: Extract complete existing function bodies rather than copy their policy.
+    # Extract complete existing function bodies rather than copy their policy.
     start = source.index(signature)
     return source[start:source.index('\n}', start) + 2]
 
@@ -30,7 +30,7 @@ def build_probe(args, directory):
         'static bool AreQuaternionsOpposite(',
         'void RasterizerAccelerated::AddTriangle('))
     prefix = r'''
-// CodexAstraUlt: Use real PICA/register/generator types and only a minimal CPU owner shell.
+// Use real PICA/register/generator types and only a minimal CPU owner shell.
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -56,9 +56,9 @@ using Pica::f24;
 struct RasterizerAccelerated {
 '''
     suffix = r'''
-} // CodexAstraUlt: Minimal production CPU owner.
+} // Minimal production CPU owner.
 void Check(bool value, const char* message) { if (!value) throw std::runtime_error(message); }
-// CodexAstraUlt: An independent scalar normal calculation checks the interior sample;
+// An independent scalar normal calculation checks the interior sample;
 // the optional Mesa run below uses the extracted production GLSL rotation itself.
 float NormalZ(Common::Vec4f q) {
     const auto length = std::sqrt(Common::Dot(q,q));
@@ -72,7 +72,7 @@ int main(int argc, char** argv) {
     using namespace Pica;
     using namespace Pica::Shader::Generator;
     using O=nihstro::OpCode::Id; using D=nihstro::DestRegister; using S=nihstro::SourceRegister;
-    // CodexAstraUlt: A real guest MOV program forwards position and quaternion outputs.
+    // A real guest MOV program forwards position and quaternion outputs.
     // Their nonconstant per-vertex data exposes a gap constant-quaternion FS oracles miss.
     ShaderSetup setup;
     const auto binary=nihstro::InlineAsm::CompileToRawBinary({
@@ -106,7 +106,7 @@ int main(int argc, char** argv) {
     const std::array<Common::Vec4f,3> positions{{{-1,-1,-.5f,1},{1,-1,-.5f,1},{-1,1,-.5f,1}}};
     const float root_half=std::sqrt(.5f);
     const std::array<Common::Vec4f,3> varying{{{0,0,0,1},{0,-root_half,0,-root_half},{0,0,0,1}}};
-    // CodexAstraUlt: Pixel-center barycentric coordinates inside a 64x64 triangle.
+    // Pixel-center barycentric coordinates inside a 64x64 triangle.
     // Equal clip W isolates quaternion signs from perspective/clip/depth differences.
     constexpr std::array weights{1.0f-28.5f/64-16.5f/64,28.5f/64,16.5f/64};
     for (unsigned control=0;control<3;++control) {
@@ -169,7 +169,7 @@ int main(int argc, char** argv) {
 
 
 def render(directory):
-    # CodexAstraUlt: Execute the production emitted vertex shaders and rotation helper.
+    # Execute the production emitted vertex shaders and rotation helper.
     # Only the final normal/diffuse readout is an adapter; no title/Adreno validation is implied.
     import moderngl
     source = Path('src/video_core/shader/generator/glsl_fs_shader_gen.cpp').read_text()

@@ -7,7 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// AstraEH: Test the actual shared backing switch model without loading Android/JNI settings.
+// Test the actual shared backing switch model without loading Android/JNI settings.
 class UberharTestModeTest {
     private class Backing : AbstractIntSetting {
         override var int = 0
@@ -39,7 +39,7 @@ class UberharTestModeTest {
     @Test fun loadedModeAndUnknownValuesAreHandled() {
         val backing = Backing()
         backing.int = 2
-        // CodexAstraLocal: The legacy persisted ID activates Native, never Combo or Software.
+        // The legacy persisted ID activates Native, never Combo or Software.
         assertTrue(UberharTestModeSwitch(backing, UberharTestMode.NATIVE).boolean)
         assertFalse(UberharTestModeSwitch(backing, UberharTestMode.AUTOMATIC).boolean)
         assertEquals(UberharTestMode.NATIVE, UberharTestMode.from(2))
@@ -47,10 +47,10 @@ class UberharTestModeTest {
         assertFalse(UberharTestModeSwitch(backing, UberharTestMode.AUTOMATIC).isRuntimeEditable)
     }
 
-    // CodexAstraUlt: Persisted IDs remain stable and the effective UI fragment choice matches
+    // Persisted IDs remain stable and the effective UI fragment choice matches
     // the native preset policy. The existing exclusivity test includes the appended mode.
     @Test fun fragmentIsolationPreservesIdsAndEffectiveDisplayPolicy() {
-        // CodexAstraLocal: Retired profiles migrate; only unchanged Native/Combo IDs remain.
+        // Retired profiles migrate; only unchanged Native/Combo IDs remain.
         assertEquals(listOf(0, 1, 3), UberharTestMode.entries.map { it.id })
         assertEquals(UberharTestMode.AUTOMATIC, UberharTestMode.from(4))
         assertEquals(UberharTestMode.NATIVE, UberharTestMode.from(5))

@@ -13,7 +13,7 @@
 
 namespace VideoCore {
 
-// CodexAstraLocal: Transfer the existing packed vector into one of four retained
+// Transfer the existing packed vector into one of four retained
 // slots, swapping an old allocation back to the owner. No vertex byte is copied
 // for ownership and no new worker is created. Busy/contended/full slots refuse
 // immediately; the caller retains its ordinary synchronous upload path.
@@ -50,7 +50,7 @@ public:
             const auto& vertices = state->slots[slot].vertices;
             return {reinterpret_cast<const std::uint8_t*>(vertices.data()), vertices.size() * sizeof(Vertex)};
         }
-        // CodexAstraLocal TEST-ONLY LOG: Recorder-only copy evidence. Remove
+        // TEST-ONLY LOG: Recorder-only copy evidence. Remove
         // after the ordinary-worker-upload experiment is qualified on hardware.
         void Published(bool success, bool sampled, std::uint64_t ns) const noexcept {
             if (success) state->published.fetch_add(1, std::memory_order_relaxed);

@@ -6,7 +6,7 @@
 #include <boost/serialization/export.hpp>
 #include <boost/serialization/unique_ptr.hpp>
 #include "common/archives.h"
-#include "common/scope_exit.h" // CodexAstraLocal: Close optional observation on exceptional returns.
+#include "common/scope_exit.h" // Close optional observation on exceptional returns.
 #include "core/core.h"
 #include "video_core/gpu.h"
 #include "video_core/pica/geometry_pipeline.h"
@@ -378,7 +378,7 @@ void GeometryPipeline::SubmitVertex(const AttributeBuffer& input) {
         vertex_handler(input);
     } else {
         if (backend->SubmitVertex(input)) {
-            // CodexAstraLocal TEST-ONLY LOG: The inputs/uniform transfers are
+            // TEST-ONLY LOG: The inputs/uniform transfers are
             // complete here and the GS has not changed its carry yet. Keep the
             // observer on this actual Run boundary, not a preceding VS submit.
             // Diagnostic failures cannot change shader execution. Remove after

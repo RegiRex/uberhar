@@ -25,7 +25,7 @@
 #include "core/file_sys/certificate.h"
 #include "core/file_sys/errors.h"
 #include "core/file_sys/ncch_container.h"
-// CodexAstraLocal: Only the installer implementation owns the Crypto++-backed verifier.
+// Only the installer implementation owns the Crypto++-backed verifier.
 #include "core/file_sys/ncch_install_verifier.h"
 #include "core/file_sys/otp.h"
 #include "core/file_sys/seed_db.h"
@@ -62,7 +62,7 @@ constexpr u8 VARIATION_SYSTEM = 0x02;
 constexpr u32 TID_HIGH_UPDATE = 0x0004000E;
 constexpr u32 TID_HIGH_DLC = 0x0004008C;
 
-// CodexAstraLocal: Backport Azahar PR2648 results and hardware import limits before accepting
+// Backport Azahar PR2648 results and hardware import limits before accepting
 // external data.
 constexpr Result ResultInvalidMediaType(ErrorDescription::InvalidEnumValue, ErrorModule::AM,
                                         ErrorSummary::InvalidArgument, ErrorLevel::Usage);
@@ -102,13 +102,13 @@ struct TicketInfo {
 
 static_assert(sizeof(TicketInfo) == 0x18, "Ticket info structure size is wrong");
 
-// CodexAstraLocal: Limit installation paths to writable hardware media; never index tables with
+// Limit installation paths to writable hardware media; never index tables with
 // guest enums.
 static bool IsInstallableMediaType(Service::FS::MediaType media_type) {
     return media_type == Service::FS::MediaType::NAND || media_type == Service::FS::MediaType::SDMC;
 }
 
-// CodexAstraLocal: Reject oversized content before allocating state or creating installation files.
+// Reject oversized content before allocating state or creating installation files.
 static bool HasOversizedContent(const FileSys::TitleMetadata& tmd) {
     for (std::size_t i = 0; i < tmd.GetContentCount(); i++) {
         if (tmd.GetContentSizeByIndex(i) > MAX_IMPORT_FILE_SIZE) {
@@ -123,11 +123,11 @@ static bool HasOversizedContent(const FileSys::TitleMetadata& tmd) {
 class CIAFile::DecryptionState {
 public:
     std::vector<CryptoPP::CBC_Mode<CryptoPP::AES>::Decryption> content;
-    // CodexAstraLocal: External encrypted content hashes reject wrong keys before staged promotion.
+    // External encrypted content hashes reject wrong keys before staged promotion.
     std::vector<std::unique_ptr<CryptoPP::SHA256>> content_hashes;
 };
 
-// CodexAstraLocal: Keep unique_ptr destruction here, with the private verifier complete.
+// Keep unique_ptr destruction here, with the private verifier complete.
 NCCHCryptoFile::~NCCHCryptoFile() = default;
 
 NCCHCryptoFile::NCCHCryptoFile(const std::string& out_file, bool encrypted_content, u64 expected_size_)
@@ -153,10 +153,10 @@ NCCHCryptoFile::NCCHCryptoFile(const std::string& out_file, bool encrypted_conte
     }
 }
 
-// CodexAstraLocal: Preserve existing unique/compressed output wrappers while rejecting short
+// Preserve existing unique/compressed output wrappers while rejecting short
 // writes.
 void NCCHCryptoFile::WriteExact(const void* buffer, std::size_t length) {
-    // CodexAstraLocal: Hash the decrypted NCCH stream before an output wrapper encrypts/compresses
+    // Hash the decrypted NCCH stream before an output wrapper encrypts/compresses
     // it.
     if (!is_error && verifier &&
         !verifier->Update(written, {static_cast<const u8*>(buffer), length})) {
@@ -168,17 +168,17 @@ void NCCHCryptoFile::WriteExact(const void* buffer, std::size_t length) {
     }
 }
 
-// CodexAstraLocal: A successful byte count is insufficient until wrappers finish their trailers.
+// A successful byte count is insufficient until wrappers finish their trailers.
 bool NCCHCryptoFile::Finalize() {
     if (!header_parsed && !is_not_ncch) {
-        // CodexAstraLocal: Preserve small non-NCCH contents; reject truncated recognizable NCCH.
+        // Preserve small non-NCCH contents; reject truncated recognizable NCCH.
         if (header_size >= 0x104 && ncch_header.magic == FileUtil::MakeMagic('N', 'C', 'C', 'H')) {
             is_error = true;
         } else {
             WriteExact(&ncch_header, header_size);
         }
     }
-    // CodexAstraLocal: Verify primary, secondary and no-exheader data before publishing transformed
+    // Verify primary, secondary and no-exheader data before publishing transformed
     // content.
     if (verifier && !verifier->Verify()) {
         LOG_ERROR(Service_AM, "NCCH decrypted content failed integrity verification");
@@ -190,7 +190,7 @@ bool NCCHCryptoFile::Finalize() {
     return !is_error;
 }
 
-// CodexAstraLocal: External files reuse the established NCCH decryption/output path with checked
+// External files reuse the established NCCH decryption/output path with checked
 // writes.
 void NCCHCryptoFile::Write(const u8* buffer, std::size_t length) {
     if (is_error)
@@ -306,7 +306,7 @@ void NCCHCryptoFile::Write(const u8* buffer, std::size_t length) {
                     secondary_key = GetNormalKey(KeySlotID::NCCHSecure4);
                     break;
                 default:
-                    // CodexAstraLocal: Unsupported crypto methods must not use an unset key.
+                    // Unsupported crypto methods must not use an unset key.
                     LOG_ERROR(Service_AM, "Unsupported NCCH secondary key slot {}",
                               ncch_header.secondary_key_slot);
                     is_error = true;
@@ -343,7 +343,7 @@ void NCCHCryptoFile::Write(const u8* buffer, std::size_t length) {
                     };
                 };
                 auto offset_exheader = u32ToBEArray(0x200); // exheader offset
-                // CodexAstraLocal: Version 1 counters encode 32-bit offsets; reject truncation.
+                // Version 1 counters encode 32-bit offsets; reject truncation.
                 const u64 exefs_bytes = static_cast<u64>(ncch_header.exefs_offset) * kBlockSize;
                 const u64 romfs_bytes = static_cast<u64>(ncch_header.romfs_offset) * kBlockSize;
                 if (exefs_bytes > std::numeric_limits<u32>::max() ||
@@ -371,7 +371,7 @@ void NCCHCryptoFile::Write(const u8* buffer, std::size_t length) {
         }
 
         if (is_encrypted) {
-            // CodexAstraLocal: Validate widened original ranges and register plaintext hash
+            // Validate widened original ranges and register plaintext hash
             // regions.
             const u64 content_size = static_cast<u64>(ncch_header.content_size) * kBlockSize;
             const u64 exefs_offset = static_cast<u64>(ncch_header.exefs_offset) * kBlockSize;
@@ -518,7 +518,7 @@ void NCCHCryptoFile::Write(const u8* buffer, std::size_t length) {
                                     bool is_primary =
                                         memcmp(exefs_header.section[i].name, "icon", 4) == 0 ||
                                         memcmp(exefs_header.section[i].name, "banner", 6) == 0;
-                                    // CodexAstraLocal: Hash each ExeFS section, including
+                                    // Hash each ExeFS section, including
                                     // secondary-key code.
                                     const u64 section_offset = sizeof(ExeFs_Header) +
                                         static_cast<u64>(exefs_header.section[i].offset);
@@ -563,7 +563,7 @@ void AuthorizeCIAFileDecryption(CIAFile* cia_file, Kernel::HLERequestContext& ct
     }
 }
 
-// CodexAstraLocal: Frontend installs use supplied keys without broadening guest HLE authorization.
+// Frontend installs use supplied keys without broadening guest HLE authorization.
 void CIAFile::EnableExternalInstall(bool ticket_fixup_required) {
     ASSERT(!from_cdn && install_state == CIAInstallState::InstallStarted);
     external_transaction = std::make_unique<FileSys::CIAInstallTransaction>();
@@ -599,7 +599,7 @@ CIAFile::~CIAFile() {
     Close();
 }
 
-// CodexAstraLocal: Write-only import handles must not report untouched host buffers as initialized
+// Write-only import handles must not report untouched host buffers as initialized
 // reads.
 ResultVal<std::size_t> CIAFile::Read(u64 offset, std::size_t length, u8* buffer) const {
     return ResultReadNotSupported;
@@ -617,7 +617,7 @@ CIAFile::InstallResult CIAFile::WriteTicket() {
         return res;
     }
 
-    // CodexAstraLocal: Personalized external tickets use the same supplied console fixup
+    // Personalized external tickets use the same supplied console fixup
     // facilities.
     if (external_transaction && external_ticket_fixup_required &&
         container.GetTicket().DoTitlekeyFixup() != Loader::ResultStatus::Success) {
@@ -632,7 +632,7 @@ CIAFile::InstallResult CIAFile::WriteTicket() {
     Common::SplitPath(ticket_path, &ticket_folder, nullptr, nullptr);
     FileUtil::CreateFullPath(ticket_folder);
 
-    // CodexAstraLocal: External imports stage ticket replacement until all content succeeds.
+    // External imports stage ticket replacement until all content succeeds.
     const auto output_path = external_transaction ? external_transaction->Stage(ticket_path) : ticket_path;
     res.install_full_path = ticket_path;
     if (output_path.empty() || ticket.Save(output_path) != Loader::ResultStatus::Success) {
@@ -647,7 +647,7 @@ CIAFile::InstallResult CIAFile::WriteTicket() {
     return res;
 }
 
-// CodexAstraLocal: Prepare immutable metadata and host paths off-thread, without mutating the
+// Prepare immutable metadata and host paths off-thread, without mutating the
 // active import.
 CIAFile::PreparedTitleMetadata CIAFile::PrepareTitleMetadata(Service::FS::MediaType media_type,
                                                              bool is_update,
@@ -691,7 +691,7 @@ CIAFile::PreparedTitleMetadata CIAFile::PrepareTitleMetadata(Service::FS::MediaT
     Common::SplitPath(tmd_path, &tmd_folder, nullptr, nullptr);
     FileUtil::CreateFullPath(tmd_folder);
 
-    // CodexAstraLocal: Do not publish external metadata until staged content is finalized.
+    // Do not publish external metadata until staged content is finalized.
     const auto output_path = transaction ? transaction->Stage(tmd_path, true) : tmd_path;
     res.install_full_path = tmd_path;
     if (output_path.empty() || tmd.Save(output_path) != Loader::ResultStatus::Success) {
@@ -706,7 +706,7 @@ CIAFile::PreparedTitleMetadata CIAFile::PrepareTitleMetadata(Service::FS::MediaT
     return prepared;
 }
 
-// CodexAstraLocal: Apply the same content bounds to additions and retain an independent preparation
+// Apply the same content bounds to additions and retain an independent preparation
 // snapshot.
 CIAFile::PreparedTitleMetadata CIAFile::PrepareAdditionalContent(Service::FS::MediaType media_type,
                                                                  bool is_update,
@@ -727,13 +727,13 @@ CIAFile::PreparedTitleMetadata CIAFile::PrepareAdditionalContent(Service::FS::Me
     return prepared;
 }
 
-// CodexAstraLocal: Derive content paths from validated preparation data before emulation-thread
+// Derive content paths from validated preparation data before emulation-thread
 // application.
 void CIAFile::PrepareContentPaths(Service::FS::MediaType media_type,
                                   PreparedTitleMetadata& prepared) {
     const FileSys::TitleMetadata& tmd = prepared.tmd;
 
-    // CodexAstraLocal: Derive identical content IDs from parsed metadata; staged TMDs stay
+    // Derive identical content IDs from parsed metadata; staged TMDs stay
     // unpublished.
     std::string content_path = GetTitlePath(media_type, tmd.GetTitleID()) + "content/";
     if (tmd.GetContentCount() > 1 &&
@@ -748,7 +748,7 @@ void CIAFile::PrepareContentPaths(Service::FS::MediaType media_type,
     }
 }
 
-// CodexAstraLocal: Keep synchronous installation on the same validated prepare/apply path as async
+// Keep synchronous installation on the same validated prepare/apply path as async
 // imports.
 CIAFile::InstallResult CIAFile::WriteTitleMetadata(std::span<const u8> tmd_data,
                                                    std::size_t offset) {
@@ -756,7 +756,7 @@ CIAFile::InstallResult CIAFile::WriteTitleMetadata(std::span<const u8> tmd_data,
                                                    external_transaction.get()));
 }
 
-// CodexAstraLocal: Only apply successful metadata; cleanup must know whether this import installed
+// Only apply successful metadata; cleanup must know whether this import installed
 // a TMD.
 CIAFile::InstallResult CIAFile::ApplyTitleMetadata(PreparedTitleMetadata&& prepared) {
     InstallResult res = prepared.install_result;
@@ -770,7 +770,7 @@ CIAFile::InstallResult CIAFile::ApplyTitleMetadata(PreparedTitleMetadata&& prepa
     return res;
 }
 
-// CodexAstraLocal: Require ordered content ranges and valid decryptor indices before consuming
+// Require ordered content ranges and valid decryptor indices before consuming
 // input bytes.
 ResultVal<std::size_t> CIAFile::WriteContentData(u64 offset, std::size_t length, const u8* buffer) {
     // Data is not being buffered, so we have to keep track of how much of each <ID>.app
@@ -795,7 +795,7 @@ ResultVal<std::size_t> CIAFile::WriteContentData(u64 offset, std::size_t length,
             // Figure out how much of this content ID we have just recieved/can write out
             const u64 available_to_write = std::min(offset_max, range_max) - range_min;
 
-            // CodexAstraLocal: A boundary-only chunk has no content bytes and must not create
+            // A boundary-only chunk has no content bytes and must not create
             // output.
             if (available_to_write == 0) {
                 continue;
@@ -803,7 +803,7 @@ ResultVal<std::size_t> CIAFile::WriteContentData(u64 offset, std::size_t length,
             // Content paths come from parsed metadata, including unpublished staged TMDs.
             const FileSys::TitleMetadata& tmd = container.GetTitleMetadata();
             if (i != current_content_index) {
-                // CodexAstraLocal: Closing a compressed output can fail after its last write.
+                // Closing a compressed output can fail after its last write.
                 if (!FinishCurrentContent()) {
                     return FileSys::ResultFileNotFound;
                 }
@@ -812,7 +812,7 @@ ResultVal<std::size_t> CIAFile::WriteContentData(u64 offset, std::size_t length,
                     install_results.push_back(current_content_install_result);
                 }
                 current_content_index = static_cast<u16>(i);
-                // CodexAstraLocal: Stage only supplied contents; omitted optional installed files
+                // Stage only supplied contents; omitted optional installed files
                 // remain untouched.
                 const auto output_path = external_transaction
                     ? external_transaction->Stage(content_file_paths[i]) : content_file_paths[i];
@@ -821,7 +821,7 @@ ResultVal<std::size_t> CIAFile::WriteContentData(u64 offset, std::size_t length,
                 }
                 bool encrypted_output = decryption_authorized;
                 if (external_transaction) {
-                    // CodexAstraLocal: Preserve plaintext output for ordinary unencrypted CIA
+                    // Preserve plaintext output for ordinary unencrypted CIA
                     // installs.
                     encrypted_output = (container.GetTitleMetadata().GetContentTypeByIndex(i) &
                                         FileSys::TMDContentTypeFlag::Encrypted) != 0;
@@ -860,7 +860,7 @@ ResultVal<std::size_t> CIAFile::WriteContentData(u64 offset, std::size_t length,
                     return Result(ErrCodes::InvalidImportState, ErrorModule::AM,
                                   ErrorSummary::InvalidState, ErrorLevel::Permanent);
                 }
-                // CodexAstraLocal: Encrypted CIA content must arrive in complete AES blocks.
+                // Encrypted CIA content must arrive in complete AES blocks.
                 if (temp.size() % HW::AES::AES_BLOCK_SIZE != 0) {
                     LOG_ERROR(Service_AM, "Encrypted CIA content has an incomplete AES block");
                     return FileSys::ResultWriteBeyondEnd;
@@ -868,7 +868,7 @@ ResultVal<std::size_t> CIAFile::WriteContentData(u64 offset, std::size_t length,
                 decryption_state->content[i].ProcessData(temp.data(), temp.data(), temp.size());
             }
 
-            // CodexAstraLocal: Hash the outer-decrypted content before NCCH/output-wrapper
+            // Hash the outer-decrypted content before NCCH/output-wrapper
             // transforms.
             if (external_transaction && i < decryption_state->content_hashes.size() &&
                 decryption_state->content_hashes[i]) {
@@ -895,10 +895,10 @@ ResultVal<std::size_t> CIAFile::WriteContentData(u64 offset, std::size_t length,
     return length;
 }
 
-// CodexAstraLocal: Bound CIA metadata buffering before parsing or copying guest-controlled ranges.
+// Bound CIA metadata buffering before parsing or copying guest-controlled ranges.
 ResultVal<std::size_t> CIAFile::Write(u64 offset, std::size_t length, bool flush,
                                       bool update_timestamp, const u8* buffer) {
-    // CodexAstraLocal: Reject wrap before metadata buffering or content-range arithmetic.
+    // Reject wrap before metadata buffering or content-range arithmetic.
     if (length > std::numeric_limits<u64>::max() - offset) {
         return FileSys::ResultWriteBeyondEnd;
     }
@@ -930,7 +930,7 @@ ResultVal<std::size_t> CIAFile::Write(u64 offset, std::size_t length, bool flush
 
         // We have enough data to load a CIA header and parse it.
         if (data.size() >= FileSys::CIA_HEADER_SIZE) {
-            // CodexAstraLocal: Propagate structural/cap rejection before using header-controlled
+            // Propagate structural/cap rejection before using header-controlled
             // offsets.
             if (container.LoadHeader(data) != Loader::ResultStatus::Success) {
                 return Result(ErrCodes::InvalidCIAHeader, ErrorModule::AM,
@@ -992,7 +992,7 @@ ResultVal<std::size_t> CIAFile::Write(u64 offset, std::size_t length, bool flush
     return length;
 }
 
-// CodexAstraLocal: Install prepared paths on the emulation thread and initialize only authorized
+// Install prepared paths on the emulation thread and initialize only authorized
 // decryptors.
 Result CIAFile::ApplyContentPreparation(PreparedTitleMetadata&& prepared) {
     is_update = prepared.is_update;
@@ -1017,7 +1017,7 @@ Result CIAFile::ApplyContentPreparation(PreparedTitleMetadata&& prepared) {
                     decryption_state->content_hashes.resize(content_count);
                 }
                 for (std::size_t i = 0; i < content_count; ++i) {
-                    // CodexAstraLocal: Only newly supported encrypted CIA contents require hash
+                    // Only newly supported encrypted CIA contents require hash
                     // verification.
                     if (external_transaction && container.GetContentSize(i) &&
                         (tmd.GetContentTypeByIndex(i) & FileSys::TMDContentTypeFlag::Encrypted)) {
@@ -1059,7 +1059,7 @@ Result CIAFile::ProvideTicket(const FileSys::Ticket& ticket) {
     return ResultSuccess;
 }
 
-// CodexAstraLocal: Reject failed preparation before mutating the live additional-content import.
+// Reject failed preparation before mutating the live additional-content import.
 Result CIAFile::ApplyAdditionalContent(PreparedTitleMetadata&& prepared) {
     ASSERT_MSG(from_cdn, "This method should only be used when installing from CDN");
 
@@ -1095,7 +1095,7 @@ FileSys::Ticket& CIAFile::GetTicket() {
     return container.GetTicket();
 }
 
-// CodexAstraLocal: Validate content and decryptor indices before indexed CDN writes.
+// Validate content and decryptor indices before indexed CDN writes.
 ResultVal<std::size_t> CIAFile::WriteContentDataIndexed(u16 content_index, u64 offset,
                                                         std::size_t length, const u8* buffer) {
 
@@ -1114,7 +1114,7 @@ ResultVal<std::size_t> CIAFile::WriteContentDataIndexed(u16 content_index, u64 o
         tmd.GetContentSizeByIndex(content_index) - content_written[content_index];
 
     if (content_index != current_content_index) {
-        // CodexAstraLocal: Propagate wrapper finalization before switching indexed content.
+        // Propagate wrapper finalization before switching indexed content.
         if (!FinishCurrentContent()) {
             return FileSys::ResultFileNotFound;
         }
@@ -1151,7 +1151,7 @@ ResultVal<std::size_t> CIAFile::WriteContentDataIndexed(u16 content_index, u64 o
             return Result(ErrCodes::InvalidImportState, ErrorModule::AM, ErrorSummary::InvalidState,
                           ErrorLevel::Permanent);
         }
-        // CodexAstraLocal: Refuse malformed CBC chunk sizes before invoking the crypto backend.
+        // Refuse malformed CBC chunk sizes before invoking the crypto backend.
         if (temp.size() % HW::AES::AES_BLOCK_SIZE != 0) {
             return FileSys::ResultWriteBeyondEnd;
         }
@@ -1183,14 +1183,14 @@ bool CIAFile::SetSize(u64 size) const {
     return false;
 }
 
-// CodexAstraLocal: Finalize outputs while their failure still prevents transaction publication.
+// Finalize outputs while their failure still prevents transaction publication.
 bool CIAFile::FinishCurrentContent() {
     if (!current_content_file) {
         return true;
     }
     bool success = current_content_file->Finalize();
     current_content_file.reset();
-    // CodexAstraLocal: Wrong common keys and corrupt ciphertext must not replace an installed
+    // Wrong common keys and corrupt ciphertext must not replace an installed
     // title.
     if (external_transaction && current_content_index < decryption_state->content_hashes.size() &&
         decryption_state->content_hashes[current_content_index]) {
@@ -1208,13 +1208,13 @@ bool CIAFile::FinishCurrentContent() {
     return success;
 }
 
-// CodexAstraLocal: Abort cleanup is limited to metadata installed by this handle, preserving
+// Abort cleanup is limited to metadata installed by this handle, preserving
 // unrelated titles.
 bool CIAFile::Close() {
     if (is_closed)
         return close_success;
     is_closed = true;
-    // CodexAstraLocal: Do not publish bytes whose writer or compression footer failed.
+    // Do not publish bytes whose writer or compression footer failed.
     const bool output_complete = FinishCurrentContent();
 
     // Commit last pending install result
@@ -1257,7 +1257,7 @@ bool CIAFile::Close() {
         return close_success;
     }
 
-    // CodexAstraLocal: Publish only a fully validated external install; rollback handles rename
+    // Publish only a fully validated external install; rollback handles rename
     // failure.
     if (external_transaction && !external_transaction->Commit()) {
         LOG_ERROR(Service_AM, "CIA output promotion failed; prior installation preserved where recoverable");
@@ -1314,12 +1314,12 @@ TicketFile::~TicketFile() {
     Close();
 }
 
-// CodexAstraLocal: Imported tickets are write-only; never expose an uninitialized caller buffer.
+// Imported tickets are write-only; never expose an uninitialized caller buffer.
 ResultVal<std::size_t> TicketFile::Read(u64 offset, std::size_t length, u8* buffer) const {
     return ResultReadNotSupported;
 }
 
-// CodexAstraLocal: Size ticket storage by checked offset plus length, including sparse and
+// Size ticket storage by checked offset plus length, including sparse and
 // overlapping writes.
 ResultVal<std::size_t> TicketFile::Write(u64 offset, std::size_t length, bool flush,
                                          bool update_timestamp, const u8* buffer) {
@@ -1349,7 +1349,7 @@ bool TicketFile::Close() {
 
 void TicketFile::Flush() const {}
 
-// CodexAstraLocal: Commit an owned ticket snapshot so asynchronous work cannot observe later handle
+// Commit an owned ticket snapshot so asynchronous work cannot observe later handle
 // writes.
 ResultVal<std::pair<u64, u64>> TicketFile::Commit(std::span<const u8> ticket_data) {
     FileSys::Ticket ticket;
@@ -1377,13 +1377,13 @@ TMDFile::~TMDFile() {
     Close();
 }
 
-// CodexAstraLocal: Imported metadata is write-only; return a real error instead of untouched buffer
+// Imported metadata is write-only; return a real error instead of untouched buffer
 // contents.
 ResultVal<std::size_t> TMDFile::Read(u64 offset, std::size_t length, u8* buffer) const {
     return ResultReadNotSupported;
 }
 
-// CodexAstraLocal: Check metadata write extent before growth or pointer arithmetic.
+// Check metadata write extent before growth or pointer arithmetic.
 ResultVal<std::size_t> TMDFile::Write(u64 offset, std::size_t length, bool flush,
                                       bool update_timestamp, const u8* buffer) {
     const u64 end = offset + length;
@@ -1416,12 +1416,12 @@ ContentFile::~ContentFile() {
     Close();
 }
 
-// CodexAstraLocal: Content import handles cannot provide initialized read data.
+// Content import handles cannot provide initialized read data.
 ResultVal<std::size_t> ContentFile::Read(u64 offset, std::size_t length, u8* buffer) const {
     return ResultReadNotSupported;
 }
 
-// CodexAstraLocal: Block content writes during metadata preparation and re-resolve removable import
+// Block content writes during metadata preparation and re-resolve removable import
 // contexts.
 ResultVal<std::size_t> ContentFile::Write(u64 offset, std::size_t length, bool flush,
                                           bool update_timestamp, const u8* buffer) {
@@ -1438,7 +1438,7 @@ ResultVal<std::size_t> ContentFile::Write(u64 offset, std::size_t length, bool f
     return res;
 }
 
-// CodexAstraLocal: Resolve current context ownership instead of retaining references across context
+// Resolve current context ownership instead of retaining references across context
 // deletion.
 ImportContentContext* ContentFile::GetImportContext() {
     auto module = am.lock();
@@ -1462,7 +1462,7 @@ bool ContentFile::Close() {
 
 void ContentFile::Flush() const {}
 
-// CodexAstraLocal: Refuse unsupported media before constructing a deletion path.
+// Refuse unsupported media before constructing a deletion path.
 void ContentFile::Cancel(FS::MediaType media_type, u64 title_id) {
     if (!IsInstallableMediaType(media_type)) {
         return;
@@ -1494,7 +1494,7 @@ InstallStatus InstallCIA(const std::string& path,
             Core::System::GetInstance(),
             Service::AM::GetTitleMediaType(container.GetTitleMetadata().GetTitleID()));
 
-        // CodexAstraLocal: Validate supplied content extents before creating any staging output.
+        // Validate supplied content extents before creating any staging output.
         const auto& tmd = container.GetTitleMetadata();
         u64 content_end = container.GetContentOffset();
         const u64 input_size = in_file->GetSize();
@@ -1504,7 +1504,7 @@ InstallStatus InstallCIA(const std::string& path,
         std::set<u32> content_ids;
         std::set<u16> content_indices;
         for (std::size_t i = 0; i < tmd.GetContentCount(); ++i) {
-            // CodexAstraLocal: Repeated destinations/bitmap indices would overwrite staged data
+            // Repeated destinations/bitmap indices would overwrite staged data
             // ambiguously.
             if (!content_ids.insert(tmd.GetContentIDByIndex(i)).second ||
                 !content_indices.insert(tmd.GetContentIndexByIndex(i)).second) {
@@ -1522,12 +1522,12 @@ InstallStatus InstallCIA(const std::string& path,
         if (content_end - container.GetContentOffset() != container.GetTotalContentSize()) {
             return InstallStatus::ErrorInvalid;
         }
-        // CodexAstraLocal: Plain CIA/personalized tickets must not require unused console material.
+        // Plain CIA/personalized tickets must not require unused console material.
         const bool needs_title_key = tmd.HasEncryptedContent(container.GetHeader());
         if (needs_title_key && container.GetTicket().DoTitlekeyFixup() != Loader::ResultStatus::Success) {
             return InstallStatus::ErrorEncrypted;
         }
-        // CodexAstraLocal: Plus accepts encrypted CIA only when supplied common-key material is
+        // Plus accepts encrypted CIA only when supplied common-key material is
         // available.
         if (needs_title_key && !container.GetTicket().GetTitleKey()) {
             LOG_ERROR(Service_AM, "CIA title key unavailable; check the supplied common key and ticket");
@@ -1542,7 +1542,7 @@ InstallStatus InstallCIA(const std::string& path,
         while (total_bytes_read != file_size) {
             std::size_t bytes_read = in_file->ReadBytes(
                 buffer.data(), std::min<u64>(buffer.size(), file_size - total_bytes_read));
-            // CodexAstraLocal: Truncation or decompression failure must not spin without progress.
+            // Truncation or decompression failure must not spin without progress.
             if (bytes_read == 0) {
                 LOG_ERROR(Service_AM, "CIA input ended before its declared size");
                 installFile.Cancel();
@@ -1561,7 +1561,7 @@ InstallStatus InstallCIA(const std::string& path,
             }
             total_bytes_read += bytes_read;
         }
-        // CodexAstraLocal: Failed finalization/promotion is an installation failure, not success.
+        // Failed finalization/promotion is an installation failure, not success.
         if (!installFile.Close()) {
             return InstallStatus::ErrorAborted;
         }
@@ -1698,7 +1698,7 @@ std::string GetTicketPath(u64 title_id, u64 ticket_id) {
     return GetTicketDirectory() + fmt::format("{:016X}.{:016X}.tik", title_id, ticket_id);
 }
 
-// CodexAstraLocal: Validate media before scanning title storage.
+// Validate media before scanning title storage.
 std::string GetTitleMetadataPath(Service::FS::MediaType media_type, u64 tid, bool update) {
     if (media_type == Service::FS::MediaType::GameCard) {
         LOG_ERROR(Service_AM, "Invalid request for nonexistent gamecard title metadata!");
@@ -1742,7 +1742,7 @@ std::string GetTitleMetadataPath(Service::FS::MediaType media_type, u64 tid, boo
     return content_path + fmt::format("{:08x}.tmd", (update ? update_id : base_id));
 }
 
-// CodexAstraLocal: Retain gamecard handling while rejecting invalid writable-media enum values.
+// Retain gamecard handling while rejecting invalid writable-media enum values.
 std::string GetTitleContentPath(Service::FS::MediaType media_type, u64 tid, std::size_t index,
                                 bool update) {
 
@@ -1807,7 +1807,7 @@ std::string GetTitlePath(Service::FS::MediaType media_type, u64 tid) {
     return "";
 }
 
-// CodexAstraLocal: Handle the enum sentinel explicitly without treating it as installed storage.
+// Handle the enum sentinel explicitly without treating it as installed storage.
 std::string GetMediaTitlePath(Service::FS::MediaType media_type) {
     if (media_type == Service::FS::MediaType::NAND)
         return fmt::format("{}{}/title/", FileUtil::GetUserPath(FileUtil::UserPath::NANDDir),
@@ -1882,7 +1882,7 @@ void Module::ScanForTitles(Service::FS::MediaType media_type) {
     }
 }
 
-// CodexAstraLocal: Validate media before indexing per-media title lists.
+// Validate media before indexing per-media title lists.
 void Module::ScanForTitlesImpl(Service::FS::MediaType media_type) {
     if (static_cast<u32>(media_type) >= am_title_list.size()) {
         LOG_ERROR(Service_AM, "Invalid media type {}", media_type);
@@ -1970,7 +1970,7 @@ Module::Interface::Interface(std::shared_ptr<Module> am, const char* name, u32 m
 
 Module::Interface::~Interface() = default;
 
-// CodexAstraLocal: Reject invalid guest media before indexing the cached title array.
+// Reject invalid guest media before indexing the cached title array.
 void Module::Interface::GetNumPrograms(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
     u8 media_type = rp.Pop<u8>();
@@ -2038,7 +2038,7 @@ void Module::Interface::GetNumPrograms(Kernel::HLERequestContext& ctx) {
     }
 }
 
-// CodexAstraLocal: Snapshot pending imports before asynchronous filesystem work to avoid
+// Snapshot pending imports before asynchronous filesystem work to avoid
 // shared-state races.
 void Module::Interface::FindDLCContentInfos(Kernel::HLERequestContext& ctx) {
 
@@ -2207,7 +2207,7 @@ void Module::Interface::FindDLCContentInfos(Kernel::HLERequestContext& ctx) {
     }
 }
 
-// CodexAstraLocal: Use an immutable pending-import snapshot while the worker queries installed
+// Use an immutable pending-import snapshot while the worker queries installed
 // content.
 void Module::Interface::ListDLCContentInfos(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
@@ -2382,7 +2382,7 @@ void Module::Interface::DeleteContents(Kernel::HLERequestContext& ctx) {
                 media_type, title_id, content_count);
 }
 
-// CodexAstraLocal: Clamp output to both mapped capacity and available programs.
+// Clamp output to both mapped capacity and available programs.
 void Module::Interface::GetProgramList(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
     u32 count = rp.Pop<u32>();
@@ -2548,7 +2548,7 @@ Result GetTitleInfoFromList(Core::System& system, std::span<const u64> title_id_
     return ResultSuccess;
 }
 
-// CodexAstraLocal: Bound mapped input and snapshot import status before dispatching filesystem
+// Bound mapped input and snapshot import status before dispatching filesystem
 // work.
 void Module::Interface::GetProgramInfosImpl(Kernel::HLERequestContext& ctx, bool ignore_platform) {
     IPC::RequestParser rp(ctx);
@@ -2696,7 +2696,7 @@ void Module::Interface::GetProgramInfosIgnorePlatform(Kernel::HLERequestContext&
     GetProgramInfosImpl(ctx, true);
 }
 
-// CodexAstraLocal: Reject invalid installation media before deleting title data.
+// Reject invalid installation media before deleting title data.
 void Module::Interface::DeleteUserProgram(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
     auto media_type = rp.PopEnum<FS::MediaType>();
@@ -2732,7 +2732,7 @@ void Module::Interface::DeleteUserProgram(Kernel::HLERequestContext& ctx) {
         LOG_ERROR(Service_AM, "FileUtil::DeleteDirRecursively unexpectedly failed");
 }
 
-// CodexAstraLocal: Zero-initialize the fixed output so partial product-code reads cannot disclose
+// Zero-initialize the fixed output so partial product-code reads cannot disclose
 // host bytes.
 void Module::Interface::GetProductCode(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
@@ -2762,7 +2762,7 @@ void Module::Interface::GetProductCode(Kernel::HLERequestContext& ctx) {
     }
 }
 
-// CodexAstraLocal: Snapshot requested import ownership on the emulation thread before asynchronous
+// Snapshot requested import ownership on the emulation thread before asynchronous
 // lookup.
 void Module::Interface::GetDLCTitleInfos(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
@@ -2903,7 +2903,7 @@ void Module::Interface::GetDLCTitleInfos(Kernel::HLERequestContext& ctx) {
     }
 }
 
-// CodexAstraLocal: Bound mapped title input and freeze pending-import state for asynchronous
+// Bound mapped title input and freeze pending-import state for asynchronous
 // lookup.
 void Module::Interface::GetPatchTitleInfos(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
@@ -3862,7 +3862,7 @@ ResultVal<T*> GetFileBackendFromSession(std::shared_ptr<Kernel::ClientSession> f
     return Kernel::ResultNotImplemented;
 }
 
-// CodexAstraLocal: Reject unsupported target media before opening an installation handle.
+// Reject unsupported target media before opening an installation handle.
 void Module::Interface::BeginImportProgram(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
     auto media_type = static_cast<Service::FS::MediaType>(rp.Pop<u8>());
@@ -4186,7 +4186,7 @@ void Module::Interface::CommitImportProgramsAndUpdateFirmwareAuto(Kernel::HLEReq
     CommitImportTitlesImpl(ctx, true, false);
 }
 
-// CodexAstraLocal: Validate media and bound title-id copies by mapped input size.
+// Validate media and bound title-id copies by mapped input size.
 void Module::Interface::CommitImportTitlesImpl(Kernel::HLERequestContext& ctx,
                                                bool is_update_firm_auto, bool is_titles) {
     IPC::RequestParser rp(ctx);
@@ -4252,7 +4252,7 @@ void Module::Interface::CommitImportTitlesImpl(Kernel::HLERequestContext& ctx,
     rb.Push(ResultSuccess);
 }
 
-// CodexAstraLocal: Refuse invalid media before selecting the title tree for removal.
+// Refuse invalid media before selecting the title tree for removal.
 Result UninstallProgram(const FS::MediaType media_type, const u64 title_id) {
     if (!IsInstallableMediaType(media_type)) {
         return ResultInvalidMediaType;
@@ -4381,7 +4381,7 @@ void Module::Interface::BeginImportTicket(Kernel::HLERequestContext& ctx) {
     rb.PushCopyObjects(file->Connect());
 }
 
-// CodexAstraLocal: Move copied ticket bytes into worker-owned commit state and publish returned
+// Move copied ticket bytes into worker-owned commit state and publish returned
 // identifiers.
 void Module::Interface::EndImportTicket(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
@@ -4426,7 +4426,7 @@ void Module::Interface::EndImportTicket(Kernel::HLERequestContext& ctx) {
     }
 }
 
-// CodexAstraLocal: Validate the installation target before constructing title import state.
+// Validate the installation target before constructing title import state.
 void Module::Interface::BeginImportTitle(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
     const auto media_type = static_cast<FS::MediaType>(rp.Pop<u8>());
@@ -4592,7 +4592,7 @@ void Module::Interface::BeginImportTmd(Kernel::HLERequestContext& ctx) {
     rb.PushCopyObjects(file->Connect());
 }
 
-// CodexAstraLocal: Prepare a snapshot off-thread, then apply it only to the same live import on
+// Prepare a snapshot off-thread, then apply it only to the same live import on
 // completion.
 void Module::Interface::EndImportTmd(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
@@ -4699,7 +4699,7 @@ void Module::Interface::EndImportTmd(Kernel::HLERequestContext& ctx) {
     }
 }
 
-// CodexAstraLocal: Freeze metadata and request indices before async preparation; apply only to the
+// Freeze metadata and request indices before async preparation; apply only to the
 // matching import.
 void Module::Interface::CreateImportContentContexts(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
@@ -4825,7 +4825,7 @@ void Module::Interface::CreateImportContentContexts(Kernel::HLERequestContext& c
         true);
 }
 
-// CodexAstraLocal: Give content handles weak module ownership so erased contexts are looked up
+// Give content handles weak module ownership so erased contexts are looked up
 // safely.
 void Module::Interface::BeginImportContent(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
@@ -4864,7 +4864,7 @@ void Module::Interface::BeginImportContent(Kernel::HLERequestContext& ctx) {
     rb.PushCopyObjects(file->Connect());
 }
 
-// CodexAstraLocal: Resume with context lookup rather than a long-lived reference into a mutable
+// Resume with context lookup rather than a long-lived reference into a mutable
 // container.
 void Module::Interface::ResumeImportContent(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
@@ -4908,7 +4908,7 @@ void Module::Interface::ResumeImportContent(Kernel::HLERequestContext& ctx) {
     rb.PushCopyObjects(file->Connect());
 }
 
-// CodexAstraLocal: An erased import context must not be dereferenced by a surviving content handle.
+// An erased import context must not be dereferenced by a surviving content handle.
 void Module::Interface::StopImportContent(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
     const auto content = rp.PopObject<Kernel::ClientSession>();
@@ -4935,7 +4935,7 @@ void Module::Interface::StopImportContent(Kernel::HLERequestContext& ctx) {
     rb.Push(ResultSuccess);
 }
 
-// CodexAstraLocal: Re-resolve context ownership before updating cancellation state.
+// Re-resolve context ownership before updating cancellation state.
 void Module::Interface::CancelImportContent(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
     const auto content = rp.PopObject<Kernel::ClientSession>();
@@ -4963,7 +4963,7 @@ void Module::Interface::CancelImportContent(Kernel::HLERequestContext& ctx) {
     rb.Push(ResultSuccess);
 }
 
-// CodexAstraLocal: Complete only a context still owned by the AM module.
+// Complete only a context still owned by the AM module.
 void Module::Interface::EndImportContent(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
     const auto content = rp.PopObject<Kernel::ClientSession>();
@@ -5129,7 +5129,7 @@ void Module::Interface::CommitImportTitlesAndUpdateFirmwareAuto(Kernel::HLEReque
     CommitImportTitlesImpl(ctx, true, true);
 }
 
-// CodexAstraLocal: Copy fixed ticket identifiers from the bounded mapped input.
+// Copy fixed ticket identifiers from the bounded mapped input.
 void Module::Interface::DeleteTicketId(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
     u64 title_id = rp.Pop<u64>();
@@ -5266,7 +5266,7 @@ void Module::Interface::GetNumCurrentContentInfos(Kernel::HLERequestContext& ctx
     rb.Push(static_cast<u32>(am->importing_title->cia_file.GetTMD().GetContentCount()));
 }
 
-// CodexAstraLocal: Validate indices and snapshot metadata/pending ownership before asynchronous
+// Validate indices and snapshot metadata/pending ownership before asynchronous
 // filesystem checks.
 void Module::Interface::FindCurrentContentInfos(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
@@ -5349,7 +5349,7 @@ void Module::Interface::FindCurrentContentInfos(Kernel::HLERequestContext& ctx) 
         true);
 }
 
-// CodexAstraLocal: Keep worker filesystem checks independent of mutable active-import state.
+// Keep worker filesystem checks independent of mutable active-import state.
 void Module::Interface::ListCurrentContentInfos(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
 
@@ -5470,7 +5470,7 @@ void Module::Interface::CalculateContextRequiredSize(Kernel::HLERequestContext& 
     rb.Push<u64>(size_out);
 }
 
-// CodexAstraLocal: Bound mapped index reads by the allocated destination length.
+// Bound mapped index reads by the allocated destination length.
 void Module::Interface::UpdateImportContentContexts(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
     const u32 content_count = rp.Pop<u32>();
@@ -5486,7 +5486,7 @@ void Module::Interface::UpdateImportContentContexts(Kernel::HLERequestContext& c
     LOG_WARNING(Service_AM, "(STUBBED)");
 }
 
-// CodexAstraLocal: Copy the actual serialized ticket length rather than stale input serialization
+// Copy the actual serialized ticket length rather than stale input serialization
 // size.
 void Module::Interface::ExportTicketWrapped(Kernel::HLERequestContext& ctx) {
     IPC::RequestParser rp(ctx);
@@ -5574,7 +5574,7 @@ void Module::Interface::ExportTicketWrapped(Kernel::HLERequestContext& ctx) {
     rb.Push(static_cast<u32>(rsa_out.size()));
 }
 
-// CodexAstraLocal: Look up removable content contexts by stable title and content identifiers.
+// Look up removable content contexts by stable title and content identifiers.
 ImportContentContext* Module::FindImportContentContext(u64 title_id, u16 index) {
     auto range = import_content_contexts.equal_range(title_id);
     for (auto it = range.first; it != range.second; it++) {
@@ -5585,14 +5585,14 @@ ImportContentContext* Module::FindImportContentContext(u64 title_id, u16 index) 
     return nullptr;
 }
 
-// CodexAstraLocal: Keep one definition of states that block installed-content ownership.
+// Keep one definition of states that block installed-content ownership.
 static bool IsImportPending(ImportTitleContextState state) {
     return state == ImportTitleContextState::WAITING_FOR_IMPORT ||
            state == ImportTitleContextState::WAITING_FOR_COMMIT ||
            state == ImportTitleContextState::RESUMABLE;
 }
 
-// CodexAstraLocal: Provide immutable ownership snapshots for worker filesystem queries.
+// Provide immutable ownership snapshots for worker filesystem queries.
 std::set<u16> Module::GetPendingImportContentIndices(u64 title_id) const {
     std::set<u16> indices;
     auto range = import_content_contexts.equal_range(title_id);
@@ -5604,7 +5604,7 @@ std::set<u16> Module::GetPendingImportContentIndices(u64 title_id) const {
     return indices;
 }
 
-// CodexAstraLocal: Read pending-title state on the emulation thread before worker dispatch.
+// Read pending-title state on the emulation thread before worker dispatch.
 bool Module::IsTitleImportPending(u64 title_id) const {
     auto it = import_title_contexts.find(title_id);
     return it != import_title_contexts.end() && IsImportPending(it->second.state);

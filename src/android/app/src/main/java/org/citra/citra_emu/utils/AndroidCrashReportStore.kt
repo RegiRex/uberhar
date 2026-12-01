@@ -11,7 +11,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
-// AstraEH: Android is only an optional evidence supplier. This bounded filesystem policy is
+// Android is only an optional evidence supplier. This bounded filesystem policy is
 // testable without Android and never changes the normal logger or emulation lifecycle.
 class AndroidCrashReportStore(private val root: File) {
     data class Identity(val build: String, val token: String)
@@ -84,7 +84,7 @@ class AndroidCrashReportStore(private val root: File) {
             """.trimIndent() + "\n"
             commit(report) { it.write(text.toByteArray()) }
         }
-        // AstraEH: Remember only 32 captured identities, including reports the owner later deletes.
+        // Remember only 32 captured identities, including reports the owner later deletes.
         // A committed report survives a failed seen-marker write and is reused on the next launch.
         seen.add(exit.key)
         while (seen.size > 32) seen.remove(seen.first())
@@ -139,7 +139,7 @@ class AndroidCrashReportStore(private val root: File) {
     companion object {
         const val TRACE_LIMIT = 8 * 1024 * 1024
 
-        // AstraEH: Tag only this process/build, once per launch; no paths, game names or PII.
+        // Tag only this process/build, once per launch; no paths, game names or PII.
         fun identity(build: String) = "uberhar1|${build.take(48)}|${UUID.randomUUID()}"
         fun parseIdentity(summary: String?): Identity? {
             val parts = summary?.split('|') ?: return null

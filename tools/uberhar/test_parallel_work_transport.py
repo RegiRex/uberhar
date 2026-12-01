@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Bound actual sleeping-transport/clock/lifetime controls.
+"""Bound actual sleeping-transport/clock/lifetime controls.
 
 Native Linux by default; --compiler <NDK clang++> --qemu <qemu-aarch64> executes
 the same controls as Android/API33 A64. No device or host policy changes.
@@ -34,7 +34,7 @@ def replace_once(text, old, new):
 
 
 def no_core():
-    # CodexAstraLocal: Deliberate terminal-error children have finite outcomes
+    # Deliberate terminal-error children have finite outcomes
     # and must not leave core files; unrelated timeouts never count as a pass.
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 
@@ -60,14 +60,14 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix='run-', dir=args.output.resolve()))
     header = repo/'src/common/uberhar_parallel_work.h'
-    # CodexAstraLocal: Bind the actual shared budget/controller dependency and
+    # Bind the actual shared budget/controller dependency and
     # its finite concurrency/adaptation controls, including copied mutations.
     budget_header = repo/'src/common/uberhar_cpu_work_budget.h'
     budget_fixture = repo/'tools/uberhar/test_parallel_work_budget.cpp'
     regression = repo/'tools/uberhar/test_parallel_work.cpp'
     fixture = Path(__file__).with_suffix('.cpp')
     inputs = [header, budget_header, budget_fixture, regression, fixture, Path(__file__).resolve()]
-    proof = {'author':'CodexAstraLocal', 'scope':__doc__,
+    proof = {'author':'Uberhar', 'scope':__doc__,
              'source_sha256':{str(p.relative_to(repo)):sha(p) for p in inputs},
              'compiler_sha256':sha(compiler), 'commands':[], 'variants':{}}
     if launcher:
@@ -90,7 +90,7 @@ def main():
         proof['commands'].append({'name':name, 'argv':[str(x) for x in argv],
                                   'exit':process.returncode, 'seconds':time.monotonic()-started})
         save()
-        # CodexAstraLocal: CI must expose the first compiler diagnostic when a
+        # CI must expose the first compiler diagnostic when a
         # child fails; keep the console excerpt bounded and retain every byte.
         if process.returncode != expected:
             excerpt = process.stderr[:16384]
@@ -124,7 +124,7 @@ def main():
         return launcher+[str(binary)]
 
     raw = header.read_text()
-    # CodexAstraLocal: Preserve all actual pool tests while selecting the CV
+    # Preserve all actual pool tests while selecting the CV
     # branch, wrapping the generation, or hiding the syscall macro only after
     # the pool's includes. A forced prefix also hid it from libstdc++ itself.
     variants = {
@@ -135,7 +135,7 @@ def main():
                                            'ParallelFutexWord generation{0xfffffffeU};'),
                                'std::uint32_t observed = 0;', 'std::uint32_t observed = 0xfffffffeU;'),
         'no_sys_futex':replace_once(raw, '\nnamespace Common::Uberhar {\n',
-            '\n// CodexAstraLocal: Simulate the pool compile fallback after standard\n'
+            '\n// Simulate the pool compile fallback after standard\n'
             '// headers have parsed their own platform-specific syscall paths.\n'
             '#undef SYS_futex\n\nnamespace Common::Uberhar {\n'),
     }
@@ -145,7 +145,7 @@ def main():
         child = build(name, text, regression)
         command(name+'-run', child, stdout=expected_pool, timeout=60)
 
-    # CodexAstraLocal: The copied source preserves every owner/worker branch.
+    # The copied source preserves every owner/worker branch.
     # Only the syscall boundary and final-notify scheduling seam are adapted.
     instrumented = raw.replace('::syscall(', 'FutexTest::Syscall(')
     require(instrumented != raw and instrumented.count('FutexTest::Syscall(') == 4,
@@ -162,14 +162,14 @@ def main():
     timing_result = b'timing controls PASS: 12 measured/unmeasured cases\n'
     command('timing-run', child+['timing'], stdout=timing_result, timeout=30)
 
-    # CodexAstraLocal: Deterministic clock endpoints test the performance
+    # Deterministic clock endpoints test the performance
     # contract directly: zero calls unmeasured, two serial, three joined.
     counted = instrumented.replace('std::chrono::steady_clock::now()', 'FutexTest::ReadClock()')
     require(counted != instrumented, 'optional timing endpoints missing')
     child = build('counted', counted, fixture)
     command('counted-run', child+['counted-timing'], stdout=timing_result, timeout=30)
 
-    # CodexAstraLocal: Each defect must fail a named behavior, not compile, crash
+    # Each defect must fail a named behavior, not compile, crash
     # or time out. These never modify the source or the host's syscall policy.
     clock_defect = replace_once(counted,
         'const auto owner_start = timed ? FutexTest::ReadClock()\n'
@@ -192,7 +192,7 @@ def main():
     command('ignored-wait-error-run', child+['permanent-wait'], expected=78, stdout=b'', timeout=10)
     command('ignored-wake-error-run', child+['permanent-wake'], expected=78, stdout=b'', timeout=10)
 
-    # CodexAstraLocal: Run real simultaneous pools/reserved coordinator/nesting
+    # Run real simultaneous pools/reserved coordinator/nesting
     # and the same pure measured-window controller on both production transports.
     # Defects must fail their named invariant, never a timeout or compiler error.
     budget_result = b'shared budget PASS: execution, reserved progress, nesting, output, adaptive rollback\n'

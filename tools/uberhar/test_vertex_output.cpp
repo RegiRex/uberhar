@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// AstraEH: Compare prepared output with the inherited ShaderUnit/OutputVertex code,
+// Compare prepared output with the inherited ShaderUnit/OutputVertex code,
 // including every output mask, exceptional float bits and real primitive assembly.
 #include <cstdio>
 #include <random>
@@ -26,7 +26,7 @@ void Check(bool ok, const char* text) {
         throw std::runtime_error(text);
 }
 
-// AstraEH: Exercise signed zero, infinity, NaN, subnormals and unsaturated colors.
+// Exercise signed zero, infinity, NaN, subnormals and unsaturated colors.
 f24 Value(u32 key) {
     constexpr std::array<u32, 12> edges{0,          0x80000000, 0x7f800000, 0xff800000,
                                         0x7fc01234, 1,          0x80000001, 0x3f000000,
@@ -91,7 +91,7 @@ u64 CheckPlans() {
     return cases;
 }
 
-// CodexAstraLocal: Random semantic maps rarely contain complete register runs.
+// Random semantic maps rarely contain complete register runs.
 // These maps deliberately exercise six groups, packed high registers, partial
 // tails, last-writer group breaks, scalar-only/default paths and unaligned targets.
 u64 CheckGroupedPlans() {
@@ -144,7 +144,7 @@ u64 CheckGroupedPlans() {
     set_map(init(7, 0x8000, 1), 0, {0, 1, 2, 3});
     set_map(init(8, 0x4000, 1), 0, {1, 2, 3, 4});
 
-    // CodexAstraLocal: Every component of both live output banks visits every
+    // Every component of both live output banks visits every
     // exceptional value while all other lanes retain their preceding bits. The
     // inherited conversion independently covers color NaN/abs/saturation rules.
     constexpr std::array<u32, 16> edges{
@@ -185,7 +185,7 @@ u64 CheckGroupedPlans() {
             ++cases;
         }
     }
-    // CodexAstraLocal: Exact semantic fields qualify, scattered and partial
+    // Exact semantic fields qualify, scattered and partial
     // fields fall back. Both guards must be tested, not inferred from equality.
     for (u32 i : {0U, 1U, 2U, 6U, 7U})
         Check(NativeVertexPlan{layouts[i].shader, layouts[i].rasterizer, true}.FastRecipe(),
@@ -208,7 +208,7 @@ struct BatchResult {
     NativeVertexCounts counts;
 };
 
-// AstraEH: Independent linear FIFO reference uses the old attribute payload and
+// Independent linear FIFO reference uses the old attribute payload and
 // conversion on every hit; synthetic VS output changes on every actual invocation.
 void FillShader(ShaderUnit& unit, u32 vertex, u64 invocation) {
     unit.output_bank = (invocation & 1) != 0;
@@ -344,7 +344,7 @@ u64 CheckBatches() {
 }
 
 int main() {
-    // AstraEH: Time-based sampling must cover late gameplay, reject empty draws and
+    // Time-based sampling must cover late gameplay, reject empty draws and
     // avoid catch-up bursts after a pause, without reading a clock in this policy.
     NativeVertexSampleBudget budget;
     using Clock = NativeVertexSampleBudget::Clock;

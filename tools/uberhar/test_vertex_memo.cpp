@@ -15,7 +15,7 @@ void FmtLogMessageImpl(Class, Level level, const char*, unsigned, const char*,
 }
 }
 using namespace Pica;
-// CodexAstraLocal: Real planner/scheduler and FIFO, immutable independently
+// Real planner/scheduler and FIFO, immutable independently
 // computed bytes as the shader boundary. Duplicate indices must keep exact output,
 // FIFO order and chunk lifetime while reducing only certified repeated invocations.
 int main() {

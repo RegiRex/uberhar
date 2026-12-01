@@ -4,17 +4,13 @@
 
 #pragma once
 
-#include <chrono> // CodexAstraLocal: Bounded presentation coverage report cadence.
+#include <chrono> // Bounded presentation coverage report cadence.
 
 #include "common/common_types.h"
 #include "common/math_util.h"
 #include "video_core/renderer_base.h"
-#ifdef HAVE_LIBRETRO
-#include "citra_libretro/libretro_vk.h"
-#else
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_present_window.h"
-#endif
 #include "video_core/renderer_vulkan/vk_rasterizer.h"
 #include "video_core/renderer_vulkan/vk_render_manager.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
@@ -123,7 +119,7 @@ private:
 private:
     Memory::MemorySystem& memory;
     Pica::PicaCore& pica;
-    // CodexAstraLocal: Frame-resolved mono selection keeps both windows and
+    // Frame-resolved mono selection keeps both windows and
     // descriptor aliases consistent; screenshots explicitly prepare both eyes.
     bool prepare_displayed_eye_only{};
     int prepared_mono_eye{};
@@ -131,11 +127,7 @@ private:
     u64 presentation_prepared{}, presentation_omitted{};
     std::chrono::steady_clock::time_point presentation_next_report{};
 
-#ifdef HAVE_LIBRETRO
-    LibRetroVKInstance instance;
-#else
     Instance instance;
-#endif
     Scheduler scheduler;
     RenderManager renderpass_cache;
     PresentWindow main_present_window;

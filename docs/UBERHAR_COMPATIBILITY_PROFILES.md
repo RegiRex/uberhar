@@ -1,6 +1,5 @@
 # Future per-title compatibility profiles
 
-<!-- AstraEH: Owner-requested post-1.0 roadmap, not an active workaround database. -->
 
 Recorded 2026-09-27 after 0.1.0 Thor testing. Target **after 1.0.0** unless a small,
 well-supported rule becomes worthwhile earlier. The shader-system release should

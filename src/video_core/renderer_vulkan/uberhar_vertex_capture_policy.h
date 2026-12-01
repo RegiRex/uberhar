@@ -10,14 +10,14 @@
 
 namespace Vulkan::VertexCapture {
 
-// CodexAstraLocal: These are evidence bounds, never renderer admission limits.
+// These are evidence bounds, never renderer admission limits.
 // Reserve 256 KiB for fixed metadata, parsing and the bounded JSON manifest;
 // all game-derived payload allocations share the remaining 3.75 MiB budget.
 inline constexpr std::size_t MaxBytes = 4 * 1024 * 1024;
 inline constexpr std::size_t MetadataReserve = 256 * 1024;
 inline constexpr std::size_t MaxPayloadBytes = MaxBytes - MetadataReserve;
 inline constexpr std::size_t MaxPacketBytes = 512 * 1024;
-// CodexAstraLocal: A packet includes its serialized metadata. Reserving 16 KiB
+// A packet includes its serialized metadata. Reserving 16 KiB
 // per packet also admits eight maximal manifests without a second JSON tree.
 inline constexpr std::size_t PacketMetadataReserve = 16 * 1024;
 inline constexpr std::size_t MaxPacketPayloadBytes = MaxPacketBytes - PacketMetadataReserve;
@@ -30,7 +30,7 @@ inline constexpr std::uint32_t MaxAttempts = 32;
 inline constexpr std::uint32_t MaxExaminedPerSwap = 1024;
 inline constexpr std::size_t MaxCopiedBytes = 8 * 1024 * 1024;
 
-// CodexAstraLocal: Count and indexed span are independent. High-base compact
+// Count and indexed span are independent. High-base compact
 // meshes are allowed; sparse endpoints and overflow never authorize a copy.
 inline bool ValidShape(std::uint32_t count, std::uint32_t minimum,
                        std::uint32_t maximum) noexcept {
@@ -42,7 +42,7 @@ inline bool CanAppend(std::size_t used, std::size_t bytes, std::size_t capacity)
     return used <= capacity && bytes <= capacity - used;
 }
 
-// CodexAstraLocal: A draw command must actually execute before a post-submit
+// A draw command must actually execute before a post-submit
 // high-water mark can classify it. Ticks belong to one immutable session.
 struct RecordedState {
     std::atomic_bool recorded{};
@@ -59,7 +59,7 @@ struct RecordedState {
     }
 };
 
-// CodexAstraLocal: Observe the manual phase itself, not generation changes made
+// Observe the manual phase itself, not generation changes made
 // by frontend startup. One finite window per title session; no file polling.
 class Window {
 public:
@@ -107,4 +107,4 @@ private:
     std::uint64_t swap{}, first_swap{};
 };
 
-} // CodexAstraLocal: namespace Vulkan::VertexCapture
+} // namespace Vulkan::VertexCapture

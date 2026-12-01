@@ -1,4 +1,4 @@
-// CodexAstraLocal: Automatic bounded CPU PSO reuse keeps an exact
+// Automatic bounded CPU PSO reuse keeps an exact
 // observation key controls probation only, never replaces execution-owner checks.
 #pragma once
 #include "video_core/renderer_vulkan/vk_graphics_pipeline.h"
@@ -12,7 +12,7 @@ struct CpuFragmentObservation {
     Pica::Shader::FSConfig fs;
     Pica::Shader::Profile profile;
     bool dynamic;
-    // CodexAstraLocal: Partial probation uses the same canonical family/plan as
+    // Partial probation uses the same canonical family/plan as
     // the module; runtime-only lighting/material changes cannot alias a different
     // program or create independent PSO demand for identical executable state.
     std::optional<Pica::Shader::Generator::GLSL::StaticTevPlan> static_plan{};
@@ -21,17 +21,17 @@ struct CpuFragmentObservation {
             fs == other.fs && profile == other.profile && static_plan == other.static_plan;
     }
     u64 Hash() const noexcept {
-        // CodexAstraLocal: Profile collisions defer probation through exact equality; this hash
+        // Profile collisions defer probation through exact equality; this hash
         // deliberately does not read padding or copy the full profile twice.
         return Common::HashCombine(state.ExecutionHash(dynamic, {}), fs.Hash(), dynamic,
             static_plan ? Common::ComputeStructHash64(*static_plan) : 0);
     }
 };
-// CodexAstraLocal: Preserve the inherited full-specialization allowance by default while
+// Preserve the inherited full-specialization allowance by default while
 // the additional partial tier has its own smaller renewable work budget. Retirement,
 // probation and admission use this same partition, including failed owners.
 struct CpuFragmentPartitions {
-    // CodexAstraLocal: Storage never moves after a compiler captures a Slot*.
+    // Storage never moves after a compiler captures a Slot*.
     // Only the construction-frozen active prefix is scanned or admitted.
     static constexpr std::size_t Slots = 16 + StaticTevPolicy::MaxPsoOwners,
                                  CpuAttempts = 64 + StaticTevPolicy::MaxPsoAttempts, Count = 2;

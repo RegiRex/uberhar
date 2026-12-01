@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Run real finite timing owner/loop tests with modeled file IO.
+"""Run real finite timing owner/loop tests with modeled file IO.
 
 No device operation or guest payload is used. Fake clocks test accounting and
 failure containment; these tests cannot measure Android timer cost.
@@ -20,7 +20,7 @@ def main():
     target = args.output
     stubs = target / "stubs/common"
     stubs.mkdir(parents=True, exist_ok=True)
-    # CodexAstraLocal: Only file-provider plumbing is modeled. Exclusive fopen,
+    # Only file-provider plumbing is modeled. Exclusive fopen,
     # actual config parsing, bounded formatting and owner teardown are exercised.
     (stubs / "file_util.h").write_text(r'''
 #pragma once

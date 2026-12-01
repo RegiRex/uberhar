@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// CodexAstraLocal: Execute the extracted production proof cache against fresh
+// Execute the extracted production proof cache against fresh
 // certificates after real scalar/range/full uploads and save-state restoration.
 #include <any>
 #include <iostream>
@@ -10,18 +10,18 @@
 #include "video_core/pica/uberhar_parallel_vertex.h"
 #include "video_core/pica/uberhar_vertex_parallel_batch.h"
 
-// CodexAstraLocal: The launch setting is an explicit requested input. Keep the
+// The launch setting is an explicit requested input. Keep the
 // production ParallelVertexState initializer intact so its ON/OFF value reaches
 // the actual NativeParallelBatch rather than a substituted cache constructor.
 namespace Settings {
 struct RequestedFlag { bool value{true}; bool GetValue() const { return value; } };
 inline struct {
     RequestedFlag uberhar_adaptive_cpu_workers;
-    // CodexAstraLocal: Preserve the real .58 constructor input and its OFF default.
+    // Preserve the real .58 constructor input and its OFF default.
     RequestedFlag uberhar_vertex_memo{false};
 } values;
 }
-// CodexAstraLocal: Optional worker name and logging sinks are adapted alongside
+// Optional worker name and logging sinks are adapted alongside
 // that setting; production mutations, serialization and certificates execute.
 namespace Common {
 void SetCurrentThreadName(const char*) {}
@@ -48,7 +48,7 @@ void Need(bool value, const char* why) {
     if (!value) throw std::runtime_error(why);
 }
 
-// CodexAstraLocal: This in-memory archive copies each actual serialized field,
+// This in-memory archive copies each actual serialized field,
 // so restoration exercises the production loading branch without file IO or a
 // duplicate implementation of ShaderSetup's serialized field list.
 template <bool Loading> struct Archive {
@@ -82,7 +82,7 @@ void ConsumeHashes(ShaderSetup& setup) {
     setup.GetProgramCodeHash();
     setup.GetSwizzleDataHash();
 }
-// CodexAstraLocal: Recompute the requested proof domain independently; a
+// Recompute the requested proof domain independently; a
 // same-source cache hit must not inherit a different caller contract.
 void Compare(ParallelVertexState& cache, ShaderSetup& setup, u32 outputs,
              ParallelVertexContract contract = ParallelVertexContract::FullArithmeticReads) {
@@ -97,7 +97,7 @@ void Compare(ParallelVertexState& cache, ShaderSetup& setup, u32 outputs,
 }
 
 int main() {
-    // CodexAstraLocal: Both requested modes must survive the exact production
+    // Both requested modes must survive the exact production
     // initializer; later preference edits cannot mutate an existing launch pool.
     for (const bool requested : {false, true}) for (const bool memo : {false, true}) {
         Settings::values.uberhar_adaptive_cpu_workers.value = requested;
@@ -109,7 +109,7 @@ int main() {
         Settings::values.uberhar_vertex_memo.value = !memo;
         Need(configured->batch.Scheduling().enabled == requested,
              "launch adaptive request changed after pool construction");
-        // CodexAstraLocal: Exercise the real initializer's frozen memo value;
+        // Exercise the real initializer's frozen memo value;
         // live Settings edits must not change this launch's repeated-index plan.
         Need(configured->batch.Prepare(512), "memo constructor preparation");
         u32 emitted{};
@@ -143,7 +143,7 @@ int main() {
     Compare(*cache, setup, 1);
     Need(cache->Get(setup, 1).Supported(), "safe source not admitted");
 
-    // CodexAstraLocal: Exercise reused dirty periods and each supported upload
+    // Exercise reused dirty periods and each supported upload
     // form; a source change must never inherit the earlier safe certificate.
     for (unsigned variant = 0; variant < 3; ++variant) {
         setup.UpdateProgramCode(safe);
@@ -157,7 +157,7 @@ int main() {
         Need(!cache->Get(setup, 1).Supported(), "source edit retained safe proof");
     }
 
-    // CodexAstraLocal: Force a shortlist collision by assigning the old entry
+    // Force a shortlist collision by assigning the old entry
     // the new hashes. Exact source bytes, rather than hash equality, must decide.
     setup.UpdateProgramCode(safe);
     Compare(*cache, setup, 1);
@@ -168,7 +168,7 @@ int main() {
     Compare(*cache, setup, 1);
     Need(!cache->Get(setup, 1).Supported(), "hash collision authorized carry");
 
-    // CodexAstraLocal: Branch uniforms and alternate entries share code bytes
+    // Branch uniforms and alternate entries share code bytes
     // but can change safety. Mask and descriptor variations exercise output and
     // lane-dependent admission against a separately recomputed certificate.
     ProgramCode conditional = carry;
@@ -188,7 +188,7 @@ int main() {
         Compare(*cache, setup, mask);
     }
 
-    // CodexAstraLocal: Output0 is always written while output1 is conditionally
+    // Output0 is always written while output1 is conditionally
     // carried. A certificate for the first output mask cannot authorize both.
     ProgramCode partial = safe;
     nihstro::Instruction compare{};
@@ -214,7 +214,7 @@ int main() {
     Compare(*cache, setup, 3);
     Need(!cache->Get(setup, 3).Supported(), "new output mask retained old proof");
 
-    // CodexAstraLocal: Load a previously saved unsafe source after caching a
+    // Load a previously saved unsafe source after caching a
     // safe one. The host revision is deliberately not archived and must advance.
     setup.entry_point = 0;
     setup.UpdateProgramCode(carry);
@@ -232,7 +232,7 @@ int main() {
     Compare(*cache, setup, 1);
     Need(!cache->Get(setup, 1).Supported(), "restore retained safe proof");
 
-    // CodexAstraLocal: Guest-state assignment cannot import another setup's
+    // Guest-state assignment cannot import another setup's
     // local revision and accidentally validate this owner's earlier proof.
     ShaderSetup copied;
     copied.UpdateProgramCode(carry);
@@ -246,7 +246,7 @@ int main() {
     Compare(*cache, setup, 1);
     Need(!cache->Get(setup, 1).Supported(), "assignment retained safe proof");
 
-    // CodexAstraLocal: Dead carried arithmetic rejects the old contract while
+    // Dead carried arithmetic rejects the old contract while
     // selected outputs remain independent. Alternate contracts on the identical
     // revision in both insertion orders, preserving both bounded cache entries.
     ProgramCode discarded = safe;
@@ -270,7 +270,7 @@ int main() {
         Need(domain_cache->proof_builds == 2, "same-source contracts not separately cached");
     }
 
-    // CodexAstraLocal: More than eight distinct programs forces bounded cache
+    // More than eight distinct programs forces bounded cache
     // eviction; revisiting the original must still reconstruct the right proof.
     for (unsigned round = 0; round < 40; ++round) {
         auto varied = round & 1 ? carry : safe;

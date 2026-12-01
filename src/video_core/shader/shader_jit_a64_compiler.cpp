@@ -117,7 +117,7 @@ constexpr XReg COND0 = X13;
 constexpr XReg COND1 = X14;
 /// Pointer to the UnitState instance for the current VS unit
 constexpr XReg STATE = X15;
-// CodexAstraLocal: Keep the active CALL end independent of SP changes made by
+// Keep the active CALL end independent of SP changes made by
 // loops and helpers. The existing main ABI save/restore preserves caller X19.
 constexpr XReg RETURN_OFFSET = X19;
 /// Scratch registers
@@ -334,14 +334,14 @@ void JitShader::Compile_DestEnable(Instruction instr, QReg src) {
 
     constexpr int OutputBankShift = std::countr_zero(ShaderUnit::OutputBankSize);
 
-    // CodexAstraLocal: Arithmetic has already executed. A zero mask changes no
+    // Arithmetic has already executed. A zero mask changes no
     // ShaderUnit bytes; keep its preceding arithmetic and exception effects.
     const u32 mask = swiz.dest_mask;
     if (mask == 0) {
         return;
     }
 
-    // CodexAstraLocal: Replace only single lanes and aligned XY/ZW pairs with
+    // Replace only single lanes and aligned XY/ZW pairs with
     // raw stores. Every output write still resolves the current bank; this
     // creates no register residency across entries, helpers, CALLs or EMITs.
     if (mask == 8 || mask == 4 || mask == 2 || mask == 1 || mask == 12 || mask == 3) {
@@ -358,7 +358,7 @@ void JitShader::Compile_DestEnable(Instruction instr, QReg src) {
             base = XSCRATCH0;
             displacement = 0;
         }
-        // CodexAstraLocal: X5 is existing writeback scratch, never a persistent
+        // X5 is existing writeback scratch, never a persistent
         // shader register. UMOV preserves raw NaNs, zeros and subnormal bits.
         if (mask == 8) {
             STR(src.toS(), base, displacement);
@@ -739,7 +739,7 @@ void JitShader::Compile_BREAKC(Instruction instr) {
 }
 
 void JitShader::Compile_CALL(Instruction instr) {
-    // CodexAstraLocal: Preserve the enclosing marker (including main's sentinel)
+    // Preserve the enclosing marker (including main's sentinel)
     // with LR. Keep the existing reserved stack slot for post-indexed helpers.
     STP(RETURN_OFFSET, X30, SP, POST_INDEXED, -16);
     MOV(RETURN_OFFSET, instr.flow_control.dest_offset + instr.flow_control.num_instructions);
@@ -747,7 +747,7 @@ void JitShader::Compile_CALL(Instruction instr) {
     // Call the subroutine
     BL(instruction_labels[instr.flow_control.dest_offset]);
 
-    // CodexAstraLocal: A nested return restores both its caller's boundary and LR.
+    // A nested return restores both its caller's boundary and LR.
     LDP(RETURN_OFFSET, X30, SP, PRE_INDEXED, 16);
 }
 
@@ -952,7 +952,7 @@ void JitShader::Compile_Block(u32 end) {
 }
 
 void JitShader::Compile_Return() {
-    // CodexAstraLocal: Main must compare its sentinel, not saved host X19 at
+    // Main must compare its sentinel, not saved host X19 at
     // SP+16; a register also survives loop frames and EX2/LG2 stack workspace.
     CMP(RETURN_OFFSET.toW(), program_counter);
 
@@ -1035,7 +1035,7 @@ void JitShader::Compile(const std::array<u32, MAX_PROGRAM_CODE_LENGTH>* program_
     // Find all `CALL` instructions and identify return locations
     FindReturnOffsets();
 
-    // CodexAstraLocal: Retain the aligned 16-byte workspace used by CALL and
+    // Retain the aligned 16-byte workspace used by CALL and
     // helper saves, but keep main's nonmatching sentinel in saved register X19.
     // Reading SP+16 here would instead inspect the caller's arbitrary X19 value.
     ABI_PushRegisters(*this, ABI_ALL_CALLEE_SAVED, 16);

@@ -13,7 +13,7 @@ struct FrameTelemetryStatus {
     std::uint64_t attempted{}, queued{}, written{}, queue_drops{}, write_failures{},
         final_requested{}, final_written{};
 };
-// CodexAstraLocal: Required timing evidence has its own bounded queue, independent
+// Required timing evidence has its own bounded queue, independent
 // of optional Diagnostic contention, filters, instant-debug IO and the ordinary cap.
 // Indefinite sink failure cannot be lossless with bounded memory: expose every failure.
 class FrameTelemetryChannel {
@@ -34,7 +34,7 @@ public:
     void Drain(Writer&& writer) {
         if (queued.load(std::memory_order_relaxed) <= processed) return;
         FrameTelemetry::Record record;
-        // CodexAstraLocal: One bounded drain per worker iteration; never starve errors.
+        // One bounded drain per worker iteration; never starve errors.
         for (unsigned i = 0; i < 16 && queue.TryPop(record); ++i) {
             ++processed;
             if (writer(record)) {
@@ -56,7 +56,7 @@ private:
         final_requested{}, final_written{};
 };
 
-// CodexAstraLocal TEST-ONLY LOG: Compact interval evidence for performance diagnosis.
+// TEST-ONLY LOG: Compact interval evidence for performance diagnosis.
 // Formatting executes only on the existing log worker. Remove with the versioned
 // telemetry feature, never reinterpret these system intervals as display presents.
 inline std::string FormatFrameTelemetry(const FrameTelemetry::Record& r) {

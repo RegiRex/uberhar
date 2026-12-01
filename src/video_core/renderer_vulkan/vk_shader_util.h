@@ -19,7 +19,7 @@ namespace Vulkan {
 std::vector<u32> CompileGLSL(std::string_view code, vk::ShaderStageFlagBits stage,
                              std::string_view premable = "");
 
-// AstraPro: Optional jobs use their immutable profile's optimizer choice rather
+// Optional jobs use their immutable profile's optimizer choice rather
 // than rereading a mutable UI setting on the compiler worker. Legacy callers
 // retain the existing three-argument entry point and setting behavior.
 std::vector<u32> CompileGLSL(std::string_view code, vk::ShaderStageFlagBits stage,
@@ -31,7 +31,7 @@ std::vector<u32> CompileGLSL(std::string_view code, vk::ShaderStageFlagBits stag
  * @param device The vulkan device handle
  */
 vk::ShaderModule CompileSPV(std::span<const u32> code, vk::Device device);
-// CodexAstraLocal: Preserve Vulkan resource/device errors for optional retry
+// Preserve Vulkan resource/device errors for optional retry
 // policy; required callers retain the inherited null-return interface above.
 enum class OptionalCompileFailure { Source, Resource, DeviceLost, Unknown };
 class OptionalCompileError : public std::runtime_error {

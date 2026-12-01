@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Execute the production A64 partial-writeback regression.
+"""Execute the production A64 partial-writeback regression.
 
 Compile the actual current emitter twice with identical observation-only adapters.
 Execute under local Android/Bionic QEMU; retain exact emitted words and compare
@@ -36,12 +36,12 @@ def replace_once(text, old, new):
 
 
 def no_core():
-    # CodexAstraLocal: A mutant crash must remain a failed bounded local child.
+    # A mutant crash must remain a failed bounded local child.
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 
 
 def inspect_artifacts(out):
-    # CodexAstraLocal: Bind LLVM-decoded FP words to actual generated words;
+    # Bind LLVM-decoded FP words to actual generated words;
     # a writeback-only change must preserve every emitted FP instruction.
     meta = [json.loads(line) for line in (out/'emitted.jsonl').read_text().splitlines()]
     indexed = {(row['variant'], row['id']): row for row in meta}
@@ -73,7 +73,7 @@ def inspect_artifacts(out):
             require(len(words[variant, ident]) == indexed[variant, ident]['words'],
                     'emitted word count mismatch')
     require(any(fp.values()), 'no decoded FP instructions')
-    # CodexAstraLocal: Require each exact state/FP pair, including every raw MOV
+    # Require each exact state/FP pair, including every raw MOV
     # rotation through both banks/entry APIs. Reject duplicates and truncation.
     modes = {0, 1 << 22, 2 << 22, 3 << 22, 1 << 24, (1 << 24) | (1 << 25)}
     expected = {(ident, seed, bank, mode, 0) for ident in range(480)
@@ -113,7 +113,7 @@ def main():
     repo = here.parents[1]
     args.output.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix='run-', dir=args.output.resolve()))
-    # CodexAstraLocal: Reuse an installed NDK/QEMU, with no network download or
+    # Reuse an installed NDK/QEMU, with no network download or
     # silent skip. Preserve clang++ spelling so its C++ linker driver is selected.
     ndk = os.environ.get('ANDROID_NDK_HOME') or os.environ.get('ANDROID_NDK_ROOT')
     ndk_root = Path(ndk) if ndk else repo/'build/native-deps/android-ndk-r27d'
@@ -126,10 +126,10 @@ def main():
     compiler_cpp = repo/'src/video_core/shader/shader_jit_a64_compiler.cpp'
     compiler_h = compiler_cpp.with_suffix('.h')
     candidate, header = compiler_cpp.read_text(), compiler_h.read_text()
-    # CodexAstraLocal: Reconstruct only the inherited writeback by removing the
+    # Reconstruct only the inherited writeback by removing the
     # explicitly bounded optimization. All surrounding current arithmetic and
     # control flow stay identical; source drift fails for deliberate review.
-    start_marker = '    // CodexAstraLocal: Arithmetic has already executed.'
+    start_marker = '    // Arithmetic has already executed.'
     end_marker = '    // If all components are enabled, write the result to the destination register'
     require(candidate.count(start_marker) == candidate.count(end_marker) == 1,
             'partial-store reconstruction seam changed')
@@ -140,10 +140,10 @@ def main():
         original.splitlines(True), candidate.splitlines(True),
         fromfile='baseline.cpp', tofile='candidate.cpp')))
     (out/'candidate.cpp').write_text(candidate)
-    # CodexAstraLocal: These accessors/range records observe generated words;
+    # These accessors/range records observe generated words;
     # no machine instruction or production state layout is changed by adapters.
     observation = '''
-    // CodexAstraLocal: Private code/range observation only, never a production API.
+    // Private code/range observation only, never a production API.
     const auto& ProbeCode() const { return probe_code; }
     const auto& ProbeRanges() const { return probe_ranges; }
     std::ptrdiff_t ProbeLabel(u32 pc) const { return instruction_labels[pc].offset(); }
@@ -157,7 +157,7 @@ def main():
         observation+'\nprivate:\n    std::vector<u32> probe_code;\n'
         '    std::vector<std::array<std::ptrdiff_t, 3>> probe_ranges;\n    std::vector<u32> code_vec;')
     range_guard = '''
-    // CodexAstraLocal: Record only emission offsets; identical in both variants.
+    // Record only emission offsets; identical in both variants.
     struct ProbeRange {
         std::vector<std::array<std::ptrdiff_t, 3>>& ranges;
         oaknut::VectorCodeGenerator& gen;
@@ -179,7 +179,7 @@ def main():
         (out/(name+'.cpp')).write_text(body)
         (out/(name+'.h')).write_text(h)
         variants.append(out/(name+'.cpp'))
-    # CodexAstraLocal: Reuse the exact existing sequential ABI bridge and local
+    # Reuse the exact existing sequential ABI bridge and local
     # log/assert endpoints. The test never calls that bridge concurrently.
     for source, name in ((Path(__file__), 'run.py'), (Path(__file__).with_suffix('.cpp'), 'fixture.cpp')):
         shutil.copyfile(source, out/name)
@@ -192,8 +192,8 @@ def main():
     }.items():
         path = stubs/relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text('// CodexAstraLocal: Unexpected fixture failures abort; no services linked.\n'+contents)
-    # CodexAstraLocal: A zero-based vector emitter cannot relocate ADRP to a
+        path.write_text('// Unexpected fixture failures abort; no services linked.\n'+contents)
+    # A zero-based vector emitter cannot relocate ADRP to a
     # low-address helper after copying. Keep this private static ELF above that
     # range, so the unchanged MOVP2R emits absolute pointers as on high mappings.
     # The preserved low-base run faults in baseline EMIT; no production fix or
@@ -208,7 +208,7 @@ def main():
     sources = [out/'fixture.cpp', out/'bridge.S', *variants,
                repo/'src/video_core/pica/shader_unit.cpp', repo/'src/video_core/pica/shader_setup.cpp']
     command = common + [str(p) for p in sources] + ['-o', str(out/'fixture')]
-    proof = {'author': 'CodexAstraLocal', 'scope': __doc__, 'compile_argv': command,
+    proof = {'author': 'Uberhar', 'scope': __doc__, 'compile_argv': command,
              'tool_sha256': {str(p): sha(p) for p in (compiler, qemu, objdump)},
              'source_sha256': {str(p): sha(p) for p in (compiler_cpp, compiler_h, assembly,
                  Path(__file__), Path(__file__).with_suffix('.cpp'))}, 'passed': False}
@@ -231,14 +231,14 @@ def main():
     proof.update(compile_exit=compiled.returncode, compile_wall_seconds=time.monotonic()-started)
     save()
     require(compiled.returncode == 0, 'A64 writeback fixture failed to compile')
-    # CodexAstraLocal: Verify the same public tail-call seam as the durable gate;
+    # Verify the same public tail-call seam as the durable gate;
     # instrumentation must not hide ABI corruption behind a wrapper's own frame.
     dis = subprocess.run([str(objdump), '-d', '--no-show-raw-insn',
         '--disassemble-symbols=BaselineRun,CandidateRun,BaselineBound,CandidateBound', str(out/'fixture')],
         capture_output=True, timeout=10, check=True)
     (out/'public-entries.asm').write_bytes(dis.stdout)
     for name in ('BaselineRun', 'CandidateRun', 'BaselineBound', 'CandidateBound'):
-        # CodexAstraLocal: High virtual addresses consume objdump's indentation;
+        # High virtual addresses consume objdump's indentation;
         # delimit symbols explicitly rather than mistaking instructions for one.
         match = re.search(r'<'+name+r'>:\n(.*?)(?=\n[0-9a-f]+ <|\Z)', dis.stdout.decode(), re.S)
         require(match is not None, 'missing entry wrapper')
@@ -254,7 +254,7 @@ def main():
     proof.update(run_argv=run, run_exit=executed.returncode, binary_sha256=sha(out/'fixture'))
     save()
     require(executed.returncode == 0 and not executed.stderr, 'A64 state/ABI/control proof failed')
-    # CodexAstraLocal: Assemble observed emitted words as a disassembly-only
+    # Assemble observed emitted words as a disassembly-only
     # object. This uses neither a hand-decoded opcode model nor regenerated JIT.
     code_command = [str(compiler), '--target=aarch64-linux-android33', '-c',
                     str(out/'emitted.S'), '-o', str(out/'emitted.o')]
@@ -265,7 +265,7 @@ def main():
     proof['emitted_compile_argv'] = code_command
     proof['result'] = json.loads(executed.stdout.splitlines()[-1])
     require(proof['result']['passed'] is True, 'missing final proof verdict')
-    # CodexAstraLocal: Missing defect controls or a shortened fixture must fail
+    # Missing defect controls or a shortened fixture must fail
     # even if its remaining state comparisons happen to agree.
     for field, expected in dict(programs=480, paired_states=29568, executions=59144,
                                 defects=4, masks=16, fpcr_modes=6, raw_rotations=16).items():

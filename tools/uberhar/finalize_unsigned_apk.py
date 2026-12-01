@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraUlt-2: Complete local signing gates for a verified Actions handoff.
+"""Complete local signing gates for a verified Actions handoff.
 
 This command never publishes, downloads, installs, or generates signing keys.
 The caller supplies raw GitHub API evidence acquired from the expected run.
@@ -37,7 +37,7 @@ SOURCE_FILES = (
 
 
 class FinalizationError(Exception):
-    """CodexAstraUlt-2: Public failures describe gates, never private tool output."""
+    """Public failures describe gates, never private tool output."""
 
 
 def require(condition, message):
@@ -46,7 +46,7 @@ def require(condition, message):
 
 
 def regular_file(path: Path, *, maximum=MAX_APK_BYTES) -> Path:
-    # CodexAstraUlt-2: Refuse links/special files rather than following artifact paths.
+    # Refuse links/special files rather than following artifact paths.
     require(not path.is_symlink() and path.is_file(), "Required input is not a regular file.")
     require(0 < path.stat().st_size <= maximum, "Required input has an invalid size.")
     return path
@@ -58,7 +58,7 @@ def digest(path: Path) -> str:
 
 
 def read_json(path: Path):
-    # CodexAstraUlt-2: Duplicate keys must not disguise the evidence inspected by an operator.
+    # Duplicate keys must not disguise the evidence inspected by an operator.
     def unique(pairs):
         result = {}
         for key, value in pairs:
@@ -76,7 +76,7 @@ def read_json(path: Path):
 
 
 def verify_source(args):
-    # CodexAstraUlt-2: A hydrated checkout has different local history. Bind the
+    # A hydrated checkout has different local history. Bind the
     # actual validators/pin to the reviewed remote commit's complete Git tree.
     commit = read_json(args.commit_json)
     tree = read_json(args.source_tree_json)
@@ -104,7 +104,7 @@ def verify_source(args):
 
 
 def verify_actions(args):
-    # CodexAstraUlt-2: Overall success does not prove signing, and a comparison
+    # Overall success does not prove signing, and a comparison
     # shader job cannot substitute for this exact main-branch shader gate.
     run, document = read_json(args.run_json), read_json(args.jobs_json)
     require(type(run.get("id")) is int and type(run.get("run_attempt")) is int and
@@ -137,7 +137,7 @@ def verify_actions(args):
 
 
 def payload(path: Path, *, unsigned=False):
-    # CodexAstraUlt-2: Hash every uncompressed entry except exact JAR signature
+    # Hash every uncompressed entry except exact JAR signature
     # metadata. Never exclude all META-INF or hide class/resource/native changes.
     def signature(name):
         upper = name.upper()
@@ -162,7 +162,7 @@ def payload(path: Path, *, unsigned=False):
             with source.open(entry) as data:
                 result[name] = (entry.file_size, hashlib.file_digest(data, "sha256").hexdigest())
     if unsigned:
-        # CodexAstraUlt-2: Signature-verifier failure alone could mean corruption;
+        # Signature-verifier failure alone could mean corruption;
         # inspect the APK v2/v3 footer at its actual central-directory boundary.
         with path.open("rb") as data:
             data.seek(0, 2)
@@ -225,7 +225,7 @@ def finalize(args):
     require(bool(password), "Permanent signing password environment variable is missing.")
     key_bytes = regular_file(args.keystore, maximum=prepare_signing_key.MAX_KEYSTORE_BYTES).read_bytes()
 
-    # CodexAstraUlt-2: Each public report is staged away from the private snapshot;
+    # Each public report is staged away from the private snapshot;
     # failures remove staging, and only a complete validated directory is installed.
     args.output_dir.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".uberhar-finalize-", dir=args.output_dir.parent) as temporary:
@@ -293,7 +293,7 @@ def finalize(args):
                 "Final APK certificate does not match the one approved signer.")
         (output / "signature.txt").write_bytes(signature)
 
-        # CodexAstraUlt-2: Keep exact-build symbols/source proof, never copy the
+        # Keep exact-build symbols/source proof, never copy the
         # unsigned checksum, pending report, unsigned APK or unsigned validation ZIP.
         copied = ["uberhar-commit.txt", "submodules.txt", "UBERHAR.md", "android-mapping.txt",
                   "release-notes.md", f"uberhar-{args.version}-native-symbols.zip"]
@@ -330,7 +330,7 @@ def finalize(args):
 
 
 def main():
-    # CodexAstraUlt-2: Private passwords are accepted only from the named environment input.
+    # Private passwords are accepted only from the named environment input.
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("handoff-dir", "output-dir", "run-json", "jobs-json", "commit-json", "source-tree-json",
                  "build-tools", "apkanalyzer", "keystore"):

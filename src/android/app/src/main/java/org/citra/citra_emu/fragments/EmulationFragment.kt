@@ -100,7 +100,7 @@ class EmulationFragment :
         get() = PreferenceManager.getDefaultSharedPreferences(CitraApplication.appContext)
 
     private lateinit var emulationState: EmulationState
-    // CodexAstraLocal: Polling belongs to this resumed view; a closed title must
+    // Polling belongs to this resumed view; a closed title must
     // not retain a callback that resets the next title's shared native counters.
     private val perfStatsUpdateHandler = Handler(Looper.getMainLooper())
     private var perfStatsUpdater: Runnable? = null
@@ -118,7 +118,7 @@ class EmulationFragment :
     private lateinit var screenAdjustmentUtil: ScreenAdjustmentUtil
 
     private val emulationViewModel: EmulationViewModel by activityViewModels()
-    // CodexAstraLocal: In-game layout/control writes must share the Activity's title
+    // In-game layout/control writes must share the Activity's title
     // scope, rather than silently saving through an unloaded global Settings instance.
     private val settingsViewModel: SettingsViewModel by activityViewModels()
     private val settings get() = settingsViewModel.settings
@@ -204,7 +204,7 @@ class EmulationFragment :
             return
         }
 
-        // CodexAstraLocal: ACTION_VIEW/shortcut titles are resolved only here. Save the
+        // ACTION_VIEW/shortcut titles are resolved only here. Save the
         // resolved Game for Activity recreation, then load its canonical settings before
         // any screen/control helper can write; zero/invalid IDs still inherit globals.
         intent.putExtra("game", game)
@@ -213,7 +213,7 @@ class EmulationFragment :
             settings.loadSettings(settingsTitleId ?: "")
         }
 
-        // AstraEH: Record the displayed title on one line for date/game-aware log exports.
+        // Record the displayed title on one line for date/game-aware log exports.
         // Older logs can still use the following application-path line as a fallback.
         Log.info("Uberhar game title: " + game.title.replace(Regex("[\\p{Cntrl}]"), " ").trim())
         Log.info("[EmulationFragment] Starting application " + game.path)
@@ -263,7 +263,7 @@ class EmulationFragment :
         // Show/hide the "Stats" overlay
         updateShowPerformanceOverlay()
 
-        // AstraEH: Health samples do not depend on the overlay or block rendering/main-thread IO.
+        // Health samples do not depend on the overlay or block rendering/main-thread IO.
         // The view lifecycle cancels this worker when the game UI is destroyed or backgrounded.
         val diagnosticContext = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
@@ -440,7 +440,7 @@ class EmulationFragment :
                     true
                 }
 
-                // AstraEH: Mark only the current run. The annotation itself never
+                // Mark only the current run. The annotation itself never
                 // changes timing, pauses the core or skips rendering.
                 R.id.menu_test_phase -> {
                     val phases = intArrayOf(0, 2, 3)
@@ -474,7 +474,7 @@ class EmulationFragment :
                     true
                 }
 
-                // CodexAstraLocal: Keep global settings available beside the title editor;
+                // Keep global settings available beside the title editor;
                 // renderer selections in either editor remain locked until the game exits.
                 R.id.menu_game_settings -> {
                     SettingsActivity.launch(
@@ -604,7 +604,7 @@ class EmulationFragment :
 
     override fun onResume() {
         super.onResume()
-        // CodexAstraLocal: Start after the resume callback, including returns
+        // Start after the resume callback, including returns
         // from settings and the retained fragment's replacement view.
         performanceOverlayResumed = true
         updateShowPerformanceOverlay()
@@ -635,7 +635,7 @@ class EmulationFragment :
     }
 
     override fun onPause() {
-        // CodexAstraLocal: Invalidate polling before pausing the core so no
+        // Invalidate polling before pausing the core so no
         // hidden screen continues consuming destructive native statistics.
         performanceOverlayResumed = false
         stopPerformanceOverlayUpdates()
@@ -646,7 +646,7 @@ class EmulationFragment :
         super.onPause()
     }
 
-    // CodexAstraLocal: Retained fragments can lose their view without being
+    // Retained fragments can lose their view without being
     // destroyed. Cancel this view's callback before it can be replaced.
     override fun onDestroyView() {
         performanceOverlayResumed = false
@@ -660,7 +660,7 @@ class EmulationFragment :
     }
 
     override fun onDestroy() {
-        // CodexAstraLocal: Final teardown also invalidates a pending callback,
+        // Final teardown also invalidates a pending callback,
         // independently of whether view teardown already removed it.
         performanceOverlayResumed = false
         stopPerformanceOverlayUpdates()
@@ -1576,7 +1576,7 @@ class EmulationFragment :
         binding.surfaceInputOverlay.resetButtonPlacement()
     }
 
-    // CodexAstraLocal: Clear callback ownership before removing queued work;
+    // Clear callback ownership before removing queued work;
     // stale callbacks must neither read statistics nor schedule a replacement.
     private fun stopPerformanceOverlayUpdates() {
         val updater = perfStatsUpdater
@@ -1600,7 +1600,7 @@ class EmulationFragment :
             val timeGpu = 6
             val timeSwap = 7
             val timeRem = 8
-            // CodexAstraLocal: Bind each callback to this exact view and owner.
+            // Bind each callback to this exact view and owner.
             // Recheck before reposting if a native read triggered cancellation.
             val updater = object : Runnable {
                 private fun isCurrent(): Boolean =
@@ -1785,7 +1785,7 @@ class EmulationFragment :
         ViewCompat.setOnApplyWindowInsetsListener(binding.inGameMenu, applyCutoutInsets)
     }
 
-    // CodexAstraLocal: Driver identity is captured with the title, not read from mutable UI settings.
+    // Driver identity is captured with the title, not read from mutable UI settings.
     private class EmulationState(
         private val gamePath: String,
         private val titleId: String,
@@ -1904,19 +1904,19 @@ class EmulationFragment :
             NativeLibrary.surfaceChanged(surface!!)
             when (state) {
                 State.STOPPED -> {
-                    // CodexAstraLocal: Match the core's per-load limiter reset in the
+                    // Match the core's per-load limiter reset in the
                     // process-wide turbo helper. New games start at configured normal
                     // speed; surface recreation and pause/resume retain their turbo state.
                     TurboHelper.setTurboEnabled(false, showToast = false)
                     Thread({
                         Log.debug("[EmulationFragment] Starting emulation thread.")
-                        // AstraEH: A fatal process exit leaves the active marker on disk. Normal
+                        // A fatal process exit leaves the active marker on disk. Normal
                         // native return flushes teardown totals and records an orderly title stop.
-                        // CodexAstraLocal: Pair the native call with its existing lifecycle hooks
+                        // Pair the native call with its existing lifecycle hooks
                         // on the owning thread; finally records teardown when the call unwinds.
                         org.citra.citra_emu.utils.CrashSessionLogs.beginRun()
                         try {
-                            // CodexAstraLocal: Resolve the immutable title driver before renderer construction,
+                            // Resolve the immutable title driver before renderer construction,
                             // on this background thread rather than blocking UI or replacing a live library.
                             if (!GpuDriverHelper.prepareDriverForGame(titleId)) {
                                 Log.error("GPU driver preparation refused; aborting launch without using a stale driver")

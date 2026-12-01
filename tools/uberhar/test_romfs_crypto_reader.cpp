@@ -1,4 +1,4 @@
-// CodexAstraLocal: Exercise production reader/cache code with real AES-CTR and
+// Exercise production reader/cache code with real AES-CTR and
 // transient synthetic key/IV bytes. No console keys, seeds or content are used.
 #include <algorithm>
 #include <array>
@@ -19,7 +19,7 @@
 
 #define LOG_TRACE(...) ((void)0)
 
-// CodexAstraLocal: This endpoint controls only storage availability. The real
+// This endpoint controls only storage availability. The real
 // reader owns offset calculations, cache entries and all AES seek/decryption.
 namespace FileUtil {
 class IOFileBase {
@@ -39,7 +39,7 @@ public:
 };
 }
 
-// CodexAstraLocal: Friend access executes the actual serialize function with
+// Friend access executes the actual serialize function with
 // recording archives, checking field layout without claiming a full Boost stream.
 namespace boost::serialization {
 template <class Base, class Derived> Base& base_object(Derived& value) { return value; }

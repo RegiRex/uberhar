@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Execute production pass boundaries and pure early-eye policy.
+"""Execute production pass boundaries and pure early-eye policy.
 
 Extract unchanged RenderPass equality, both BeginRendering overloads,
 EndRendering, and the actual driver flush policy. Include the actual early-eye
@@ -29,7 +29,7 @@ def main():
     header = source.with_suffix('.h')
     eye = root / 'src/video_core/renderer_vulkan/uberhar_eye_policy.h'
     union = root / 'src/video_core/renderer_vulkan/uberhar_pass_union.h'
-    # CodexAstraUlt-2: Counter implementation and owner hooks are real production
+    # Counter implementation and owner hooks are real production
     # inputs; recording endpoints must not silently stub their accounting away.
     counters = root / 'src/video_core/renderer_vulkan/uberhar_pass_counters.h'
     fixture = Path(__file__).with_suffix('.cpp')
@@ -51,12 +51,12 @@ def main():
     inputs = [source, header, eye, union, counters, fixture, Path(__file__).resolve(),
               root / 'src/common/math_util.h', root / 'tools/uberhar/test_ready_cpu_fragments.py']
     hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
-    proof = {'author': 'CodexAstraLocal', 'inputs': hashes, 'runs': [], 'status': 'running'}
+    proof = {'author': 'Uberhar', 'inputs': hashes, 'runs': [], 'status': 'running'}
 
     def save():
         (out / 'provenance.json').write_text(json.dumps(proof, indent=2) + '\n')
 
-    # CodexAstraLocal: Mutation controls establish that the fixture notices loss
+    # Mutation controls establish that the fixture notices loss
     # of the claimed original-area, hazard, submission, and eye-side-effect guards.
     variants = [('production', methods, eye.read_text(), union.read_text(), False)]
     if args.mutants:

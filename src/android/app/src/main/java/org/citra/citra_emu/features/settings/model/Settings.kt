@@ -12,7 +12,7 @@ import org.citra.citra_emu.features.settings.ui.SettingsActivityView
 import org.citra.citra_emu.features.settings.utils.SettingsFile
 
 class Settings {
-    // CodexAstraLocal: Title editors own sparse overrides; enum values are only their working copy.
+    // Title editors own sparse overrides; enum values are only their working copy.
     var gameId: String? = null
         private set
     val isPerGame: Boolean get() = gameId != null
@@ -37,7 +37,7 @@ class Settings {
             (saved.key !in removedOverrides || saved.valueAsString != globalValues[saved.key])
     }
 
-    // CodexAstraLocal: Selecting the displayed value is still an explicit title choice;
+    // Selecting the displayed value is still an explicit title choice;
     // it must defeat a different global Testing value and survive a later global edit.
     fun markPerGameSettingEdited(setting: AbstractSetting): Boolean {
         val saved = canonical(setting) ?: return false
@@ -95,9 +95,9 @@ class Settings {
         get() = sections.isEmpty()
 
     fun loadSettings(view: SettingsActivityView? = null) {
-        // CodexAstraLocal: Launch and ordinary editors see migrated Filtering before reading layers.
+        // Launch and ordinary editors see migrated Filtering before reading layers.
         if (TestingSettings.available) SettingsFile.migrateRetiredTestingSettings(gameId)
-        // CodexAstraLocal: A previous title must never become the next editor's defaults.
+        // A previous title must never become the next editor's defaults.
         resetWorkingValues()
         sections = SettingsSectionMap()
         titleOverrides.clear()
@@ -118,7 +118,7 @@ class Settings {
     }
 
     private fun loadCustomGameSettings(gameId: String, view: SettingsActivityView?) {
-        // CodexAstraLocal: Reject unsupported title keys before mutating shared enum objects.
+        // Reject unsupported title keys before mutating shared enum objects.
         val custom = SettingsFile.readCustomGameSettings(gameId, view, ::isPerGameSetting)
         custom.values.filterNotNull().forEach { titleOverrides.addAll(it.settings.keys) }
         mergeSections(custom)
@@ -154,7 +154,7 @@ class Settings {
                 SettingsFile.saveFile(fileName, iniSections, view)
             }
         } else {
-            // CodexAstraLocal: Keep explicit overrides, save only edits, and preserve unknown INI keys.
+            // Keep explicit overrides, save only edits, and preserve unknown INI keys.
             val overrides = allSettings.filter(::isPerGameSetting).filter {
                 (it.key !in removedOverrides || it.valueAsString != globalValues[it.key]) &&
                     (it.key in titleOverrides || it.valueAsString != loadedValues[it.key] ||
@@ -165,7 +165,7 @@ class Settings {
     }
 
     fun saveSetting(setting: AbstractSetting, filename: String) {
-        // CodexAstraLocal: Synthetic layout controls also respect the active title editor.
+        // Synthetic layout controls also respect the active title editor.
         if (isPerGame) {
             if (isPerGameSetting(setting)) {
                 removedOverrides.remove(setting.key)
@@ -178,7 +178,7 @@ class Settings {
     }
 
     companion object {
-        // CodexAstraLocal: Device identity, storage, networking, controls and Android preferences stay global.
+        // Device identity, storage, networking, controls and Android preferences stay global.
         private val perGameSections = setOf("Core", "Renderer", "Audio", "Layout", "Utility")
         val allSettings: List<AbstractSetting> by lazy {
             (BooleanSetting.entries + IntSetting.entries + FloatSetting.entries +

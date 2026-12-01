@@ -17,9 +17,9 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// AstraEH: Exercise restart/IO failures against production policy and real files without Android.
+// Exercise restart/IO failures against production policy and real files without Android.
 class CrashLogStoreTest {
-    // CodexAstraUlt-2: Model provider rename with actual files; stage never opens log contents.
+    // Model provider rename with actual files; stage never opens log contents.
     private class Fixture(val root: File) {
         val store = CrashLogStore(File(root, "store"))
         val source = File(root, "source").apply { mkdir() }
@@ -79,7 +79,7 @@ class CrashLogStoreTest {
         assertTrue(fixture.store.root.walkTopDown().filter { it.isFile }.sumOf { it.length() } < 2048)
     }
 
-    // CodexAstraUlt-2: Startup stages without reading the file; recovery preserves the old tree.
+    // Startup stages without reading the file; recovery preserves the old tree.
     @Test fun interruptedTextSurvivesRepeatedRestarts() = withFixture { fixture ->
         fixture.prepare(tree = "original-tree")
         fixture.current("original-tree").writeText("last gameplay records")
@@ -101,7 +101,7 @@ class CrashLogStoreTest {
         assertEquals(1, second.reports().size)
     }
 
-    // CodexAstraUlt-2: A failed rename leaves native append mode with the exact source/marker.
+    // A failed rename leaves native append mode with the exact source/marker.
     @Test fun failedSnapshotKeepsMarkerAndAllowsRetry() = withFixture { fixture ->
         fixture.incident()
         val before = fixture.marker.readBytes()
@@ -118,7 +118,7 @@ class CrashLogStoreTest {
         assertTrue(next.reports().single().readText().contains("last gameplay records"))
     }
 
-    // CodexAstraUlt-2: A bulk-copy failure is retriable without touching the new run's marker.
+    // A bulk-copy failure is retriable without touching the new run's marker.
     @Test fun failedBackgroundCopyKeepsSnapshotAndCurrentRun() = withFixture { fixture ->
         fixture.incident()
         val next = CrashLogStore(fixture.store.root)
@@ -139,7 +139,7 @@ class CrashLogStoreTest {
         assertTrue(next.reports().single().readText().contains("last gameplay records"))
     }
 
-    // CodexAstraUlt-2: Cover a process/storage failure immediately after the provider rename.
+    // Cover a process/storage failure immediately after the provider rename.
     @Test fun renamedSnapshotSurvivesCaptureCommitFailure() = withFixture { fixture ->
         fixture.incident()
         val before = fixture.marker.readBytes()
@@ -177,7 +177,7 @@ class CrashLogStoreTest {
         assertTrue(next.reports().single().readText().startsWith("last gameplay records"))
     }
 
-    // CodexAstraUlt-2: Existing 0.1.17 private reports must also survive marker-commit failure.
+    // Existing 0.1.17 private reports must also survive marker-commit failure.
     @Test fun preexistingReportCannotPublishBeforeOldMarkerIsReplaced() = withFixture { fixture ->
         fixture.incident()
         val state = Properties().apply { fixture.marker.inputStream().use { load(it) } }
@@ -196,7 +196,7 @@ class CrashLogStoreTest {
         assertEquals(report, next.reports().single())
     }
 
-    // CodexAstraUlt-2: Committed bytes survive a failed source cleanup and retries do not recopy.
+    // Committed bytes survive a failed source cleanup and retries do not recopy.
     @Test fun committedReportSurvivesSnapshotCleanupFailure() = withFixture { fixture ->
         fixture.incident()
         val next = CrashLogStore(fixture.store.root)
@@ -211,7 +211,7 @@ class CrashLogStoreTest {
         assertFalse(next.root.list()!!.any { it.startsWith("recovery_") })
     }
 
-    // CodexAstraUlt-2: Verified publication may retire the copy while cleanup awaits a retry.
+    // Verified publication may retire the copy while cleanup awaits a retry.
     @Test fun publishedReportDoesNotRequireReopeningSnapshotDuringCleanupRetry() = withFixture { fixture ->
         fixture.incident()
         val next = CrashLogStore(fixture.store.root)
@@ -230,7 +230,7 @@ class CrashLogStoreTest {
         assertTrue(String(published).startsWith("last gameplay records"))
     }
 
-    // CodexAstraUlt-2: Slow storage recovery must not block gameplay lifecycle/failure markers.
+    // Slow storage recovery must not block gameplay lifecycle/failure markers.
     @Test fun blockedBackgroundCopyDoesNotLockLifecycleMarker() = withFixture { fixture ->
         fixture.incident()
         val next = CrashLogStore(fixture.store.root)
@@ -278,7 +278,7 @@ class CrashLogStoreTest {
         assertTrue(next.reports().single().readText().contains("log_available=false"))
     }
 
-    // CodexAstraUlt-2: Several interrupted launches retain independent immutable snapshots.
+    // Several interrupted launches retain independent immutable snapshots.
     @Test fun clockRollbackDoesNotOverwriteIncident() = withFixture { fixture ->
         fixture.prepare()
         repeat(3) {

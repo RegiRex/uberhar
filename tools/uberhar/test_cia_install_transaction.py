@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Exercise actual CIA transaction code against temporary real files."""
+"""Exercise actual CIA transaction code against temporary real files."""
 import argparse
 import hashlib
 import json
@@ -33,7 +33,7 @@ def main():
     repo = args.source_root.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix="run-", dir=args.output.resolve()))
-    proof = {"author": "CodexAstraLocal", "status": "INCOMPLETE", "inputs": {}, "variants": []}
+    proof = {"author": "Uberhar", "status": "INCOMPLETE", "inputs": {}, "variants": []}
 
     def read(relative):
         data = (repo / relative).read_bytes()
@@ -56,7 +56,7 @@ def main():
         fixture = read("tools/uberhar/test_cia_install_transaction.cpp")
         transaction = read("src/core/file_sys/cia_install_transaction.h")
         util = read("src/common/file_util.h")
-        # CodexAstraLocal: Keep endpoint declarations bound to production while
+        # Keep endpoint declarations bound to production while
         # replacing only their bodies with actual filesystem operations and faults.
         for declaration in ("bool Exists(const std::string& filename);",
                             "bool Delete(const std::string& filename);",
@@ -103,7 +103,7 @@ def main():
                 require(executed.returncode == 0 and b"PASS CIA transaction" in executed.stdout,
                         "candidate transaction assertions failed")
             else:
-                # CodexAstraLocal: Negative controls must compile and fail the
+                # Negative controls must compile and fail the
                 # exact data/order assertion, never a timeout or sanitizer crash.
                 require(executed.returncode == 1 and executed.stderr == expected,
                         label + " did not reject intended defect")

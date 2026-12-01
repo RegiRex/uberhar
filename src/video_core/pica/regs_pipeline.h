@@ -5,7 +5,7 @@
 #pragma once
 
 #include <array>
-#include <cstring> // CodexAstraLocal: Endian-aware packed-field copies.
+#include <cstring> // Endian-aware packed-field copies.
 #include "common/assert.h"
 #include "common/bit_field.h"
 #include "common/common_funcs.h"
@@ -79,7 +79,7 @@ struct PipelineRegs {
         };
 
         VertexAttributeFormat GetFormat(std::size_t n) const {
-            // CodexAstraLocal: Decode only the requested packed field. Preserve
+            // Decode only the requested packed field. Preserve
             // little-endian storage and valid-index semantics without a 12-entry array.
             static_assert(sizeof(format0) == sizeof(u32_le) && sizeof(format8) == sizeof(u32_le));
             u32_le packed;
@@ -92,7 +92,7 @@ struct PipelineRegs {
         }
 
         u32 GetNumElements(std::size_t n) const {
-            // CodexAstraLocal: Read the encoded two-bit size directly; the
+            // Read the encoded two-bit size directly; the
             // inherited element-count bias remains exactly one.
             static_assert(sizeof(size0) == sizeof(u32_le) && sizeof(size8) == sizeof(u32_le));
             u32_le packed;
@@ -152,7 +152,7 @@ struct PipelineRegs {
             };
 
             u32 GetComponent(std::size_t n) const {
-                // CodexAstraLocal: Select one component nibble while retaining
+                // Select one component nibble while retaining
                 // the original 0..11 caller domain and padding identifiers 12..15.
                 static_assert(sizeof(comp0) == sizeof(u32_le) && sizeof(comp8) == sizeof(u32_le));
                 u32_le packed;

@@ -113,10 +113,6 @@ void RendererOpenGL::SwapBuffers() {
     PrepareRendertarget();
     RenderScreenshot();
     isSecondaryWindow = false;
-#ifdef HAVE_LIBRETRO
-    DrawScreens(render_window.GetFramebufferLayout(), false);
-    render_window.SwapBuffers();
-#else
     const auto& main_layout = render_window.GetFramebufferLayout();
     RenderToMailbox(main_layout, render_window.mailbox, false);
 
@@ -146,7 +142,6 @@ void RendererOpenGL::SwapBuffers() {
             LOG_DEBUG(Render_OpenGL, "Frame dumper exception caught: {}", exception.what());
         }
     }
-#endif
 
     system.perf_stats->EndSwap();
     EndFrame();

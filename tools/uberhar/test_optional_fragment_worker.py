@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Test optional fragment completion using real host workers, without GPU calls."""
-# CodexAstraLocal: Preserve each finite host-only run and its exact source inputs;
+"""Test optional fragment completion using real host workers, without GPU calls."""
+# Preserve each finite host-only run and its exact source inputs;
 # compiler/driver endpoints are modeled, actual queue and completion are not.
 from pathlib import Path
 import argparse
@@ -18,7 +18,7 @@ ROOT = D.parents[1]
 DEFAULT_SOURCE = ROOT / 'src/video_core/renderer_vulkan/vk_shader_disk_cache.cpp'
 
 
-# CodexAstraLocal: Extract balanced C++ bodies without interpreting braces in
+# Extract balanced C++ bodies without interpreting braces in
 # ordinary strings/comments; the selected bodies contain no raw string literals.
 def extract(text, marker):
     start = text.index(marker)
@@ -44,24 +44,24 @@ def extract(text, marker):
     raise ValueError(f'unclosed extraction {marker}')
 
 
-# CodexAstraLocal: Bind the retained proof to exact source and executable bytes.
+# Bind the retained proof to exact source and executable bytes.
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-# CodexAstraLocal: A repeated gate retains prior fixtures and cannot overwrite evidence.
+# A repeated gate retains prior fixtures and cannot overwrite evidence.
 def write(path, text):
     with path.open('x') as stream:
         stream.write(text)
 
 
-# CodexAstraLocal: Defective worker mutants may terminate their own child. Disable
+# Defective worker mutants may terminate their own child. Disable
 # core dumps only there and enforce a process timeout; no device/settings action.
 def child_limits():
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 
 
-# CodexAstraLocal: Explicit source/output arguments support a reviewed candidate
+# Explicit source/output arguments support a reviewed candidate
 # without overwriting published fixtures or using private files in CI.
 def main():
     global ROOT
@@ -72,7 +72,7 @@ def main():
     parser.add_argument('--repo-root',type=Path,default=ROOT)
     parser.add_argument('--source-root',type=Path)
     parser.add_argument('--static-tev',action='store_true')
-    # CodexAstraLocal: A changed assertion can run its focused production-body
+    # A changed assertion can run its focused production-body
     # witness without recompiling unchanged deliberate-defect variants. Full
     # release invocation retains the complete corpus and every negative control.
     parser.add_argument('--case', choices=('all', 'typed'), default='all')
@@ -93,10 +93,10 @@ def main():
     text = header.read_text()
     members = text[text.index('    struct ReadyFragmentKey {'):
                    text.index('    std::unordered_map<size_t, Shader> fixed_geometry_shaders;')]
-    # CodexAstraLocal: Include exact renewable-credit/circuit declarations and
+    # Include exact renewable-credit/circuit declarations and
     # identity serialization; the persistence endpoint itself is modeled below.
     members += text[text.index('    std::string optional_directory;'):
-                    text.index('    // AstraEH: Distinguish startup reuse')]
+                    text.index('    // Distinguish startup reuse')]
     members += extract(text, 'bool OptionalFragmentPending() const') + '\n'
     identity = '\n'.join(extract(cpp.read_text(), marker) for marker in (
         'std::vector<u32> OptionalProfileWords(', 'std::vector<u32> OptionalIdentity('))
@@ -104,7 +104,7 @@ def main():
     helpers = '\n'.join(extract(cpp.read_text(), marker) for marker in (
         'void ShaderDiskCache::ReportOptionalFailure(', 'bool ShaderDiskCache::WarmDemand('))
     write(out / 'helpers.inc', helpers + '\n')
-    # CodexAstraLocal: The extended mode shares the real worker/completion and
+    # The extended mode shares the real worker/completion and
     # all legacy controls; add exact partial-owned fields and actual support guards.
     static_function=''
     if args.static_tev:
@@ -123,7 +123,7 @@ def main():
     write(out / 'candidate-source.cpp', cpp.read_text())
     write(out / 'harness.cpp', (D / 'test_optional_fragment_worker.cpp').read_text())
 
-    # CodexAstraLocal: Each negative control changes only one real boundary and
+    # Each negative control changes only one real boundary and
     # must fail for its intended reason, not a compiler error or timeout.
     standard = extract(function, 'catch (const std::exception& error)')
     following = function[function.index(standard) + len(standard):]
@@ -134,7 +134,7 @@ def main():
     unsafe_log, replacements = logger_pattern.subn(r'\1', function)
     if replacements != 1:
         raise ValueError('Expected exactly one guarded standard-failure logger')
-    # CodexAstraLocal: Queue retry metadata must remain intact in the mutant;
+    # Queue retry metadata must remain intact in the mutant;
     # remove only its terminal publication after locating the final catch.
     queue_start = function.rindex('    } catch (...) {')
     queue_token = function[queue_start:]
@@ -155,7 +155,7 @@ def main():
         'lookup-warms': (function.replace(lookup, ''), 'lookup', 'lookup-only'),
         'profile-alias': (function.replace(profile_token, ''), 'profile', 'profile mismatch'),
     }
-    # CodexAstraLocal: Both requested generator and compatibility must reach
+    # Both requested generator and compatibility must reach
     # distinguishable endpoints; a permanent GLSL path cannot pass the new choice.
     generator_guard = 'profile.vk_use_spirv_generator && !fs.UsesSpirvIncompatibleConfig()'
     if function.count(generator_guard) != 1:
@@ -194,7 +194,7 @@ def main():
         inputs += [D/'static_tev_worker_cases.h',generator,
             source_root/'src/video_core/shader/generator/glsl_fs_shader_gen.h',
             source_root/'src/video_core/renderer_vulkan/uberhar_static_tev_policy.h']
-    provenance = {'author': 'CodexAstraLocal', 'utc': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    provenance = {'author': 'Uberhar', 'utc': datetime.datetime.now(datetime.timezone.utc).isoformat(),
         'scope': 'Exact candidate optional-FS function and owned declarations; real ThreadWorker, AsyncHandle, UniqueFunction, FSConfig/Profile and DemandGate. Generator/compiler/driver/log endpoint controls, no GPU execution or device. Allocation countdown affects owner thread only.',
         'inputs': {str(p): sha(p) for p in inputs}, 'cases': [],
         'compiler': subprocess.run([args.cxx, '--version'], capture_output=True, text=True,

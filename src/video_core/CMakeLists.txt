@@ -18,10 +18,10 @@ add_library(video_core STATIC EXCLUDE_FROM_ALL
     rasterizer_accelerated.cpp
     rasterizer_accelerated.h
     rasterizer_interface.h
-    uberhar_cpu_clip_reject.h # CodexAstraLocal: Exact default-OFF postpacked X/Y rejection.
+    uberhar_cpu_clip_reject.h # Exact default-OFF postpacked X/Y rejection.
     renderer_base.cpp
     renderer_base.h
-    # CodexAstraUlt-2: Shared compiler completion and terminal command-stream handoff.
+    # Shared compiler completion and terminal command-stream handoff.
     shader_build_failure.h
     shader_recovery_error.h
     pica/dirty_regs.h
@@ -29,20 +29,20 @@ add_library(video_core STATIC EXCLUDE_FROM_ALL
     pica/geometry_pipeline.h
     pica/pica_core.cpp
     pica/pica_core.h
-    # AstraEH: Exact FIFO index for CPU vertex reuse.
-    # AstraPro: Bounded actual-index retry for fused input transport.
+    # Exact FIFO index for CPU vertex reuse.
+    # Bounded actual-index retry for fused input transport.
     pica/uberhar_index_bounds.h
     pica/uberhar_vertex_input.h
     pica/uberhar_vertex_cache.h
-    pica/uberhar_vertex_output.h # AstraEH: Prepared native output and bounded CPU samples.
-    pica/uberhar_vertex_plan_cache.h # AstraPro: Value-only Native mapping reuse.
-    # CodexAstraLocal: Certify independent invocations and preserve FIFO/assembly order across workers.
+    pica/uberhar_vertex_output.h # Prepared native output and bounded CPU samples.
+    pica/uberhar_vertex_plan_cache.h # Value-only Native mapping reuse.
+    # Certify independent invocations and preserve FIFO/assembly order across workers.
     pica/uberhar_parallel_vertex.h
     pica/uberhar_vertex_parallel_batch.h
-    # CodexAstraLocal: Owned independently progressing CPU packets feed ordered Vulkan draws.
+    # Owned independently progressing CPU packets feed ordered Vulkan draws.
     pica/uberhar_cpu_draw_queue.cpp
     pica/uberhar_cpu_draw_queue.h
-    # CodexAstraLocal: Default-off finite owner-CPU/contiguous-loop observation.
+    # Default-off finite owner-CPU/contiguous-loop observation.
     pica/uberhar_vertex_timing.h
     pica/uberhar_vertex_timing.cpp
     pica/uberhar_vertex_timing_batch.h
@@ -80,7 +80,7 @@ add_library(video_core STATIC EXCLUDE_FROM_ALL
     rasterizer_cache/surface_params.cpp
     rasterizer_cache/surface_params.h
     rasterizer_cache/texture_codec.h
-    rasterizer_cache/texture_decode_work.h # CodexAstraLocal: Joined CPU upload conversion.
+    rasterizer_cache/texture_decode_work.h # Joined CPU upload conversion.
     rasterizer_cache/texture_cube.h
     rasterizer_cache/utils.cpp
     rasterizer_cache/utils.h
@@ -92,7 +92,7 @@ add_library(video_core STATIC EXCLUDE_FROM_ALL
     shader/debug_data.h
     shader/generator/glsl_fs_shader_gen.cpp
     shader/generator/glsl_fs_shader_gen.h
-    # CodexAstraLocal: Independent compute translation is retired; graphics decompilation remains.
+    # Independent compute translation is retired; graphics decompilation remains.
     shader/generator/glsl_shader_decompiler.cpp
     shader/generator/glsl_shader_decompiler.h
     shader/generator/glsl_shader_gen.cpp
@@ -108,7 +108,7 @@ add_library(video_core STATIC EXCLUDE_FROM_ALL
     shader/shader.h
     shader/shader_interpreter.cpp
     shader/shader_interpreter.h
-    # AstraEH: Allocation-free reference-interpreter control stacks.
+    # Allocation-free reference-interpreter control stacks.
     shader/uberhar_interpreter_stack.h
     shader/shader_jit.cpp
     shader/shader_jit.h
@@ -129,10 +129,10 @@ if (ENABLE_SOFTWARE_RENDERER)
     target_sources(video_core PRIVATE
         renderer_software/renderer_software.cpp
         renderer_software/renderer_software.h
-        # CodexAstraLocal: Checked owned LCD capture is shared by both frontends.
+        # Checked owned LCD capture is shared by both frontends.
         renderer_software/sw_frame.cpp
         renderer_software/sw_frame.h
-        # CodexAstraLocal: Checked mip/filter/PCF sampling is CPU guest graphics.
+        # Checked mip/filter/PCF sampling is CPU guest graphics.
         renderer_software/sw_sampler.cpp
         renderer_software/sw_sampler.h
         renderer_software/sw_clipper.cpp
@@ -149,7 +149,7 @@ if (ENABLE_SOFTWARE_RENDERER)
         renderer_software/sw_texturing.h
     )
     if (ANDROID)
-        # CodexAstraLocal: GLES only displays the completed CPU frame.
+        # GLES only displays the completed CPU frame.
         target_sources(video_core PRIVATE
             renderer_software/sw_presenter_gl.cpp
             renderer_software/sw_presenter_gl.h
@@ -198,19 +198,19 @@ if (ENABLE_VULKAN)
         renderer_vulkan/pica_to_vk.h
         renderer_vulkan/renderer_vulkan.cpp
         renderer_vulkan/renderer_vulkan.h
-        # AstraEH: Startup-compiled compute subset and measured automatic routing.
+        # Startup-compiled compute subset and measured automatic routing.
         renderer_vulkan/vk_compute_rect.cpp
         renderer_vulkan/vk_compute_rect.h
-        # CodexAstraLocal: Retire independent compute runtime and scratch benchmarks;
+        # Retire independent compute runtime and scratch benchmarks;
         # retain shared graphics preparation and Combo's optional rectangle path.
         renderer_vulkan/uberhar_dynamic_tev_preparation.h
-        # AstraEH: Validated persistent generic-module envelope.
+        # Validated persistent generic-module envelope.
         renderer_vulkan/uberhar_spirv_cache.h
         renderer_vulkan/uberhar_compute_rect.h
         renderer_vulkan/uberhar_compute_rect_shader.h
-        # CodexAstraLocal: Count joint rejection states at the existing report cadence.
+        # Count joint rejection states at the existing report cadence.
         renderer_vulkan/uberhar_compute_census.h
-        # CodexAstraLocal: Bounded demand and ownership permit safe CPU pipeline reuse.
+        # Bounded demand and ownership permit safe CPU pipeline reuse.
         renderer_vulkan/uberhar_adaptive_cpu_policy.h
         renderer_vulkan/uberhar_cpu_fragment_cache.h
         renderer_vulkan/vk_blit_helper.cpp
@@ -223,14 +223,14 @@ if (ENABLE_VULKAN)
         renderer_vulkan/vk_graphics_pipeline.h
         renderer_vulkan/vk_master_semaphore.cpp
         renderer_vulkan/vk_master_semaphore.h
-        renderer_vulkan/vk_memory_diagnostics.h # CodexAstraUlt: Allocation-event counters.
+        renderer_vulkan/vk_memory_diagnostics.h # Allocation-event counters.
         renderer_vulkan/vk_memory_util.cpp
         renderer_vulkan/vk_memory_util.h
-        renderer_vulkan/uberhar_gpu_vertex_policy.h # AstraPro: Ready-only GPU admission.
-        renderer_vulkan/uberhar_fragment_policy.h # AstraPro: Bounded optional specialization.
+        renderer_vulkan/uberhar_gpu_vertex_policy.h # Ready-only GPU admission.
+        renderer_vulkan/uberhar_fragment_policy.h # Bounded optional specialization.
         renderer_vulkan/vk_rasterizer.cpp
         renderer_vulkan/vk_rasterizer.h
-        # CodexAstraLocal: Default-off bounded submitted vertex evidence.
+        # Default-off bounded submitted vertex evidence.
         renderer_vulkan/vk_vertex_capture.cpp
         renderer_vulkan/vk_vertex_capture.h
         renderer_vulkan/uberhar_vertex_capture_policy.h
@@ -243,11 +243,11 @@ if (ENABLE_VULKAN)
         renderer_vulkan/vk_instance.h
         renderer_vulkan/vk_pipeline_cache.cpp
         renderer_vulkan/vk_pipeline_cache.h
-        renderer_vulkan/uberhar_image_descriptors.h # CodexAstraLocal: Exact descriptor lifetime reuse.
-        $<$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>:renderer_vulkan/vk_platform.cpp>
+        renderer_vulkan/uberhar_image_descriptors.h # Exact descriptor lifetime reuse.
+        renderer_vulkan/vk_platform.cpp
         renderer_vulkan/vk_platform.h
-        $<$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>:renderer_vulkan/vk_present_window.cpp>
-        $<$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>:renderer_vulkan/vk_present_window.h>
+        renderer_vulkan/vk_present_window.cpp
+        renderer_vulkan/vk_present_window.h
         renderer_vulkan/vk_render_manager.cpp
         renderer_vulkan/vk_render_manager.h
         renderer_vulkan/vk_shader_disk_cache.cpp
@@ -256,15 +256,15 @@ if (ENABLE_VULKAN)
         renderer_vulkan/vk_shader_util.h
         renderer_vulkan/vk_stream_buffer.cpp
         renderer_vulkan/vk_stream_buffer.h
-        $<$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>:renderer_vulkan/vk_swapchain.cpp>
-        $<$<NOT:$<BOOL:${ENABLE_LIBRETRO}>>:renderer_vulkan/vk_swapchain.h>
+        renderer_vulkan/vk_swapchain.cpp
+        renderer_vulkan/vk_swapchain.h
         renderer_vulkan/vk_texture_runtime.cpp
         renderer_vulkan/vk_texture_runtime.h
         shader/generator/spv_fs_shader_gen.cpp
         shader/generator/spv_fs_shader_gen.h
     )
     target_link_libraries(video_core PRIVATE vulkan-headers vma sirit SPIRV glslang)
-    # CodexAstraLocal: Branch build tags may report native version "0". Stamp
+    # Branch build tags may report native version "0". Stamp
     # opt-in evidence with the app's actual fork version without changing shaders.
     file(READ "${CMAKE_SOURCE_DIR}/UBERHAR_VERSION" UBERHAR_CAPTURE_VERSION LIMIT 64)
     string(STRIP "${UBERHAR_CAPTURE_VERSION}" UBERHAR_CAPTURE_VERSION)
@@ -277,7 +277,7 @@ if (ENABLE_VULKAN)
         COMPILE_DEFINITIONS "UBERHAR_CAPTURE_VERSION=\"${UBERHAR_CAPTURE_VERSION}\"")
 endif()
 
-# CodexAstraLocal: CPU diagnostics also compile without Vulkan. Preserve the
+# CPU diagnostics also compile without Vulkan. Preserve the
 # capture version stamp while giving this independent owner its own source define.
 file(READ "${CMAKE_SOURCE_DIR}/UBERHAR_VERSION" UBERHAR_TIMING_VERSION LIMIT 64)
 string(STRIP "${UBERHAR_TIMING_VERSION}" UBERHAR_TIMING_VERSION)

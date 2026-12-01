@@ -151,11 +151,7 @@ void CubebSink::Impl::LogCallback(char const* format, ...) {
     std::array<char, 512> buffer{};
     std::va_list args;
     va_start(args, format);
-#ifdef _MSC_VER
-    vsprintf_s(buffer.data(), buffer.size(), format, args);
-#else
     vsnprintf(buffer.data(), buffer.size(), format, args);
-#endif
     va_end(args);
     buffer.back() = '\0';
     LOG_DEBUG(Audio_Sink, "{}", buffer.data());

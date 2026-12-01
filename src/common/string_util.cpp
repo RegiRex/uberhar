@@ -20,13 +20,7 @@
 #include "common/logging/log.h"
 #include "common/string_util.h"
 
-#ifdef _WIN32
-#include <windows.h>
-#endif
 
-#if defined(__APPLE__)
-#include <CoreFoundation/CFString.h>
-#endif
 
 namespace Common {
 
@@ -85,9 +79,6 @@ bool SplitPath(const std::string& full_path, std::string* _pPath, std::string* _
 
     std::size_t dir_end = full_path.find_last_of("/"
 // windows needs the : included for something like just "C:" to be considered a directory
-#ifdef _WIN32
-                                                 ":"
-#endif
     );
     if (std::string::npos == dir_end)
         dir_end = 0;
@@ -181,94 +172,7 @@ std::u16string UTF8ToUTF16(std::string_view input) {
     return boost::locale::conv::utf_to_utf<char16_t>(input.data(), input.data() + input.size());
 }
 
-#if defined(__APPLE__)
-// macOS filesystems may expose decomposed Unicode names through directory listings.
-// Normalize to NFC before passing names to guest APIs that expect stable text.
-std::string NormalizeNFDToNFC(std::string_view input) {
-    const std::string fallback(input);
 
-    // Core Foundation string
-    CFStringRef source =
-        CFStringCreateWithBytes(kCFAllocatorDefault, reinterpret_cast<const UInt8*>(input.data()),
-                                static_cast<CFIndex>(input.size()), kCFStringEncodingUTF8, false);
-
-    if (source == nullptr) {
-        return fallback;
-    }
-
-    // Mutable copy of the source string
-    CFMutableStringRef normalized = CFStringCreateMutableCopy(kCFAllocatorDefault, 0, source);
-    CFRelease(source);
-
-    if (normalized == nullptr) {
-        return fallback;
-    }
-    // Normalize the string to NFC form
-    CFStringNormalize(normalized, kCFStringNormalizationFormC);
-
-    const CFIndex max_size = CFStringGetMaximumSizeForEncoding(CFStringGetLength(normalized),
-                                                               kCFStringEncodingUTF8) +
-                             1; // +1 for null terminator
-
-    std::string output(static_cast<std::size_t>(max_size), '\0');
-
-    // Convert the normalized string back to UTF-8
-    const bool converted =
-        CFStringGetCString(normalized, &output[0], max_size, kCFStringEncodingUTF8);
-
-    CFRelease(normalized);
-
-    if (!converted) {
-        return fallback;
-    }
-
-    output.resize(std::strlen(output.c_str()));
-    return output;
-}
-#endif
-
-#ifdef _WIN32
-static std::wstring CPToUTF16(u32 code_page, const std::string& input) {
-    const auto size =
-        MultiByteToWideChar(code_page, 0, input.data(), static_cast<int>(input.size()), nullptr, 0);
-
-    if (size == 0) {
-        return {};
-    }
-
-    std::wstring output(size, L'\0');
-
-    if (size != MultiByteToWideChar(code_page, 0, input.data(), static_cast<int>(input.size()),
-                                    &output[0], static_cast<int>(output.size()))) {
-        output.clear();
-    }
-
-    return output;
-}
-
-std::string UTF16ToUTF8(const std::wstring& input) {
-    const auto size = WideCharToMultiByte(CP_UTF8, 0, input.data(), static_cast<int>(input.size()),
-                                          nullptr, 0, nullptr, nullptr);
-    if (size == 0) {
-        return "";
-    }
-
-    std::string output(size, '\0');
-
-    if (size != WideCharToMultiByte(CP_UTF8, 0, input.data(), static_cast<int>(input.size()),
-                                    &output[0], static_cast<int>(output.size()), nullptr,
-                                    nullptr)) {
-        output.clear();
-    }
-
-    return output;
-}
-
-std::wstring UTF8ToUTF16W(const std::string& input) {
-    return CPToUTF16(CP_UTF8, input);
-}
-
-#endif
 
 std::string StringFromFixedZeroTerminatedBuffer(const char* buffer, std::size_t max_len) {
     std::size_t len = 0;

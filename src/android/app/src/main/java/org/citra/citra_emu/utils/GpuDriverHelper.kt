@@ -75,7 +75,7 @@ object GpuDriverHelper {
         )
     }
 
-    // CodexAstraLocal: Resolve a title's driver before native creation without overwriting the global install.
+    // Resolve a title's driver before native creation without overwriting the global install.
     @Synchronized
     fun prepareDriverForGame(titleId: String): Boolean {
         val started = SystemClock.elapsedRealtime()
@@ -103,7 +103,7 @@ object GpuDriverHelper {
         var outcome = NativeLibrary.initializeGpuDriver(
             hookLibPath, directory, metadata.libraryName, fileRedirectionPath
         )
-        // CodexAstraLocal: Native reports the actual library outcome. A title driver that fails
+        // Native reports the actual library outcome. A title driver that fails
         // to load retries the saved global choice before settling on the system driver.
         if (outcome == 1 && metadata.libraryName != null) {
             fallback = true
@@ -127,7 +127,7 @@ object GpuDriverHelper {
             }
         }
         Log.info("GPU driver selection: title=$titleId requested=${requested?.label ?: "Global"} effective=$effective fallback=$fallback ready=$ready prepare_ms=${SystemClock.elapsedRealtime() - started}")
-        // CodexAstraLocal: The accepted native lifetime gate proves prior renderer/worker users drained.
+        // The accepted native lifetime gate proves prior renderer/worker users drained.
         // Keep eight recent immutable installations and 512 MiB total, never deleting this selection.
         if (ready) pruneDriverInstallations(directory)
         return ready
@@ -136,13 +136,13 @@ object GpuDriverHelper {
     private fun prepareImmutableDriver(archive: DocumentFile): Pair<File, GpuDriverMetadata> {
         val cacheRoot = File(CitraApplication.appContext.filesDir, "gpu_driver_titles")
         check(cacheRoot.mkdirs() || cacheRoot.isDirectory)
-        // CodexAstraLocal: Only incomplete private staging files are removed here; live immutable installs stay untouched.
+        // Only incomplete private staging files are removed here; live immutable installs stay untouched.
         cacheRoot.listFiles()?.filter {
             it.name.endsWith(".pending") || (it.name.startsWith("driver-") && it.name.endsWith(".zip"))
         }?.forEach { it.deleteRecursively() }
         val snapshot = File.createTempFile("driver-", ".zip", cacheRoot)
         try {
-            // CodexAstraLocal: Hash, metadata and extraction consume one bounded private snapshot,
+            // Hash, metadata and extraction consume one bounded private snapshot,
             // so external archive replacement cannot poison its content-addressed installation.
             val digest = MessageDigest.getInstance("SHA-256")
             archive.inputStream().use { input ->
@@ -187,7 +187,7 @@ object GpuDriverHelper {
     }
 
     private fun extractBoundedDriver(snapshot: File, directory: File) {
-        // CodexAstraLocal: Limit expanded bytes and entries as well as compressed input; never follow ZIP paths outside staging.
+        // Limit expanded bytes and entries as well as compressed input; never follow ZIP paths outside staging.
         val prefix = directory.canonicalPath + "/"
         ZipInputStream(BufferedInputStream(snapshot.inputStream())).use { zip ->
             var entries = 0
@@ -240,7 +240,7 @@ object GpuDriverHelper {
             ?.sortedByDescending { it.lastModified() } ?: return
         var bytes = 0L
         var retained = 0
-        // CodexAstraLocal: Account for the selected directory first so older entries cannot displace it.
+        // Account for the selected directory first so older entries cannot displace it.
         val selected = installations.filter { it.canonicalPath + "/" == selectedDirectory }
         val ordered = selected + installations.filterNot { it in selected }
         ordered.forEach { directory ->

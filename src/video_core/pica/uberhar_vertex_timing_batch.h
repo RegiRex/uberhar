@@ -7,7 +7,7 @@
 
 namespace Pica {
 
-// CodexAstraLocal: This optional Combo runner retains ONE complete draw-local
+// This optional Combo runner retains ONE complete draw-local
 // FIFO/cache, live shader unit callbacks, and assembler across prefix/chunk/suffix.
 // Never split a draw into calls to RunNativeVertexBatch: that would reset carry
 // and cache semantics. The unchanged ordinary runner remains the disabled path.
@@ -47,7 +47,7 @@ NativeVertexCounts RunTimedNativeVertexBatch(u32 count, bool indexed, VertexAt&&
                 output = &result;
             }
         }
-        // CodexAstraLocal: Include hit selection/miss insertion and value copies
+        // Include hit selection/miss insertion and value copies
         // in the explicit cache interval. Submission includes AddTriangle work.
         if (observed) timing.Mark(VertexTiming::Stage::Cache);
         submit(*output);

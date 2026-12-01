@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Execute the actual worker terminal boundary, not a GPU queue.
+"""Execute the actual worker terminal boundary, not a GPU queue.
 
 The scheduler's exact submission/allocation seam and real ShaderFailureState are
 used. Chunk commands, allocation and completion are controlled fault adapters.
@@ -32,8 +32,8 @@ template<typename F> bool Typed(F&& function) {
     try { function(); } catch (const VideoCore::ShaderRecoveryError&) { return true; }
     return false;
 }
-// CodexAstraLocal: Retain the shared terminal worker proof after packet observer retirement.
-// CodexAstraLocal: Only command execution/allocation are modeled. The exact
+// Retain the shared terminal worker proof after packet observer retirement.
+// Only command execution/allocation are modeled. The exact
 // production boundary decides whether failures latch and later work is canceled.
 struct Harness {
     struct Chunk {
@@ -57,7 +57,7 @@ struct Harness {
         if (fault == 2) throw std::runtime_error{"unrelated driver failure"};
     }
     void Run() {
-        // CodexAstraLocal: This scope stands for the execution lock. Its closing
+        // This scope stands for the execution lock. Its closing
         // brace comes from the actual source.
         {
         struct ExecutionScope {
@@ -124,7 +124,7 @@ def main():
     source = root / "src/video_core/renderer_vulkan/vk_scheduler.cpp"
     text = source.read_text()
     start = text.index("const bool has_submit = work->HasSubmit();")
-    # CodexAstraLocal: Keep the execution-scope close; reserve recycling is the next stable boundary.
+    # Keep the execution-scope close; reserve recycling is the next stable boundary.
     end = text.index("\n        {\n            std::scoped_lock rl", start)
     seam = text[start:end]
     assert seam.count("AllocateWorkerCommandBuffers();") == 1

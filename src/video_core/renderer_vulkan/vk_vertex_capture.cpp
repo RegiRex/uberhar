@@ -20,7 +20,7 @@
 #include "video_core/renderer_vulkan/vk_vertex_capture.h"
 #include "video_core/shader/generator/shader_uniforms.h"
 
-// CodexAstraLocal: CMake stamps the fork version; standalone host seam tests
+// CMake stamps the fork version; standalone host seam tests
 // identify themselves explicitly rather than claiming an installed APK version.
 #ifndef UBERHAR_CAPTURE_VERSION
 #define UBERHAR_CAPTURE_VERSION "unversioned-host-probe"
@@ -32,7 +32,7 @@ using namespace Pica::Shader::Generator;
 using Json = nlohmann::json;
 static_assert(std::endian::native == std::endian::little);
 
-// CodexAstraLocal: Fixed section names carry only defined scalar/guest bytes.
+// Fixed section names carry only defined scalar/guest bytes.
 // Registers are the PICA u32 register array, never arbitrary C++ object memory.
 constexpr std::array<std::string_view, 24> SectionNames{
     "regs", "program", "swizzle", "defaults", "uniform_f", "uniform_b", "uniform_i",
@@ -93,7 +93,7 @@ struct Config {
     u32 color_count{};
 };
 
-// CodexAstraLocal: Exact fixed-width identities avoid rounded JSON numbers.
+// Exact fixed-width identities avoid rounded JSON numbers.
 u64 Hex(const Json& value) {
     const auto& s = value.get_ref<const std::string&>();
     if (s.size() != 16)
@@ -105,7 +105,7 @@ u64 Hex(const Json& value) {
     return result;
 }
 
-// CodexAstraLocal: Configuration numbers must retain their exact integer type.
+// Configuration numbers must retain their exact integer type.
 u32 Bounded(const Json& object, const char* key, u32 fallback, u32 maximum, u32 minimum = 0) {
     if (!object.contains(key))
         return fallback;
@@ -115,7 +115,7 @@ u32 Bounded(const Json& object, const char* key, u32 fallback, u32 maximum, u32 
     return v.get<u32>();
 }
 
-// CodexAstraLocal: Record selected pipeline context without copying ABI padding.
+// Record selected pipeline context without copying ABI padding.
 PipelineIdentity Identity(const BindingState& state) {
     const auto& dynamic = state.pipeline.dynamic_info;
     return {state.pipeline_key, state.source_hash, state.shader_ids,
@@ -125,7 +125,7 @@ PipelineIdentity Identity(const BindingState& state) {
         static_cast<u32>(state.pipeline.state.attachments.depth), state.specialized};
 }
 
-// CodexAstraLocal: Enumerate ABI semantic fields; padding is never copied from
+// Enumerate ABI semantic fields; padding is never copied from
 // host memory. The same ranges are emitted for an independent replay reader.
 template <typename F> void UniformRanges(u32 binding, F&& field) {
     if (binding == 0) {
@@ -158,7 +158,7 @@ template <typename F> void UniformRanges(u32 binding, F&& field) {
 }
 } // namespace
 
-// CodexAstraLocal: Stable fixed metadata owns a bounded set of byte buffers.
+// Stable fixed metadata owns a bounded set of byte buffers.
 // Workers only publish atomic evidence; they never allocate, serialize or write.
 struct Store {
     std::array<Packet, MaxPackets> packets;
@@ -167,7 +167,7 @@ struct Store {
     u32 row_count{};
     std::size_t allocated{}, copied{};
 };
-// CodexAstraLocal: The writer and store coexist at exit; parsing occurs before
+// The writer and store coexist at exit; parsing occurs before
 // the writer exists. Leave at least 64 KiB for config/owners/fixed bookkeeping.
 static_assert(sizeof(Store) < MetadataReserve / 4);
 static_assert(MaxManifestBytes + sizeof(Store) < MetadataReserve * 3 / 4);
@@ -187,7 +187,7 @@ struct Session::Impl {
     u32 current_ordinal{};
     s32 packet{-1};
 
-    // CodexAstraLocal: Abandoned preparation releases only its own bytes;
+    // Abandoned preparation releases only its own bytes;
     // committed payload remains owned until queued evidence has drained.
     void Abort() noexcept {
         if (packet >= 0 && !store->packets[packet].queued) {
@@ -200,7 +200,7 @@ struct Session::Impl {
         packet = -1;
     }
 
-    // CodexAstraLocal: Reserve byte/copy budgets before any payload write.
+    // Reserve byte/copy budgets before any payload write.
     bool Append(u32 section, const void* data, std::size_t bytes) noexcept {
         if (packet < 0)
             return false;
@@ -219,7 +219,7 @@ struct Session::Impl {
     }
 };
 
-// CodexAstraLocal: Called only after the corresponding draw command records;
+// Called only after the corresponding draw command records;
 // this publishes execution evidence without asserting submission/completion.
 void Token::Recorded() const noexcept {
     if (!owner || !tick)
@@ -235,11 +235,11 @@ void Token::Recorded() const noexcept {
     }
 }
 
-// CodexAstraLocal: Fixed owner state is created only for a validated opt-in request.
+// Fixed owner state is created only for a validated opt-in request.
 Session::Session() : impl{std::make_unique<Impl>()} {}
 Session::~Session() = default;
 
-// CodexAstraLocal: Parse one bounded title-specific request and refuse existing
+// Parse one bounded title-specific request and refuse existing
 // artifact IDs. Optional diagnostics cannot escape into normal initialization.
 std::unique_ptr<Session> Session::Load(u64 title, u64 run, u32 manual_phase) noexcept {
     try {
@@ -254,7 +254,7 @@ std::unique_ptr<Session> Session::Load(u64 title, u64 run, u32 manual_phase) noe
         const auto length = input.ReadBytes(bytes.data(), bytes.size());
         if (length > MaxConfigBytes)
             return {};
-        // CodexAstraLocal: Bound parser nodes/depth as well as source bytes;
+        // Bound parser nodes/depth as well as source bytes;
         // malformed diagnostics cannot allocate an arbitrarily expanded tree.
         u32 nodes{};
         std::array<std::array<std::string, 16>, 5> object_keys;
@@ -263,7 +263,7 @@ std::unique_ptr<Session> Session::Load(u64 title, u64 run, u32 manual_phase) noe
             [&](int depth, Json::parse_event_t event, Json& parsed) {
                 if (++nodes > 128 || depth > 4)
                     throw std::runtime_error("configuration structure bound");
-                // CodexAstraLocal: Duplicate keys cannot silently replace an
+                // Duplicate keys cannot silently replace an
                 // enable bit or selector after the operator has reviewed it.
                 if (event == Json::parse_event_t::object_start && depth < 4)
                     key_counts[depth + 1] = 0;
@@ -281,12 +281,10 @@ std::unique_ptr<Session> Session::Load(u64 title, u64 run, u32 manual_phase) noe
         if (!root.is_object() || !root.contains("enabled") ||
             !root.at("enabled").is_boolean() || !root.at("enabled").get<bool>())
             return {};
-        // CodexAstraLocal: These adapters do not preserve fopen's exclusive x
+        // These adapters do not preserve fopen's exclusive x
         // flag. Reject only the optional diagnostic before any capture work;
         // normal emulation/storage retains its existing behavior.
-#if defined(_WIN32) || defined(HAVE_LIBRETRO_VFS)
-        return {};
-#elif defined(ANDROID)
+#if defined(ANDROID)
         if (!AndroidUtils::CanUseRawFS())
             return {};
 #endif
@@ -317,7 +315,7 @@ std::unique_ptr<Session> Session::Load(u64 title, u64 run, u32 manual_phase) noe
         const auto& selector = root.at("selector");
         if (!selector.is_object())
             return {};
-        // CodexAstraLocal: Reject typos instead of silently broadening capture.
+        // Reject typos instead of silently broadening capture.
         constexpr std::array root_keys{"schema", "enabled", "capture_id", "mode", "title_id",
             "trigger", "delay_swaps", "window_swaps", "packets_per_swap", "selector"};
         constexpr std::array selector_keys{"attempt_ordinal", "program_hash", "swizzle_hash",
@@ -353,24 +351,24 @@ std::unique_ptr<Session> Session::Load(u64 title, u64 run, u32 manual_phase) noe
         s.path = FileUtil::GetUserPath(FileUtil::UserPath::DumpDir) +
                  "uberhar_vertex_capture/" + cfg.id + ".uvc";
         if (FileUtil::Exists(s.path))
-            return {}; // CodexAstraLocal: Explicit experiment IDs never overwrite evidence.
+            return {}; // Explicit experiment IDs never overwrite evidence.
         s.window = Window{cfg.delay, cfg.width, manual_phase};
         s.config = std::move(cfg);
         s.title = title;
         s.run = run;
         s.store = std::make_shared<Store>();
-        // CodexAstraLocal Log Line: One opt-in record; absent/disabled config is silent.
+        // Log line: One opt-in record; absent/disabled config is silent.
         LOG_INFO(Render_Vulkan, "Uberhar vertex capture configured: id={} mode={} title={:016x} "
                  "window={} packets={} bytes={} trigger=manual_gameplay_edge",
                  s.config.id, mode, title, s.config.width, MaxPackets, MaxBytes);
         return result;
     } catch (...) {
-        // CodexAstraLocal: Configuration/optional diagnostic IO never escapes emulation.
+        // Configuration/optional diagnostic IO never escapes emulation.
         return {};
     }
 }
 
-// CodexAstraLocal: Title switches close the window immediately, including
+// Title switches close the window immediately, including
 // switches between two swaps; a later return never re-arms this request.
 void Session::ObserveIdentity(u64 title, u64 run) noexcept {
     auto& s = *impl;
@@ -381,7 +379,7 @@ void Session::ObserveIdentity(u64 title, u64 run) noexcept {
     }
 }
 
-// CodexAstraLocal: A new run must not inherit tick or phase evidence, even
+// A new run must not inherit tick or phase evidence, even
 // when it happens to select the same title on a reused renderer.
 void Session::NextSwap(u64 title, u64 run, u32 phase, bool startup,
                        std::optional<u64> submitted, u64 completed) noexcept {
@@ -395,7 +393,7 @@ void Session::NextSwap(u64 title, u64 run, u32 phase, bool startup,
     s.ordinal = 0;
 }
 
-// CodexAstraLocal: Count global optional-request ordinals before filtering so
+// Count global optional-request ordinals before filtering so
 // discovery selectors retain the same population during payload capture.
 void Session::BeginDraw(const Pica::RegsInternal& regs, Pica::ShaderSetup& setup,
                         bool indexed) noexcept {
@@ -404,7 +402,7 @@ void Session::BeginDraw(const Pica::RegsInternal& regs, Pica::ShaderSetup& setup
     s.committed = false;
     if (!s.window.Active() || s.finished)
         return;
-    // CodexAstraLocal: Saturate rather than wrap if a stalled swap interval
+    // Saturate rather than wrap if a stalled swap interval
     // contains an extreme number of optional requests.
     if (s.ordinal >= MaxExaminedPerSwap) { ++s.capped; return; }
     const u32 ordinal = s.ordinal++;
@@ -430,7 +428,7 @@ void Session::BeginDraw(const Pica::RegsInternal& regs, Pica::ShaderSetup& setup
     s.indexed = indexed;
 }
 
-// CodexAstraLocal: Every preparation return closes the attempt; failed chosen
+// Every preparation return closes the attempt; failed chosen
 // ordinals are censored rather than silently replaced by unrelated later draws.
 void Session::EndDraw() noexcept {
     auto& s = *impl;
@@ -441,7 +439,7 @@ void Session::EndDraw() noexcept {
 bool Session::WantsPayload() const noexcept { return impl->current && !impl->config.discover; }
 bool Session::HasAttempt() const noexcept { return impl->current; }
 
-// CodexAstraLocal: Bound count/span, aggregate allocation and copy work before
+// Bound count/span, aggregate allocation and copy work before
 // freezing guest state. No live guest pointers survive this call.
 void Session::PreparePayload(const Pica::RegsInternal& regs, const Pica::ShaderSetup& setup,
     const Pica::AttributeBuffer& defaults,
@@ -503,7 +501,7 @@ void Session::PreparePayload(const Pica::RegsInternal& regs, const Pica::ShaderS
     } catch (...) { ++s.errors; s.Abort(); }
 }
 
-// CodexAstraLocal: Preserve actual uploaded compact rows while excluding
+// Preserve actual uploaded compact rows while excluding
 // uninitialized alignment gaps; sparse/high-base indices retain their span.
 void Session::CopyVertex(u32 binding, u32 guest_offset, u32 guest_stride, u32 upload_stride,
                          u32 span, const u8* uploaded) noexcept {
@@ -524,13 +522,13 @@ void Session::CopyVertex(u32 binding, u32 guest_offset, u32 guest_stride, u32 up
     p.size += bytes; s.store->copied += bytes;
     p.bindings[p.binding_count++] = {binding, guest_offset, guest_stride, upload_stride, span};
 }
-// CodexAstraLocal: Defaults are the initialized bytes from the existing upload,
+// Defaults are the initialized bytes from the existing upload,
 // separate from original f24 defaults used by the CPU oracle.
 void Session::CopyFixed(std::span<const u8> uploaded) noexcept {
     if (uploaded.size() > 272) { ++impl->capped; impl->Abort(); return; }
     impl->Append(19, uploaded.data(), uploaded.size());
 }
-// CodexAstraLocal: Keep the actual widened index sequence and original width;
+// Keep the actual widened index sequence and original width;
 // ordered duplicate keys are essential for the CPU FIFO replay.
 void Session::CopyIndices(u32 original, u32 width, std::span<const u8> uploaded) noexcept {
     auto& s = *impl;
@@ -549,7 +547,7 @@ void Session::CopyIndices(u32 original, u32 width, std::span<const u8> uploaded)
     s.Append(20, uploaded.data(), uploaded.size());
 }
 
-// CodexAstraLocal: Freeze final bound semantics after successful pipeline binding;
+// Freeze final bound semantics after successful pipeline binding;
 // the returned token still needs real command execution and queue acceptance.
 Token Session::Commit(const BindingState& bound, const StreamBuffer& uniforms, u64 tick) noexcept {
     auto& s = *impl;
@@ -587,7 +585,7 @@ Token Session::Commit(const BindingState& bound, const StreamBuffer& uniforms, u
             p.bound = bound; p.identity = Identity(bound);
             constexpr std::array<u32, 3> sizes{1616, 32, 1328};
             for (u32 binding = 0; binding < 3; ++binding) {
-                // CodexAstraLocal: Copy directly into the reserved packet. A
+                // Copy directly into the reserved packet. A
                 // temporary uniform image would duplicate unbudgeted copies.
                 u32 semantic_bytes{};
                 UniformRanges(binding, [&](u32, u32 size) { semantic_bytes += size; });
@@ -622,11 +620,11 @@ Token Session::Commit(const BindingState& bound, const StreamBuffer& uniforms, u
     } catch (...) { ++s.errors; s.Abort(); return {}; }
 }
 
-// CodexAstraLocal: Bounded serialization and file publication are below; neither
+// Bounded serialization and file publication are below; neither
 // this session nor its queued evidence token creates a logging/IO worker.
 
 namespace {
-// CodexAstraLocal: Format directly into a fixed 128 KiB buffer. There is no JSON
+// Format directly into a fixed 128 KiB buffer. There is no JSON
 // DOM or second payload-sized serialization buffer at artifact publication.
 class Writer {
 public:
@@ -656,7 +654,7 @@ public:
     bool good{true};
 };
 
-// CodexAstraLocal: Canonical scalar-only records keep artifacts portable and
+// Canonical scalar-only records keep artifacts portable and
 // selectors independent of host pointer values or C++ structure layout.
 void WriteKey(Writer& out, const Key& key) {
     out.Format("{{\"program_hash\":\"{:016x}\",\"swizzle_hash\":\"{:016x}\","
@@ -665,7 +663,7 @@ void WriteKey(Writer& out, const Key& key) {
                key.program, key.swizzle, key.entry, key.count, key.inputs, key.outputs,
                key.color, key.depth);
 }
-// CodexAstraLocal: Shader identities name the selected transport route, not
+// Shader identities name the selected transport route, not
 // proof that a differing vertex value contributed to visible pixels.
 void WriteIdentity(Writer& out, const PipelineIdentity& value) {
     out.Format("{{\"key\":\"{:016x}\",\"vs_config_hash\":\"{:016x}\","
@@ -679,7 +677,7 @@ void WriteIdentity(Writer& out, const PipelineIdentity& value) {
         value.scissor[0], value.scissor[1], value.scissor[2], value.scissor[3],
         value.color_format, value.depth_format);
 }
-// CodexAstraLocal: Retain exact generation/format decisions for independent
+// Retain exact generation/format decisions for independent
 // replay; host capabilities must not silently replace the captured profile.
 void WriteProfile(Writer& out, const Pica::Shader::Profile& profile) {
     out.Put("{");
@@ -693,7 +691,7 @@ void WriteProfile(Writer& out, const Pica::Shader::Profile& profile) {
     PROFILE_FLAG(has_gl_nv_fragment_shader_interlock); PROFILE_FLAG(has_gl_intel_fragment_shader_ordering);
     PROFILE_FLAG(has_gl_nv_fragment_shader_barycentric); PROFILE_FLAG(vk_disable_spirv_optimizer);
     PROFILE_FLAG(vk_use_spirv_generator);
-    // CodexAstraLocal: Captured compiler identity includes the specialized pruning comparison.
+    // Captured compiler identity includes the specialized pruning comparison.
     PROFILE_FLAG(vk_prune_tev); PROFILE_FLAG(is_vulkan);
 #undef PROFILE_FLAG
     out.Put("\"vk_format_traits\":[");
@@ -711,7 +709,7 @@ void WriteProfile(Writer& out, const Pica::Shader::Profile& profile) {
     out.Put("]}");
 }
 
-// CodexAstraLocal: Emit named fields/sections and explicit lifecycle states,
+// Emit named fields/sections and explicit lifecycle states,
 // including actual buffer formats and zero-masked UBO semantic ranges.
 void WritePacket(Writer& out, const Packet& p, u32 id, std::size_t base,
                  std::optional<u64> submitted, u64 completed) {
@@ -772,7 +770,7 @@ void WritePacket(Writer& out, const Packet& p, u32 id, std::size_t base,
         const auto& a = layout.attributes[i];
         const u32 type = static_cast<u32>(a.type.Value()), size = a.size.Value();
         const auto& trait = p.bound.profile.vk_format_traits[type * 4 + size - 1];
-        // CodexAstraLocal: Match GraphicsPipeline's actual widened fetch when
+        // Match GraphicsPipeline's actual widened fetch when
         // the original three-component format requires four-component emulation.
         const auto& effective = trait.needs_emulation
             ? p.bound.profile.vk_format_traits[type * 4 + 3] : trait;
@@ -782,7 +780,7 @@ void WritePacket(Writer& out, const Packet& p, u32 id, std::size_t base,
                    effective.native_format, trait.needs_conversion != 0, trait.needs_emulation != 0);
     }
     const auto& e = p.bound.extra;
-    // CodexAstraLocal: Preserve the bound Combo arithmetic policy so a replay
+    // Preserve the bound Combo arithmetic policy so a replay
     // cannot regenerate the old dot reduction for a new precise-JIT shader.
     out.Format("]}},\"extra\":{{\"use_clip_planes\":{},\"use_geometry_shader\":{},"
                "\"sanitize_mul\":{},\"separable_shader\":{},\"precise_jit_dot\":{},\"load_flags\":[",
@@ -810,14 +808,14 @@ void WritePacket(Writer& out, const Packet& p, u32 id, std::size_t base,
 }
 } // namespace
 
-// CodexAstraLocal: Existing drained teardown owns one bounded exclusive write.
+// Existing drained teardown owns one bounded exclusive write.
 // Killing the process may lose RAM evidence; no new wait or writer is introduced.
 void Session::Finish(std::optional<u64> submitted, u64 completed) noexcept {
     auto& s = *impl;
     if (s.finished) return;
     s.finished = true;
     s.Abort();
-    // CodexAstraLocal: Retain proven old-run watermarks after an identity close;
+    // Retain proven old-run watermarks after an identity close;
     // never authorize its pending evidence using a later run's submission.
     if (s.identity_valid) {
         if (submitted) s.submitted = std::max(s.submitted.value_or(0), *submitted);
@@ -876,7 +874,7 @@ void Session::Finish(std::optional<u64> submitted, u64 completed) noexcept {
             if (packets++) out.Put(",");
             const auto manifest_start = out.used;
             WritePacket(out, p, i, payload_size, s.submitted, s.completed);
-            // CodexAstraLocal: Keep the producer's complete-packet cap aligned
+            // Keep the producer's complete-packet cap aligned
             // with strict readers even if a later schema adds metadata fields.
             const auto packet_metadata = out.used - manifest_start;
             if (!out.good || packet_metadata > PacketMetadataReserve ||
@@ -890,11 +888,9 @@ void Session::Finish(std::optional<u64> submitted, u64 completed) noexcept {
             throw std::runtime_error("capture serialization bound or existing output");
         if (!FileUtil::CreateFullPath(s.path))
             throw std::runtime_error("capture directory unavailable");
-        // CodexAstraLocal: This provider must honor exclusive creation. SAF,
+        // This provider must honor exclusive creation. SAF,
         // Windows and libretro adapters discard the x mode, so stay disabled.
-#if defined(_WIN32) || defined(HAVE_LIBRETRO_VFS)
-        throw std::runtime_error("capture requires exclusive raw filesystem creation");
-#elif defined(ANDROID)
+#if defined(ANDROID)
         if (!AndroidUtils::CanUseRawFS())
             throw std::runtime_error("capture requires exclusive raw filesystem creation");
 #endif
@@ -911,17 +907,17 @@ void Session::Finish(std::optional<u64> submitted, u64 completed) noexcept {
                 ok &= output.WriteBytes(p.data.get(), p.size) == p.size;
         }
         ok &= output.Flush();
-        // CodexAstraLocal: Report retention only after the provider also closes
+        // Report retention only after the provider also closes
         // the stream successfully; a failed/partial artifact remains untouched.
         ok &= output.Close();
-        // CodexAstraLocal Log Line: One finite opt-in artifact summary, no guest bytes.
+        // Log line: One finite opt-in artifact summary, no guest bytes.
         LOG_INFO(Render_Vulkan, "Uberhar vertex capture final: id={} written={} packets={} "
                  "rows={} payload={} capped={} errors={} path={}", s.config.id, ok, packets,
                  s.store->row_count, payload_size, s.capped, s.errors, s.path);
     } catch (...) {
-        // CodexAstraLocal: Even teardown/format/provider failures stay diagnostic.
+        // Even teardown/format/provider failures stay diagnostic.
         try {
-            // CodexAstraLocal Log Line: One bounded failure; preserve any partial file.
+            // Log line: One bounded failure; preserve any partial file.
             LOG_WARNING(Render_Vulkan, "Uberhar vertex capture write unavailable: id={}", s.config.id);
         } catch (...) {
         }

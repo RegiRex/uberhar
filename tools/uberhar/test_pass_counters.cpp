@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version. Refer to license.txt.
-// CodexAstraUlt-2: Exercise the production counter's conservation and frame
+// Exercise the production counter's conservation and frame
 // boundaries without a Vulkan device. Remove only with the pass diagnostics.
 #include <array>
 #include <cstdint>
@@ -90,7 +90,7 @@ void StartupAndSpanningPass() {
 void HistogramAndWindow() {
     Counter c;
     c.FinishFrame();
-    // CodexAstraUlt-2: Distinct boundary values prove the bins' documented range;
+    // Distinct boundary values prove the bins' documented range;
     // these counts cannot be advertised as exact percentile values within a bin.
     constexpr std::array<U64, 12> counts{0, 1, 2, 3, 4, 7, 8, 15, 16, 8192, 16383, 16384};
     constexpr std::array<std::size_t, 12> buckets{0, 1, 2, 2, 3, 3, 4, 4, 5, 14, 14, 15};
@@ -146,7 +146,7 @@ void ComputeAndTail() {
             "run without callback preserves only an unframed tail");
 }
 void Anomalies() {
-    // CodexAstraUlt-2: Invalid hook lifecycles remain visible in the log; the
+    // Invalid hook lifecycles remain visible in the log; the
     // diagnostic must neither repair commands nor silently discard their totals.
     Counter c;
     c.Draw(Kind::Utility);
@@ -157,7 +157,7 @@ void Anomalies() {
     Require(c.Total().anomalies == std::array<U64, 3>{1, 1, 1}, "all lifecycle anomalies observable");
     Require(Sum(c.Total().starts) == 2 && Sum(c.Total().ends) == 2 && Sum(c.Total().draws) == 1,
             "anomalies do not rewrite recorded work");
-    // CodexAstraUlt-2: Exact pass reuse may mix utility and guest graphics.
+    // Exact pass reuse may mix utility and guest graphics.
     // Draw categories identify their origin; they do not require a new pass.
     Counter mixed;
     mixed.Begin(Kind::Utility, 1);

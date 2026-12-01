@@ -9,7 +9,7 @@
 #include "video_core/pica/regs_shader.h"
 
 namespace Vulkan::ReadyVertexPolicy {
-// CodexAstraUlt: Replace AstraPro's obsolete Automatic-only description: both Combo presets
+// Replace the earlier obsolete Automatic-only description: both Combo presets
 // use the same existing guards. Only complete lists with an empty CPU assembler can move
 // without strip/fan tail loss; small batches, uploads and speculative caches remain bounded.
 constexpr u32 MinVertices = 96;
@@ -17,7 +17,7 @@ constexpr u32 MaxVertices = 65535;
 constexpr u32 MaxUploadBytes = 4 * 1024 * 1024;
 constexpr std::size_t MaxPrograms = 128;
 constexpr std::size_t MaxPipelines = 256;
-// AstraPro: Shader topology also assembles independent triples when no guest GS
+// Shader topology also assembles independent triples when no guest GS
 // runs and no winding request is pending. IsEmpty alone does NOT prove winding
 // is clear: an earlier GS emitter can leave a request for the next triangle.
 // Keep the actual guest topology in the pipeline key; both host topologies map
@@ -45,14 +45,14 @@ constexpr Admission Classify(bool automatic, bool debugging, bool assembler_empt
 constexpr bool IsEligible(Admission admission) {
     return admission == Admission::List || admission == Admission::ShaderList;
 }
-// CodexAstraUlt: CPU triangle submission aligns opposite quaternion signs before
+// CPU triangle submission aligns opposite quaternion signs before
 // interpolation. A lit GPU draw needs the enabled geometry or barycentric path
 // to preserve that result; raw per-vertex quaternions are not equivalent.
 constexpr bool CanPreserveQuaternionInterpolation(bool lighting_enabled, bool geometry_shader,
                                                   bool barycentric) {
     return !lighting_enabled || geometry_shader || barycentric;
 }
-// CodexAstraUlt-2: CPU input transport repeats an active zero-stride source,
+// CPU input transport repeats an active zero-stride source,
 // while the inherited GPU uploader omits it. Keep these draws on CPU until
 // their input translation is equivalent; unused loader slots remain eligible.
 inline bool HasActiveZeroStrideLoader(const Pica::PipelineRegs& pipeline) {
@@ -62,7 +62,7 @@ inline bool HasActiveZeroStrideLoader(const Pica::PipelineRegs& pipeline) {
     }
     return false;
 }
-// CodexAstraUlt: Complement the CodexAstraUlt-2 zero-stride fallback with
+// Complement the Uberhar zero-stride fallback with
 // reproduced CPU/GPU input differences. The inherited uploader copies stride
 // bytes, ignores default flags on loaded attributes, and resolves register aliases
 // in loader order instead of ascending attribute order. Keep those draws on CPU;
@@ -92,7 +92,7 @@ inline InputLayoutIssue ClassifyInputLayout(const Pica::PipelineRegs& pipeline,
     const auto& attributes = pipeline.vertex_attributes;
     for (const auto& loader : attributes.attribute_loaders) {
         if (loader.component_count == 0 || loader.byte_count == 0)
-            continue; // CodexAstraUlt: Active zero strides retain their existing guard/accounting.
+            continue; // Active zero strides retain their existing guard/accounting.
         u32 offset = 0;
         for (u32 component = 0; component < loader.component_count && component < 12; ++component) {
             const u32 attribute = loader.GetComponent(component);
@@ -107,7 +107,7 @@ inline InputLayoutIssue ClassifyInputLayout(const Pica::PipelineRegs& pipeline,
                 return InputLayoutIssue::ShortStride;
             if (attribute < requested && attributes.IsDefaultAttribute(attribute))
                 return InputLayoutIssue::DefaultAttribute;
-            // CodexAstraUlt: A loader outside the CPU's requested attribute range
+            // A loader outside the CPU's requested attribute range
             // can still overwrite a requested GPU register; it is also an alias.
             if (attribute >= requested &&
                 (requested_registers & (1U << shader.GetRegisterForAttribute(attribute))))
@@ -116,7 +116,7 @@ inline InputLayoutIssue ClassifyInputLayout(const Pica::PipelineRegs& pipeline,
     }
     return InputLayoutIssue::None;
 }
-// AstraPro: Only a completed, successful, exact-state pipeline can replace CPU
+// Only a completed, successful, exact-state pipeline can replace CPU
 // execution. Pending/failed/mismatched handles always retain the original draw.
 constexpr bool CanSelect(bool done, bool failed, u64 expected, u64 actual) {
     return done && !failed && expected == actual;

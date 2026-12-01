@@ -18,7 +18,7 @@
 #include <oaknut/oaknut.hpp>
 #include "common/common_types.h"
 #include "video_core/pica/shader_setup.h"
-#include "video_core/shader/shader.h" // CodexAstraLocal: Exact typed draw-call tuple.
+#include "video_core/shader/shader.h" // Exact typed draw-call tuple.
 
 using nihstro::Instruction;
 using nihstro::OpCode;
@@ -31,7 +31,7 @@ struct ShaderUnit;
 
 namespace Pica::Shader {
 
-// CodexAstraLocal: Correct the inherited backend label; generated code is unchanged.
+// Correct the inherited backend label; generated code is unchanged.
 /**
  * This class implements the shader JIT compiler. It recompiles a Pica shader program into ARM64
  * code that can be executed on the host machine directly.
@@ -46,7 +46,7 @@ public:
                     instruction_labels[offset].offset());
     }
 
-    // CodexAstraLocal: Bind the same live uniform address and existing entry
+    // Bind the same live uniform address and existing entry
     // expression as Run. The typed assignment preserves the backend call ABI;
     // no code, prologue/END, shader state or helper behavior is changed.
     ShaderRunContext BindForDraw(const ShaderSetup& setup, u32 offset) const {

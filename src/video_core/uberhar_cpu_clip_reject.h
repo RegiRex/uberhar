@@ -12,7 +12,7 @@
 #include <type_traits>
 
 namespace VideoCore::CpuClipReject {
-// CodexAstraLocal: Exact rejection applies only to the ordinary Vulkan trivial-VS
+// Exact rejection applies only to the ordinary Vulkan trivial-VS
 // list AFTER guest shader execution/assembly and compute/capture route decisions.
 // The caller supplies all positive proofs; default construction cannot reject.
 struct Guard {
@@ -50,7 +50,7 @@ inline Result Classify(const Guard& guard, const std::array<Position, 3>& vertic
         }
         if ((bits[3] & 0x80000000U) || !(bits[3] & 0x7fffffffU))
             return {Decision::NonPositiveW, 0};
-        // CodexAstraLocal: Positive normal W permits exact sign/magnitude ordering.
+        // Positive normal W permits exact sign/magnitude ordering.
         // No float arithmetic, divide, Z clipping, rounding mode or FP status changes.
         std::uint32_t outside = 0;
         for (unsigned i = 0; i < 2; ++i) {
@@ -69,7 +69,7 @@ struct Compaction {
     bool malformed{};
 };
 
-// CodexAstraLocal: Stable whole-triangle compaction of already packed records.
+// Stable whole-triangle compaction of already packed records.
 // Untouched/kept bytes are identical, including quaternion correction and padding.
 // OFF/ineligible returns before position reads, copies, allocations or timing.
 template <typename Vertex, std::size_t Extent, typename GetPosition>

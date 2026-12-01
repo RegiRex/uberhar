@@ -1,6 +1,5 @@
 # Required pre-submission validation
 
-<!-- CodexAstraLocal: The .48–.53 failure review identified incomplete final-tree fixture execution, not a reason to weaken release gates. -->
 Run executable checks before submitting an emulator candidate. Source review,
 Python syntax, XML parsing and an Android compilation are useful but cannot prove
 that source-extracted C++ fixtures still compile or target the correct behavior.
@@ -8,7 +7,6 @@ The release workflow remains the final shader/Android/signing/publication gate.
 
 ## Choose checks from the production change
 
-<!-- CodexAstraLocal: Tests that read changed production files are affected even when their own files have no diff. -->
 For every changed production class/function, search `tools/uberhar` and `src/tests`
 for its file name, class, method, constructor and setting names. Inspect extractors,
 recording doubles, include requirements and deliberate-defect anchors. Run every
@@ -35,7 +33,6 @@ when its exact sources, headers, configuration and tools still match.
 
 ## Validate the final integration once
 
-<!-- CodexAstraLocal: Broad source rebases and many-agent integrations cannot rely only on each agent's selected standalone checks. -->
 For a broad integration such as .53, run **`bash tools/uberhar/build_probe.sh`**
 against the complete candidate and pinned dependencies before release submission.
 Its early shader extraction block is the same ordinary/static check set used by
@@ -53,7 +50,6 @@ coverage and the architect reviews the dependency map before submission.
 
 ## Keep evidence honest and useful
 
-<!-- CodexAstraLocal: Executable integration assurance is not hardware performance qualification. -->
 A recording endpoint establishes routing and lifecycle behavior; it does not prove
 real GPU pixels. Shader compilers and host pixel comparisons cover different
 claims. Android build success, signing, publication and owner gameplay acceptance

@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// CodexAstraLocal: Compare the production parallel FIFO/ordered submission path
+// Compare the production parallel FIFO/ordered submission path
 // with an independent deque oracle and the inherited production serial runner.
 #include <array>
 #include <atomic>
@@ -14,7 +14,7 @@
 #include "video_core/pica/primitive_assembly.h"
 #include "video_core/pica/uberhar_vertex_parallel_batch.h"
 
-// CodexAstraLocal: Only the logging sink is adapted; execute the real assembler,
+// Only the logging sink is adapted; execute the real assembler,
 // serial FIFO and parallel scheduling code, turning unexpected errors into failure.
 namespace Common::Log {
 void Stop() {}
@@ -50,12 +50,12 @@ int main() {
         NativeParallelBatch batch{cores};
         Require(!batch.Prepare(0), "empty preparation");
         for (auto topology : {Topology::List, Topology::Strip, Topology::Fan, Topology::Shader}) {
-            // CodexAstraLocal: Exercise both production callback shapes with every
+            // Exercise both production callback shapes with every
             // core/FIFO/chunk/topology cohort; each keeps its own cross-draw tails.
             for (bool bulk : {false, true}) {
                 PrimitiveAssembler actual_assembler{topology}, serial_assembler{topology};
                 std::vector<Triangle> actual_triangles, serial_triangles;
-                // CodexAstraLocal: Assemblers intentionally survive every draw here,
+                // Assemblers intentionally survive every draw here,
                 // including partial list/strip/fan tails and pending Shader winding.
                 for (bool indexed : {false, true}) {
                     for (u32 count : {1U, 63U, 64U, 65U, 127U, 128U, 255U, 256U,
@@ -95,7 +95,7 @@ int main() {
                                 serial_assembler.SetWinding();
                             }
                             auto vertex_at = [&](u32 i) { return indices[i]; };
-                            // CodexAstraLocal: Interleave observed and unobserved
+                            // Interleave observed and unobserved
                             // draws across FIFO/chunk/core cases; measuring must not
                             // change exact output, invocation order or primitive tails.
                             const bool measure = draw % 2 == 0;
@@ -114,7 +114,7 @@ int main() {
                                     actual_triangles.push_back({a, b, c});
                                 });
                             };
-                            // CodexAstraLocal: Inspect borrowed FIFO order separately
+                            // Inspect borrowed FIFO order separately
                             // from exact triangle/state comparisons so a bulk adapter
                             // cannot hide omitted inputs or reordered cache hits.
                             const auto submit_bulk = [&](u32 size, const auto& get) {
@@ -150,7 +150,7 @@ int main() {
                             const auto& work = batch.LastWork();
                             Require(work.owner_invocations + work.worker_invocations == counts.invocations,
                                     "owner/worker work omitted");
-                            // CodexAstraLocal: Validate sample populations directly
+                            // Validate sample populations directly
                             // and nested wall-clock bounds without asserting a host
                             // timing threshold or requiring nonzero timer resolution.
                             Require(work.sampled_inputs == (measure ? count : 0) &&

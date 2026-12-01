@@ -36,9 +36,9 @@ class SettingsFragment :
     private var _binding: FragmentSettingsBinding? = null
     private val binding get() = _binding!!
 
-    // CodexAstraLocal: Keep temporary test selections separate from the edited title/global enums.
+    // Keep temporary test selections separate from the edited title/global enums.
     private var testingPanelController: TestingPanelController? = null
-    // CodexAstraLocal: Keep scope and shared Testing controls in the list's single scroll surface.
+    // Keep scope and shared Testing controls in the list's single scroll surface.
     private var testingHeader: ListItemSettingsTestingBinding? = null
 
     override fun onAttach(context: Context) {
@@ -64,10 +64,10 @@ class SettingsFragment :
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         settingsAdapter = SettingsAdapter(this, requireActivity())
-        // CodexAstraLocal: Parent-aware inflation asks RecyclerView for layout params even
+        // Parent-aware inflation asks RecyclerView for layout params even
         // with attachToRoot=false, so install its manager before inflating the scrolling header.
         binding.listSettings.layoutManager = LinearLayoutManager(activity)
-        // CodexAstraLocal: A separate header adapter preserves each settings row's existing
+        // A separate header adapter preserves each settings row's existing
         // bindingAdapterPosition, click/reset behavior and recycling without index offsets.
         testingHeader = ListItemSettingsTestingBinding.inflate(layoutInflater, binding.listSettings, false)
         binding.listSettings.apply {
@@ -79,7 +79,7 @@ class SettingsFragment :
         setInsets()
     }
 
-    // CodexAstraLocal: Release the header/controller with this view; recreated windows get
+    // Release the header/controller with this view; recreated windows get
     // fresh bindings and listeners, including phone rotation and landscape configuration changes.
     override fun onDestroyView() {
         binding.listSettings.adapter = null
@@ -89,7 +89,7 @@ class SettingsFragment :
         super.onDestroyView()
     }
 
-    // CodexAstraLocal: Exactly one header scrolls before the ordinary virtualized settings rows.
+    // Exactly one header scrolls before the ordinary virtualized settings rows.
     private class TestingHeaderAdapter(private val header: View) :
         RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         override fun getItemCount() = 1
@@ -111,7 +111,7 @@ class SettingsFragment :
         renderTestingPanel()
     }
 
-    // CodexAstraLocal: Use the same title-aware panel on home Options and in-game Settings.
+    // Use the same title-aware panel on home Options and in-game Settings.
     private fun setupTestingPanel() {
         val isRoot = requireArguments().getString(ARGUMENT_MENU_TAG) == SettingsFile.FILE_NAME_CONFIG
         val header = testingHeader ?: return
@@ -128,7 +128,7 @@ class SettingsFragment :
     }
 
     private fun renderTestingPanel() {
-        // CodexAstraLocal: The scrolling header owns the scope text as well as Testing controls.
+        // The scrolling header owns the scope text as well as Testing controls.
         val header = testingHeader ?: return
         testingPanelController?.render()
         val scope = getString(
@@ -136,7 +136,7 @@ class SettingsFragment :
             else R.string.uberhar_global_settings_scope
         )
         header.settingsScope.text = if (TestingSettings.enabled) {
-            // CodexAstraLocal: Sparse Testing may keep the ordinary Custom renderer unchanged.
+            // Sparse Testing may keep the ordinary Custom renderer unchanged.
             val presetName = getString(TESTING_PRESETS.firstOrNull {
                 it.first == TestingSettings.preset
             }?.second ?: R.string.uberhar_testing_custom)
@@ -146,13 +146,13 @@ class SettingsFragment :
     }
 
     override fun loadSettingsList() {
-        // CodexAstraLocal: Activity resume can follow another editor's scope change. Refresh
+        // Activity resume can follow another editor's scope change. Refresh
         // Testing before building rows, including submenus without a panel.
         loadTestingScope()
         fragmentPresenter.loadSettingsList()
     }
 
-    // CodexAstraLocal: The explicit editor scope survives resume and active emulation;
+    // The explicit editor scope survives resume and active emulation;
     // global Settings must never become a title editor implicitly.
     private fun loadTestingScope() {
         TestingSettings.load(requireArguments().getString(ARGUMENT_GAME_ID) ?: "")
@@ -198,7 +198,7 @@ class SettingsFragment :
         private const val ARGUMENT_MENU_TAG = "menu_tag"
         private const val ARGUMENT_GAME_ID = "game_id"
 
-        // CodexAstraLocal: These IDs match TestingSettings/native overlay serialization.
+        // These IDs match TestingSettings/native overlay serialization.
         private val TESTING_PRESETS = listOf(
             0 to R.string.uberhar_testing_native,
             1 to R.string.uberhar_testing_combo_cpu,

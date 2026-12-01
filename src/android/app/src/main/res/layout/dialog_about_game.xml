@@ -210,7 +210,7 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/horizontal_layout_2">
 
-            <!-- CodexAstraLocal: Open the same title-scoped editor as the in-game menu. -->
+            <!-- Open the same title-scoped editor as the in-game menu. -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/game_settings"
                 style="@style/Widget.Material3.Button.TonalButton.Icon"

@@ -14,31 +14,32 @@ enum class BooleanSetting(
     EXPAND_TO_CUTOUT_AREA(SettingKeys.expand_to_cutout_area(), Settings.SECTION_LAYOUT, false),
     SPIRV_SHADER_GEN(SettingKeys.spirv_shader_gen(), Settings.SECTION_RENDERER, true),
     ASYNC_SHADERS(SettingKeys.async_shader_compilation(), Settings.SECTION_RENDERER, false),
-    // AstraEH: Default both experiments off so the first launch uses upstream rendering.
+    // Default both experiments off so the first launch uses upstream rendering.
     UBERHAR_HYBRID_TEV(SettingKeys.uberhar_hybrid_tev(), Settings.SECTION_RENDERER, false),
     UBERHAR_FORCE_TEV(SettingKeys.uberhar_force_tev(), Settings.SECTION_RENDERER, false),
-    // AstraEH: Enabled within hybrid mode; can be disabled independently for comparison.
+    // Enabled within hybrid mode; can be disabled independently for comparison.
     UBERHAR_CPU_VERTEX_BRIDGE(SettingKeys.uberhar_cpu_vertex_bridge(), Settings.SECTION_RENDERER, true),
-    // CodexAstraLocal: Preserve the old Combo default; comparison needs a restart.
+    // Preserve the old Combo default; comparison needs a restart.
     UBERHAR_CPU_VERTEX_ONLY(SettingKeys.uberhar_cpu_vertex_only(), Settings.SECTION_RENDERER, false),
-    // CodexAstraLocal: Persist independent comparison controls; game restart applies them.
+    // Persist independent comparison controls; game restart applies them.
     UBERHAR_NATIVE_FULL_FRAGMENTS(SettingKeys.uberhar_native_full_fragments(), Settings.SECTION_RENDERER, true),
     UBERHAR_CPU_PREFIX_OVERLAP(SettingKeys.uberhar_cpu_prefix_overlap(), Settings.SECTION_RENDERER, true),
     UBERHAR_PARALLEL_TEXTURE_DECODE(SettingKeys.uberhar_parallel_texture_decode(), Settings.SECTION_RENDERER, true),
-    // CodexAstraLocal: Avoid optional permit counters unless explicitly requested.
+    // Avoid optional permit counters unless explicitly requested.
     UBERHAR_CPU_EXECUTION_CENSUS(SettingKeys.uberhar_cpu_execution_census(), Settings.SECTION_RENDERER, false),
 
-    // CodexAstraLocal: Driver submission policy is frozen at renderer creation.
+    // Driver submission policy is frozen at renderer creation.
     TURNIP_PASS_END_FLUSH(SettingKeys.turnip_pass_end_flush(), Settings.SECTION_RENDERER, false),
-    // CodexAstraLocal: Freeze generic program/cache identity for the game launch.
+    // Freeze generic program/cache identity for the game launch.
     UBERHAR_OPTIMIZE_GENERIC_SHADERS(SettingKeys.uberhar_optimize_generic_shaders(), Settings.SECTION_RENDERER, false),
-    // CodexAstraLocal: Persist explicit per-game false values; all mechanisms are launch-owned.
+    // Persist explicit per-game false values; all mechanisms are launch-owned.
     UBERHAR_CHANGED_STATE_ONLY(SettingKeys.uberhar_changed_state_only(), Settings.SECTION_RENDERER, true),
     UBERHAR_REUSE_CONTAINED_PASS(SettingKeys.uberhar_reuse_contained_pass(), Settings.SECTION_RENDERER, true),
     UBERHAR_TYPED_PRIMITIVE_APPEND(SettingKeys.uberhar_typed_primitive_append(), Settings.SECTION_RENDERER, true),
     UBERHAR_INCLUDE_SCISSOR(SettingKeys.uberhar_include_scissor(), Settings.SECTION_RENDERER, true),
     UBERHAR_ADAPTIVE_CPU_WORKERS(SettingKeys.uberhar_adaptive_cpu_workers(), Settings.SECTION_RENDERER, true),
-    UBERHAR_GPU_OBSERVER(SettingKeys.uberhar_gpu_observer(), Settings.SECTION_RENDERER, true),
+    // FableAi: Default matches the core (settings.h): GPU pass timing is opt-in.
+    UBERHAR_GPU_OBSERVER(SettingKeys.uberhar_gpu_observer(), Settings.SECTION_RENDERER, false),
     UBERHAR_FRAME_WORKLOAD_CENSUS(SettingKeys.uberhar_frame_workload_census(), Settings.SECTION_RENDERER, false),
     UBERHAR_PREPARE_DISPLAYED_EYE_ONLY(SettingKeys.uberhar_prepare_displayed_eye_only(), Settings.SECTION_RENDERER, true),
     UBERHAR_EARLY_RIGHT_EYE(SettingKeys.uberhar_early_right_eye(), Settings.SECTION_RENDERER, false),
@@ -55,7 +56,7 @@ enum class BooleanSetting(
     ALLOW_PLUGIN_LOADER(SettingKeys.allow_plugin_loader(), Settings.SECTION_SYSTEM, true),
     SWAP_SCREEN(SettingKeys.swap_screen(), Settings.SECTION_LAYOUT, false),
     INSTANT_DEBUG_LOG(SettingKeys.instant_debug_log(), Settings.SECTION_DEBUG, false),
-    // AstraEH: Preserve this config-file option through saves; no settings-screen entry.
+    // Preserve this config-file option through saves; no settings-screen entry.
     ANDROID_CRASH_REPORTS(SettingKeys.android_crash_reports(), Settings.SECTION_DEBUG, true),
     ENABLE_RPC_SERVER(SettingKeys.enable_rpc_server(), Settings.SECTION_DEBUG, false),
     TOGGLE_UNIQUE_DATA_CONSOLE_TYPE(
@@ -187,7 +188,7 @@ enum class BooleanSetting(
 
     companion object {
         private val NOT_RUNTIME_EDITABLE = listOf(
-            // CodexAstraLocal: Match native renderer/worker lifetimes; edits need a new game launch.
+            // Match native renderer/worker lifetimes; edits need a new game launch.
             UBERHAR_HYBRID_TEV,
             UBERHAR_FORCE_TEV,
             UBERHAR_CPU_VERTEX_BRIDGE,
@@ -198,7 +199,7 @@ enum class BooleanSetting(
             UBERHAR_CPU_EXECUTION_CENSUS,
             TURNIP_PASS_END_FLUSH,
             UBERHAR_OPTIMIZE_GENERIC_SHADERS,
-            // CodexAstraLocal: Match native .57 launch-owner locks.
+            // Match native .57 launch-owner locks.
             UBERHAR_CHANGED_STATE_ONLY,
             UBERHAR_REUSE_CONTAINED_PASS,
             UBERHAR_TYPED_PRIMITIVE_APPEND,

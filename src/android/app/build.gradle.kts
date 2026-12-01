@@ -21,20 +21,20 @@ plugins {
  * next 680 years.
  */
 val autoVersion = (((System.currentTimeMillis() / 1000) - 1451606400) / 10).toInt()
-// AstraEH: The owner's release.beta.alpha version is shared with APK names and GitHub releases.
+// The owner's release.beta.alpha version is shared with APK names and GitHub releases.
 val uberharVersion = rootProject.file("../../UBERHAR_VERSION").readText().trim()
 require(uberharVersion.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")))
-// CodexAstraUlt-2: Explicit CI handoff builds remain unsigned until the owner's
+// Explicit CI handoff builds remain unsigned until the owner's
 // local signature/pin gates run; absence of a key alone must retain normal behavior.
 val uberharUnsigned = providers.gradleProperty("uberharUnsigned").orNull == "true"
-// AstraEH: Constrain both compilation and bundled JNI libraries for the Thor alpha.
+// Constrain both compilation and bundled JNI libraries for the Thor alpha.
 val abiFilter = if (providers.gradleProperty("uberharArm64Only").orNull == "true") {
     listOf("arm64-v8a")
 } else {
     listOf("arm64-v8a", "x86_64")
 }
 
-// Uberhar: An optional side-by-side build name (letters only, e.g. "cleanup"). When
+// FableAi: An optional side-by-side build name (letters only, e.g. "cleanup"). When
 // set, the uberhar flavor gets its own application ID suffix and launcher label so
 // a branch build installs next to the main Uberhar app instead of replacing it.
 val uberharSideBySide = providers.gradleProperty("uberharSideBySide").orNull?.trim().orEmpty()
@@ -78,9 +78,6 @@ android {
     }
 
     defaultConfig {
-        // The application ID refers to Lime3DS to allow for
-        // the Play Store listing, which was originally set up for Lime3DS, to still be used.
-        applicationId = "org.azahar_emu.azahar"
         minSdk = 29
         targetSdk = 37
         versionCode = autoVersion
@@ -126,9 +123,9 @@ android {
     buildTypes {
         // Signed by release key, allowing for upload to Play Store.
         release {
-            // AstraEH: Preserve matching native function symbols separately from the installed APK.
+            // Preserve matching native function symbols separately from the installed APK.
             ndk.debugSymbolLevel = "SYMBOL_TABLE"
-            // CodexAstraUlt-2: A deliberate handoff must not silently receive
+            // A deliberate handoff must not silently receive
             // the default debug certificate and be mislabeled as unsigned.
             signingConfig = if (uberharUnsigned) {
                 null
@@ -195,27 +192,20 @@ android {
     flavorDimensions.add("version")
 
     productFlavors {
-        register("vanilla") {
+        // FableAi: Uberhar is the only product. Azahar's "vanilla" and "googlePlay"
+        // flavors carried Azahar's application IDs and were never built here.
+        // A distinct application ID allows installation alongside Azahar.
+        register("uberhar") {
             isDefault = true
             dimension = "version"
-            versionNameSuffix = "-vanilla"
-        }
-        register("googlePlay") {
-            dimension = "version"
-            versionNameSuffix = "-googleplay"
-            applicationId = "io.github.lime3ds.android"
-        }
-        // AstraEH: A distinct application ID allows installation alongside Azahar.
-        register("uberhar") {
-            dimension = "version"
             applicationId = "org.uberhar.uberhar_emu"
-            // AstraEH: Keep the display version exactly numeric; versionCode still increases by time.
+            // Keep the display version exactly numeric; versionCode still increases by time.
             versionName = uberharVersion
-            // Uberhar: The launcher label comes from this placeholder (see the flavor
+            // FableAi: The launcher label comes from this placeholder (see the flavor
             // manifest) so a side-by-side build is distinguishable on the home screen.
             manifestPlaceholders["uberharLabel"] = "Uberhar Beta"
             if (uberharSideBySide.isNotEmpty()) {
-                // Uberhar: A different application ID is what lets Android keep both
+                // FableAi: A different application ID is what lets Android keep both
                 // apps installed; the update checker stays off because it only runs
                 // for the exact main application ID.
                 applicationIdSuffix = ".$uberharSideBySide"
@@ -242,7 +232,7 @@ android {
 }
 
 dependencies {
-    // AstraEH: JVM-only regression tests for exported dates, titles and portable filenames.
+    // JVM-only regression tests for exported dates, titles and portable filenames.
     testImplementation("junit:junit:4.13.2")
     implementation("androidx.activity:activity-ktx:1.9.2")
     implementation("androidx.appcompat:appcompat:1.7.0")

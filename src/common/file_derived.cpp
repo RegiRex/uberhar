@@ -494,7 +494,7 @@ struct Z3DSWriteIOFile::Z3DSWriteIOFileImpl {
     Z3DSWriteIOFileImpl(size_t frame_size) {
         zstd_frame_size = frame_size;
         cstream = ZSTD_seekable_createCStream();
-        // CodexAstraLocal: Allocation/init failure must remain visible to writes and finalization.
+        // Allocation/init failure must remain visible to writes and finalization.
         if (!cstream) {
             failed = true;
             return;
@@ -513,7 +513,7 @@ struct Z3DSWriteIOFile::Z3DSWriteIOFileImpl {
         next_input_size_hint = ZSTD_CStreamInSize();
     }
 
-    // CodexAstraLocal: Own the stream on every success/error path, including incomplete writers.
+    // Own the stream on every success/error path, including incomplete writers.
     ~Z3DSWriteIOFileImpl() {
         if (cstream) {
             ZSTD_seekable_freeCStream(cstream);
@@ -535,7 +535,7 @@ struct Z3DSWriteIOFile::Z3DSWriteIOFileImpl {
     }
 
     size_t Write(IOFileBase* file, const void* data, std::size_t length) {
-        // CodexAstraLocal: Never enter a freed/failed compressor after explicit Close or I/O
+        // Never enter a freed/failed compressor after explicit Close or I/O
         // failure.
         if (failed || !cstream) {
             return 0;
@@ -575,7 +575,7 @@ struct Z3DSWriteIOFile::Z3DSWriteIOFileImpl {
     }
 
     bool Close(IOFileBase* file, size_t written_uncompressed) {
-        // CodexAstraLocal: Consume ownership once; RAII frees the stream even on footer/header
+        // Consume ownership once; RAII frees the stream even on footer/header
         // failure.
         std::unique_ptr<ZSTD_seekable_CStream, decltype(&ZSTD_seekable_freeCStream)> stream(
             std::exchange(cstream, nullptr), &ZSTD_seekable_freeCStream);
@@ -630,18 +630,14 @@ Z3DSWriteIOFile::Z3DSWriteIOFile(std::unique_ptr<IOFileBase>&& underlying_file,
     Child() = std::move(underlying_file);
     ASSERT_MSG(!Child()->GetType().HasCompressedType(), "Underlying file is already compressed!");
     impl->write_header.underlying_magic = underlying_magic;
-    // CodexAstraLocal: Initial-header errors must poison the staged output too.
+    // Initial-header errors must poison the staged output too.
     impl->failed |= !impl->WriteHeader(Child().get());
 
     Metadata().Add("compressor", std::string("Azahar ") + Common::g_build_fullname);
 
     std::time_t tt = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
     std::tm tm{};
-#if defined(_WIN32)
-    gmtime_s(&tm, &tt);
-#else
     gmtime_r(&tt, &tm);
-#endif
     char buf[0x20];
     std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &tm);
     Metadata().Add("date", buf);
@@ -656,7 +652,7 @@ Z3DSWriteIOFile::~Z3DSWriteIOFile() {
 }
 
 bool Z3DSWriteIOFile::Close() {
-    // CodexAstraLocal: Preserve footer and child-close failures, and make destructor reentry
+    // Preserve footer and child-close failures, and make destructor reentry
     // harmless.
     if (closed) {
         return close_result;
@@ -701,7 +697,7 @@ std::size_t Z3DSWriteIOFile::ReadAtImpl(void* data, std::size_t byte_count, std:
 
 std::size_t Z3DSWriteIOFile::WriteImpl(const void* data, std::size_t length,
                                        std::size_t data_size) {
-    // CodexAstraLocal: A finalized or failed metadata stream cannot accept more content.
+    // A finalized or failed metadata stream cannot accept more content.
     if (closed || impl->failed) {
         return 0;
     }
@@ -759,7 +755,7 @@ void Z3DSWriteIOFile::serialize(Archive& ar, const unsigned int) {
         ar & hd;
         ar & frame_size;
         ar & written_compressed;
-        // CodexAstraLocal: Deserialization constructs a new writer lifecycle.
+        // Deserialization constructs a new writer lifecycle.
         closed = false;
         close_result = false;
         impl = std::make_unique<Z3DSWriteIOFileImpl>(frame_size);

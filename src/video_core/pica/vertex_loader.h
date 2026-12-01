@@ -7,7 +7,7 @@
 #include "core/memory.h"
 #include "video_core/pica/output_vertex.h"
 #include "video_core/pica/regs_pipeline.h"
-#include "video_core/pica/uberhar_vertex_input.h" // AstraEH: Fused transport description.
+#include "video_core/pica/uberhar_vertex_input.h" // Fused transport description.
 
 namespace Memory {
 class MemorySystem;
@@ -31,7 +31,7 @@ public:
         }
     }
 
-    // AstraEH: Expose only initialized values from the authoritative loader layout.
+    // Expose only initialized values from the authoritative loader layout.
     NativeInputAttribute DescribeNativeInput(u32 attribute) const {
         const bool fixed = vertex_attribute_is_default[attribute];
         const u32 elements = vertex_attribute_elements[attribute];

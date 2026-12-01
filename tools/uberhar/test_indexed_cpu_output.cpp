@@ -1,7 +1,7 @@
 // Copyright 2026 Azahar Emulator Project
 // Licensed under GPLv2 or any later version
 // Refer to the license.txt file included.
-// CodexAstraLocal: Production helper/uploader/recording branch, with owned fake
+// Production helper/uploader/recording branch, with owned fake
 // stream and delayed recording boundaries. No mirrored dedup implementation.
 #include <array>
 #include <cassert>

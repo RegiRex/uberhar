@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// AstraEH: Exercise production selection with successful/failed completions and
+// Exercise production selection with successful/failed completions and
 // the CPU admission boundaries. Timeout this test in CI to detect stranded waits.
 #include <cstdio>
 #include <future>
@@ -32,7 +32,7 @@ int main() {
         Check(!CpuBridgeEligible(Topology::List, n), "Unsafe CPU batch admitted");
     for (u32 n : {3U, 6U, 4095U})
         Check(CpuBridgeEligible(Topology::List, n), "Eligible CPU list batch rejected");
-    // AstraEH: Every admitted topology must bound expanded output as well as input.
+    // Every admitted topology must bound expanded output as well as input.
     for (auto topology : {Topology::List, Topology::Shader}) {
         Check(CpuBridgeEligible(topology, 4095), "Complete list incorrectly rejected");
         Check(CheckCpuBridgeAdmission(topology, 4) == CpuBridgeAdmission::IncompleteList,
@@ -52,7 +52,7 @@ int main() {
               CpuBridgeAdmission::UnsupportedTopology,
           "Unknown topology admitted");
 
-    // AstraEH: All precompleted combinations, including forced mode, preserve the
+    // All precompleted combinations, including forced mode, preserve the
     // preference policy while excluding an already-failed experimental handle.
     for (bool force : {false, true}) {
         Common::AsyncCompletion completion;
@@ -76,7 +76,7 @@ int main() {
               "Ready fallback not selected");
     }
 
-    // AstraEH: A failed fallback is completed, but callers still wait for the
+    // A failed fallback is completed, but callers still wait for the
     // accurate pending pipeline. This is the error case the original waiter lacked.
     for (bool force : {false, true}) {
         Common::AsyncCompletion completion;
@@ -103,7 +103,7 @@ int main() {
         fallback.Fail();
         Check(selection.get() == &preferred, "Forced fallback failure stranded a waiter");
     }
-    // CodexAstraUlt-2: Mandatory failure can retain a matching fallback, but
+    // Mandatory failure can retain a matching fallback, but
     // failure of both routes is terminal and must release the command worker.
     for (bool force : {false, true}) {
         Common::AsyncCompletion completion;

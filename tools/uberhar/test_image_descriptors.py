@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Immutable sampled-image descriptors with actual Vulkan consumers."""
+"""Immutable sampled-image descriptors with actual Vulkan consumers."""
 import argparse
 import json
 import os
@@ -12,7 +12,7 @@ from test_cached_buffer_lifetime import ROOT, definition, digest, replace_once, 
 
 
 def source_contract(cache, header, raster, texture, instance, texture_header):
-    """CodexAstraLocal: Bind controlled execution to the actual final owner seam."""
+    """Bind controlled execution to the actual final owner seam."""
     bind = definition(cache, 'bool PipelineCache::BindPipeline(')
     resolve = definition(cache, 'void PipelineCache::ResolveImageBindings()')
     final = bind.index('    ResolveImageBindings();')
@@ -64,7 +64,7 @@ def main():
     repo = args.source_root.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix='run-', dir=args.output.resolve()))
-    proof = {'author': 'CodexAstraLocal', 'status': 'INCOMPLETE', 'inputs': {}, 'commands': [],
+    proof = {'author': 'Uberhar', 'status': 'INCOMPLETE', 'inputs': {}, 'commands': [],
              'variants': [], 'source_controls': [],
              'scope': 'Real Vulkan-Hpp descriptor identity and sampled-image integer pixels; '
                       'controlled callback/tick/epoch ownership plus source-bound final capture. '
@@ -120,7 +120,7 @@ def main():
                 raise RuntimeError('source control undetected: '+label)
         stub = output/'stub/common/assert.h'
         stub.parent.mkdir(parents=True)
-        stub.write_text('#pragma once\n// CodexAstraLocal: Only assertion reporting is adapted; Vulkan types and policy are real.\n'
+        stub.write_text('#pragma once\n// Only assertion reporting is adapted; Vulkan types and policy are real.\n'
                         '#define ASSERT(x) Require(bool(x), "production assertion: " #x)\n')
         shaders = {
             'vert': '''#version 450

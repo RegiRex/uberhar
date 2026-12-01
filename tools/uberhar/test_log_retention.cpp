@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// AstraPro: Exercise the production rotation policy, including restarts after
+// Exercise the production rotation policy, including restarts after
 // every interrupted mutation. No actual game crash or Android device is needed.
 #include <cstdio>
 #include <filesystem>
@@ -55,7 +55,7 @@ static const std::string Current = "log/azahar_log.txt";
 static const auto Old = GenerationName(Current, "old");
 static const auto Older = GenerationName(Current, "older");
 
-// AstraPro: The real disk adapter deliberately refuses rename-over-existing,
+// The real disk adapter deliberately refuses rename-over-existing,
 // exercising the stricter document-provider behavior as well as native paths.
 struct DiskFiles {
     bool Exists(const std::string& p) { return std::filesystem::exists(p); }
@@ -109,7 +109,7 @@ int main() {
     Require(Rotate(f, Current) == Result::Rotated, "second restart");
     Require(f.files[Old] == "D" && f.files[Older] == "C", "crash history lost on second restart");
 
-    // AstraPro: Any reported mutation failure retains the current crash file.
+    // Any reported mutation failure retains the current crash file.
     // Retrying after partial success must recover without truncating either of
     // the two newest original logs. Only the oldest is an intended eviction.
     for (int failure = 0; failure < 3; ++failure) {

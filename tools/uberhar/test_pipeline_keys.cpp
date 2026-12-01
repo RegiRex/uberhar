@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// AstraEH: Production execution-key tests. Inactive state and aliased guest IDs
+// Production execution-key tests. Inactive state and aliased guest IDs
 // may merge; different active native state or host modules must never merge.
 #include <stdexcept>
 #include "common/logging/log.h"
@@ -17,7 +17,7 @@ void FmtLogMessageImpl(Class, Level level, const char*, unsigned int, const char
 
 int main() {
     using namespace Vulkan;
-    // AstraPro: Optional specialized failures must recover just like optional
+    // Optional specialized failures must recover just like optional
     // generic ones; mandatory legacy failure policy remains unchanged.
     for (bool generic : {false, true}) {
         for (bool optional : {false, true}) {
@@ -47,7 +47,7 @@ int main() {
         if ((a.state.ExecutionHash(dynamic, modules) == b.state.ExecutionHash(dynamic, modules)) !=
             same)
             throw std::runtime_error(label);
-        // AstraPro: The collision-safe predicate must preserve the same active
+        // The collision-safe predicate must preserve the same active
         // state distinctions as the production execution key.
         if (a.state.ExecutionEquals(b.state, dynamic) != same ||
             b.state.ExecutionEquals(a.state, dynamic) != same)
@@ -85,7 +85,7 @@ int main() {
         other.state.depth_stencil.depth_compare_op.Assign(FB::CompareFunc::Never);
         pair(disabled, other, true, dynamic, "Disabled depth comparison fragmented a pipeline");
 
-        // AstraEH: Change one consumed native dimension at a time.
+        // Change one consumed native dimension at a time.
         other = base;
         other.state.vertex_layout.bindings[0].byte_count.Assign(32);
         pair(base, other, false, dynamic, "Active vertex stride collapsed");

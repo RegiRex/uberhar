@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Execute real bounded dedup, inclusive uploader and Vulkan upload hunk.
+"""Execute real bounded dedup, inclusive uploader and Vulkan upload hunk.
 
 Only Vulkan recording/storage boundaries are replaced. Reconstruct every indexed
 corner byte, exercise collision/refusal/generation paths and deferred command
@@ -37,7 +37,7 @@ def main():
     declarations = header.read_text()
     uploader = function(source.read_text(), 'RasterizerAccelerated::CpuOutputUpload RasterizerAccelerated::UploadCpuOutput(')
     body = vk.read_text()
-    # CodexAstraLocal: Keep the complete real synchronous fallback branch,
+    # Keep the complete real synchronous fallback branch,
     # including indexed-output selection, while the independent worker lease
     # is exercised by its ownership/stream fixture.
     (out / 'actual_upload.inc').write_text(function(body, '            if (!queued_worker_upload) {'))
@@ -45,7 +45,7 @@ def main():
         function(declarations, 'struct IndexedOutputStats {') + ';\n')
     (out / 'actual_method.inc').write_text(uploader)
     paths = [header, source, vk, helper, fixture, Path(__file__).resolve(), xxdir / 'xxhash.h']
-    proof = {'author': 'CodexAstraLocal', 'source_sha256': {
+    proof = {'author': 'Uberhar', 'source_sha256': {
         str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths},
         'xxhash_commit': expected, 'status': 'running'}
     started = time.monotonic()

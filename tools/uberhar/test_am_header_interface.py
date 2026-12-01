@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Compile the public AM ownership interface without private Crypto++."""
+"""Compile the public AM ownership interface without private Crypto++."""
 import argparse
 import json
 import os
@@ -24,7 +24,7 @@ def main():
     proof = {'passed': False, 'commands': []}
     print(f'AM header interface artifacts: {out}', flush=True)
 
-    # CodexAstraLocal: Ambient host include paths must not widen the frontend contract.
+    # Ambient host include paths must not widen the frontend contract.
     env = dict(os.environ)
     for name in ('CPATH', 'CPLUS_INCLUDE_PATH', 'C_INCLUDE_PATH', 'OBJC_INCLUDE_PATH'):
         env.pop(name, None)
@@ -42,7 +42,7 @@ def main():
             raise RuntimeError(f'{label} failed; see {out}')
 
     try:
-        # CodexAstraLocal: Run only the existing settings generator, without an emulator build.
+        # Run only the existing settings generator, without an emulator build.
         source = out / 'setting-source'
         for relative in ('common/setting_keys.h.in',
                          'android/app/src/main/jni/jni_setting_keys.cpp.in'):
@@ -55,27 +55,27 @@ def main():
             f'include("{root}/CMakeModules/GenerateSettingKeys.cmake")\n')
         run('settings', ['cmake', '-S', str(source), '-B', str(out / 'settings')])
 
-        # CodexAstraLocal: Reject the original leak even if host Crypto++ headers exist.
+        # Reject the original leak even if host Crypto++ headers exist.
         marker = 'AM_PUBLIC_HEADER_MUST_NOT_INCLUDE_PRIVATE_CRYPTOPP'
         poison = out / 'poison'
         (poison / 'cryptopp').mkdir(parents=True)
         (poison / 'cryptopp/sha.h').write_text(f'#error {marker}\n')
         fixture = out / 'am_header_interface.cpp'
-        fixture.write_text('''// CodexAstraLocal: Instantiate frontend destruction of both AM owners.
+        fixture.write_text('''// Instantiate frontend destruction of both AM owners.
 #include "core/hle/service/am/am.h"
 void DestroyNCCH(Service::AM::NCCHCryptoFile* file) { delete file; }
 void DestroyCIA(Service::AM::CIAFile* file) { delete file; }
 ''')
         compiler = ndk / 'toolchains/llvm/prebuilt/linux-x86_64/bin/clang++'
         flags = [str(compiler), '--target=aarch64-none-linux-android29', '-std=c++20',
-                 # CodexAstraLocal: Match the enabled Android renderer branches in shared settings.
+                 # Match the enabled Android renderer branches in shared settings.
                  '-DANDROID', '-DENABLE_VULKAN', '-DENABLE_OPENGL', '-DENABLE_SOFTWARE_RENDERER',
                  '-I' + str(poison), '-I' + str(out / 'settings')]
         public_includes = ['src', 'externals/boost', 'externals/fmt/include', 'externals/xxHash']
         flags += ['-I' + str(root / name) for name in public_includes]
         run('candidate', flags + ['-c', str(fixture), '-o', str(out / 'candidate.o')])
 
-        # CodexAstraLocal: Restore the defective dependency only in an isolated header overlay.
+        # Restore the defective dependency only in an isolated header overlay.
         overlay = out / 'original-dependency'
         header = overlay / 'core/hle/service/am/am.h'
         header.parent.mkdir(parents=True)

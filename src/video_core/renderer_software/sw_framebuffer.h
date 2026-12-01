@@ -50,7 +50,7 @@ public:
 private:
     Memory::MemorySystem& memory;
     const Pica::FramebufferRegs& regs;
-    // CodexAstraLocal: A newly created renderer has no mapped attachment. Its
+    // A newly created renderer has no mapped attachment. Its
     // cached address must not inherit a prior renderer's stack contents.
     PAddr color_addr{};
     u8* color_buffer{};

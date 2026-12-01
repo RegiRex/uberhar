@@ -306,7 +306,7 @@
     </integer-array>
 
     <string-array name="graphicsApiNames">
-        <!-- CodexAstraLocal: Standalone CPU rendering is retired from Android selection. -->
+        <!-- Standalone CPU rendering is retired from Android selection. -->
         <item>@string/opengles</item>
         <item>@string/vulkan</item>
     </string-array>

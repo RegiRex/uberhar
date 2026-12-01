@@ -1,6 +1,6 @@
 # Compact frame telemetry, schema 1
 
-CodexAstraLocal: diagnostic evidence only. This feature makes no performance claim
+diagnostic evidence only. This feature makes no performance claim
 and does not change preferences, frame limiting, guest progress or renderer policy.
 
 `PerfStats` observes consecutive **system frame-end** endpoints. These are not

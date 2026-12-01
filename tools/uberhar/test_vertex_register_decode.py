@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Compare packed-register decoding through the real vertex loader.
+"""Compare packed-register decoding through the real vertex loader.
 
 Synthetic aligned RAM is modeled; constructor descriptors and live input values
 must equal the inherited array-based decoder. This is not a game or speed test.
@@ -27,7 +27,7 @@ def require(value, reason):
         raise RuntimeError(reason)
 
 
-# CodexAstraLocal: Preserve the actual prior decoder bodies as an independent
+# Preserve the actual prior decoder bodies as an independent
 # reference. Only these methods change in a shadow of the current register header;
 # the real constructor and live-load implementation remain shared and unchanged.
 LEGACY = {
@@ -74,7 +74,7 @@ def main():
     fixture = Path(__file__).with_suffix(".cpp")
     helpers = Path(__file__).with_name("test_vertex_input_recipes.py")
     inputs = [header, body, fixture, helpers, Path(__file__).resolve()]
-    proof = {"author": "CodexAstraLocal", "scope": __doc__, "commands": [],
+    proof = {"author": "Uberhar", "scope": __doc__, "commands": [],
              "inputs": {str(p.relative_to(repo)): digest(p) for p in inputs},
              "tools": {str(Path(executable).resolve()): digest(Path(executable))},
              "variants": {}, "dependencies": {}}
@@ -94,7 +94,7 @@ def main():
 
     def command(label, argv, expected=0):
         result = subprocess.run(list(map(str, argv)), cwd=repo, capture_output=True, timeout=120)
-        # CodexAstraLocal: Raw initialized-value streams are retained as binary
+        # Raw initialized-value streams are retained as binary
         # artifacts; CI console output stays textual and bounded on failures.
         suffix = ".output.bin" if label.endswith("-run") else ".stdout"
         (out / (label + suffix)).write_bytes(result.stdout)
@@ -112,7 +112,7 @@ def main():
     for anchor, replacement in LEGACY.items():
         legacy = replace_once(legacy, block(legacy, anchor), replacement.strip())
     variants = {"current": current, "legacy": legacy}
-    # CodexAstraLocal: Each semantic fault must reach explicit mismatch exit7;
+    # Each semantic fault must reach explicit mismatch exit7;
     # unrelated compilation failures, crashes and timeouts never count as passes.
     for name, old, new in [
         ("bad_format", "((n % 8) * 4)) & 3U", "((n % 8) * 4 + 1)) & 3U"),

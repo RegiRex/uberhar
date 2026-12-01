@@ -15,9 +15,7 @@
 #include <arm_neon.h>
 #endif
 
-#if defined(_MSC_VER)
-#define DISABLE_VECTORIZE __pragma(loop(no_vector))
-#elif defined(__clang__)
+#if defined(__clang__)
 #define DISABLE_VECTORIZE _Pragma("clang loop vectorize(disable)")
 #elif defined(__GNUC__) && (__GNUC__ >= 14)
 #define DISABLE_VECTORIZE _Pragma("GCC novector")

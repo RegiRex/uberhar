@@ -1,6 +1,5 @@
 # Render-pass diagnostics
 
-<!-- CodexAstraUlt-2: Keep the measurement contract and owner capture procedure beside the parser; remove or revise this document when the diagnostic schema is retired. -->
 
 The 0.1.59 diagnostic build measures Vulkan work queued by Uberhar. It does not
 change pass merging, shader selection, draw order, synchronization or driver
@@ -8,7 +7,6 @@ settings. A lower pass count is not itself a measured speed improvement.
 
 ## Capture a useful comparison
 
-<!-- CodexAstraUlt-2: Collect comparable evidence without clearing caches, restoring preferences or requiring the more expensive census/timestamp observers. -->
 
 1. Record the game, build, driver, resolution, rendering mode and repeatable scene.
    Keep the same settings and scene for comparisons. Record whether the application
@@ -27,7 +25,6 @@ settings. A lower pass count is not itself a measured speed improvement.
 
 ## What the counters mean
 
-<!-- CodexAstraUlt-2: Separate command accounting, frame identities and timing evidence so the report cannot mislabel GPU execution or physical display frames. -->
 
 Pass starts count commands queued for recording. They do not prove that the GPU
 completed those commands. Game framebuffer, managed utility, direct texture-clear
@@ -71,7 +68,6 @@ counts to obtain render passes per frame.
 
 ## Evidence limits
 
-<!-- CodexAstraUlt-2: Treat lost optional records, partial windows and distinct launches explicitly instead of manufacturing distributions or merging unrelated runs. -->
 
 Logs can be filtered, capped, truncated or lose optional records. Matching
 cumulative endpoints recover counts, averages and the cumulative histogram
@@ -92,7 +88,6 @@ and they cannot by themselves establish the cause of a slowdown.
 
 ## Analyze an exported log
 
-<!-- CodexAstraUlt-2: Select explicit report endpoints for scenes and keep unrelated process-local identities apart. -->
 
 From the repository root:
 
@@ -126,7 +121,6 @@ summaries, not automatically valid matched-settings benchmarks.
 
 ## Schema 1
 
-<!-- CodexAstraUlt-2: Document every array ordering and paired denominator used by the executable analyzer. -->
 
 Records begin with `Uberhar render passes: schema=1` and use whitespace-separated
 `key=value` fields. Arrays are comma-separated decimal counters in brackets. The
@@ -171,7 +165,6 @@ histogram differences remain recoverable across omitted report records.
 
 ## Validation
 
-<!-- CodexAstraUlt-2: The host gate checks actual formatter compatibility and evidence handling without claiming Thor performance or Android build coverage. -->
 
 ```sh
 python3 tools/uberhar/test_render_pass_analysis.py --output build/uberhar-probe/render-pass-analysis

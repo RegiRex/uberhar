@@ -6,9 +6,9 @@
 
 #include <map>
 #include <memory>
-#include <exception> // CodexAstraLocal: Preserve terminal callback failures across generated frames.
+#include <exception> // Preserve terminal callback failures across generated frames.
 #include <dynarmic/interface/A32/a32.h>
-#include "common/arch.h" // CodexAstraLocal: Limit audited callback status isolation to ARM64.
+#include "common/arch.h" // Limit audited callback status isolation to ARM64.
 #include "common/common_types.h"
 #include "core/arm/arm_interface.h"
 #include "core/arm/dynarmic/arm_dynarmic_cp15.h"
@@ -32,7 +32,7 @@ public:
                           Core::ExclusiveMonitor& exclusive_monitor_);
     ~ARM_Dynarmic() override;
 
-    // CodexAstraLocal: The actual A32-on-A64 collector spills before SVC/MMIO
+    // The actual A32-on-A64 collector spills before SVC/MMIO
     // callbacks and clears before fresh guest FP. The executed guest-status gate
     // binds this promise; other host backends require their own consumer proof.
     bool IsHostFpStatusIsolated() const override {
@@ -90,7 +90,7 @@ private:
     Core::DynarmicExclusiveMonitor& exclusive_monitor;
 
     Dynarmic::A32::Jit* jit = nullptr;
-    // CodexAstraLocal: An SVC may change the current page table/JIT. Halt the
+    // An SVC may change the current page table/JIT. Halt the
     // instance executing this Run/Step, then deliver the first renderer failure
     // from C++ only. Keep the terminal latch until teardown; a retry must never
     // execute more guest instructions after a partially completed GPU command.

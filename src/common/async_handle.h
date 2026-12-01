@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version
-// AstraEH: Completion publication and an event-driven wait for either compatible pipeline.
+// Completion publication and an event-driven wait for either compatible pipeline.
 
 #pragma once
 
@@ -14,12 +14,12 @@ class AsyncHandle;
 
 class AsyncCompletion {
 public:
-    // AstraEH: Both handles must use this completion signal and remain alive while waiting.
+    // Both handles must use this completion signal and remain alive while waiting.
     // Prefer the specialized handle when both are ready; no polling or extra worker is used.
     bool WaitAny(AsyncHandle& preferred, AsyncHandle& alternative);
 
     void Notify() {
-        // AstraEH: Serialize with predicate evaluation/sleep to prevent a lost wake-up.
+        // Serialize with predicate evaluation/sleep to prevent a lost wake-up.
         std::scoped_lock lock{mutex};
         condition.notify_all();
     }
@@ -35,7 +35,7 @@ public:
         : is_done{done}, completion{completion_} {}
 
     [[nodiscard]] bool IsDone() const noexcept {
-        // AstraEH: A completed flag publishes the handle and its build diagnostics.
+        // A completed flag publishes the handle and its build diagnostics.
         return is_done.load(std::memory_order::acquire);
     }
 
@@ -50,7 +50,7 @@ public:
             is_done.store(done, std::memory_order::release);
             condition.notify_all();
         }
-        // AstraEH: Release the per-handle lock before taking the shared signal's lock.
+        // Release the per-handle lock before taking the shared signal's lock.
         if (done && completion) {
             completion->Notify();
         }

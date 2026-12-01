@@ -13,7 +13,7 @@
 #include "common/uberhar_sampled_duration.h"
 #include "video_core/renderer_vulkan/vk_master_semaphore.h"
 #include "video_core/renderer_vulkan/vk_resource_pool.h"
-#include "video_core/shader_build_failure.h" // CodexAstraUlt-2: Terminal worker handoff.
+#include "video_core/shader_build_failure.h" // Terminal worker handoff.
 
 namespace Vulkan {
 
@@ -21,7 +21,7 @@ enum class StateFlags {
     AllDirty = 0,
     Pipeline = 1 << 0,
     DescriptorSets = 1 << 1,
-    // AstraEH: Foreign fragment push writes invalidate rasterizer value reuse.
+    // Foreign fragment push writes invalidate rasterizer value reuse.
     FragmentConstants = 1 << 2,
 };
 DECLARE_ENUM_FLAG_OPERATORS(StateFlags)
@@ -45,7 +45,7 @@ public:
     /// safe to touch worker resources.
     void WaitWorker();
 
-    // CodexAstraUlt-2: Destructor drains may not rethrow a reported terminal error.
+    // Destructor drains may not rethrow a reported terminal error.
     void BeginShutdown() noexcept { shader_failure.BeginShutdown(); }
 
     /// Waits for the given tick to trigger on the GPU.
@@ -54,15 +54,15 @@ public:
     /// Sends currently recorded work to the worker thread.
     void DispatchWork();
 
-    // CodexAstraLocal TEST-ONLY LOG: Called at the render diagnostic cadence;
+    // TEST-ONLY LOG: Called at the render diagnostic cadence;
     // remove after wait/queue costs are qualified. Adds no submission or wait.
     void ReportDiagnostics(bool final);
 
-    // CodexAstraLocal: Deferred CPU uploads require an independent ordered
+    // Deferred CPU uploads require an independent ordered
     // recorder. A future synchronous scheduler must retain ordinary draws.
     bool HasWorkerThread() const noexcept { return use_worker_thread; }
 
-    // CodexAstraLocal: Supported commands retain terminal cancellation and owned captures
+    // Supported commands retain terminal cancellation and owned captures
     // after independent compute packet tracking is retired.
     template <typename T>
     void Record(T&& command) {
@@ -107,7 +107,7 @@ public:
         return master_semaphore->CurrentTick();
     }
 
-    // CodexAstraLocal: Armed evidence reads the existing submission watermark;
+    // Armed evidence reads the existing submission watermark;
     // neither required scheduler callback nor ordinary submit behavior changes.
     [[nodiscard]] std::optional<u64> TrySubmittedTick() noexcept {
         return shader_failure.TrySubmittedTick();
@@ -165,7 +165,7 @@ private:
     public:
         ~CommandChunk() { Discard(); }
         void ExecuteAll(vk::CommandBuffer cmdbuf);
-        // CodexAstraUlt-2: Destroy captured owners without executing canceled work.
+        // Destroy captured owners without executing canceled work.
         void Discard() noexcept;
 
         template <typename T>
@@ -202,7 +202,7 @@ private:
             return submit;
         }
 
-        // CodexAstraLocal: A sparse enqueue timestamp measures command-worker
+        // A sparse enqueue timestamp measures command-worker
         // queue age, not GPU execution. It remains owned by this queued chunk.
         void MarkQueued(bool sample) {
             queued_at = sample ? std::chrono::steady_clock::now()
@@ -245,7 +245,7 @@ private:
     std::mutex queue_mutex;
     std::condition_variable_any event_cv;
     VideoCore::ShaderFailureState shader_failure;
-    // CodexAstraLocal TEST-ONLY LOG: Only queue-age accumulation crosses threads;
+    // TEST-ONLY LOG: Only queue-age accumulation crosses threads;
     // other counters belong to the command producer. Remove after qualification.
     bool diagnostics_enabled{};
     Common::Uberhar::SampledDuration worker_wait, gpu_wait, submission_wait;

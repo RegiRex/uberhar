@@ -3,7 +3,7 @@
 package org.citra.citra_emu.utils
 import org.junit.Assert.*
 import org.junit.Test
-// AstraPro: Tests are pure JVM; no Android sensor or device support is simulated.
+// Tests are pure JVM; no Android sensor or device support is simulated.
 class UberharHealthValuesTest {
     @Test fun normalization() {
         assertEquals("unknown", UberharHealthValues.positive(0))

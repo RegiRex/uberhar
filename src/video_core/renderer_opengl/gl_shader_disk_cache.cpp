@@ -457,13 +457,6 @@ FileUtil::IOFile ShaderDiskCache::AppendTransferableFile() {
     const auto transferable_path{GetTransferablePath()};
     const bool existed = FileUtil::Exists(transferable_path);
 
-#ifdef HAVE_LIBRETRO_VFS
-    // LibRetro's VFS maps "ab+" to RETRO_VFS_FILE_ACCESS_UPDATE_EXISTING, which
-    // uses "r+b" internally and fails if the file doesn't exist. Pre-create it.
-    if (!existed) {
-        FileUtil::CreateEmptyFile(transferable_path);
-    }
-#endif
 
     FileUtil::IOFile file(transferable_path, "ab+");
     if (!file.IsOpen()) {
@@ -488,13 +481,6 @@ FileUtil::IOFile ShaderDiskCache::AppendPrecompiledFile(bool write_header) {
     const auto precompiled_path{GetPrecompiledPath()};
     const bool existed = FileUtil::Exists(precompiled_path);
 
-#ifdef HAVE_LIBRETRO_VFS
-    // LibRetro's VFS maps "ab+" to RETRO_VFS_FILE_ACCESS_UPDATE_EXISTING, which
-    // uses "r+b" internally and fails if the file doesn't exist. Pre-create it.
-    if (!existed) {
-        FileUtil::CreateEmptyFile(precompiled_path);
-    }
-#endif
 
     FileUtil::IOFile file(precompiled_path, "ab+");
     if (!file.IsOpen()) {
@@ -530,12 +516,6 @@ void ShaderDiskCache::SaveVirtualPrecompiledFile() {
 
     const auto precompiled_path{GetPrecompiledPath()};
 
-#ifdef HAVE_LIBRETRO_VFS
-    const bool existed = FileUtil::Exists(precompiled_path);
-    if (!existed) {
-        FileUtil::CreateEmptyFile(precompiled_path);
-    }
-#endif
 
     precompiled_file.Close();
     if (!FileUtil::Delete(GetPrecompiledPath())) {

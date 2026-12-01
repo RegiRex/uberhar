@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// CodexAstraLocal: Synthetic certificate proof uses the actual interpreter and
+// Synthetic certificate proof uses the actual interpreter and
 // host x64 JIT. Grain resets vary carry and current inputs; no guest payload,
 // Vulkan, complete PicaCore scheduler or A64 execution is modeled as tested here.
 #include <array>
@@ -21,7 +21,7 @@
 #include "video_core/shader/shader_interpreter.h"
 #include "video_core/shader/shader_jit_x64_compiler.h"
 
-// CodexAstraLocal: Only logging is adapted. Production errors become failures,
+// Only logging is adapted. Production errors become failures,
 // so a hidden interpreter/JIT recovery cannot silently qualify a certificate.
 namespace Common::Log {
 void Stop() {}
@@ -43,7 +43,7 @@ void Need(bool ok, const std::string& why) {
     if (!ok) throw std::runtime_error(why);
 }
 
-// CodexAstraLocal: Encode actual ISA bitfields, including inverted operands and
+// Encode actual ISA bitfields, including inverted operands and
 // lane selectors. Descriptor deduplication respects the smaller MAD index field.
 struct Fixture {
     ProgramCode code{};
@@ -110,7 +110,7 @@ struct Fixture {
     }
 };
 
-// CodexAstraLocal: Both banks and all non-input carry begin identically for a
+// Both banks and all non-input carry begin identically for a
 // draw, but use many nonzero seeds. Inputs then change per invocation. Only the
 // active selected output bytes are promised; unused final state is not compared.
 ShaderUnit Seed(u32 seed, bool bank) {
@@ -135,14 +135,14 @@ void Input(ShaderUnit& state, u32 vertex, bool special = false, bool flags = fal
         if (reg == 0 && lane == 0) value = float(vertex % 4);
         state.input[reg][lane] = f24::FromFloat32(value);
     }
-    // CodexAstraLocal: Bit transport includes signed zeros, infinities, NaNs and
+    // Bit transport includes signed zeros, infinities, NaNs and
     // subnormals; each engine is compared to its own serial arithmetic contract.
     if (special) {
         constexpr std::array<u32, 8> values{0, 0x80000000, 0x7f800000, 0xff800000,
                                           0x7fc12345, 0x7f800001, 1, 0x807fffff};
         state.input[1].x = f24::FromFloat32(std::bit_cast<float>(values[vertex % values.size()]));
     }
-    // CodexAstraLocal: A discarded multiplication lane becomes 0*Inf only after
+    // A discarded multiplication lane becomes 0*Inf only after
     // a prior invocation writes its temporary. Output-only analysis misses this
     // serial/grain exception-flag difference even though selected pixels match.
     if (flags) {
@@ -204,7 +204,7 @@ void Case(const Fixture& fixture, bool expected, const std::string& name, bool r
     Need(proof.Supported() == expected, "certificate admission: " + name + " status=" + std::to_string(int(proof.status)) + " pc=" + std::to_string(proof.pc));
 }
 
-// CodexAstraLocal: Arithmetic cases independently exercise every recognized
+// Arithmetic cases independently exercise every recognized
 // operation, all destination masks, rotated swizzles, self-alias and read order.
 void ArithmeticCases() {
     constexpr std::array ops{O::MOV,O::FLR,O::ADD,O::MUL,O::MIN,O::MAX,O::SGE,O::SLT,
@@ -248,7 +248,7 @@ void ArithmeticCases() {
     }
 }
 
-// CodexAstraLocal: Branch alternatives must intersect; Boolean flow uses the
+// Branch alternatives must intersect; Boolean flow uses the
 // exact draw snapshot, and suffix-sharing calls are legitimate finite contexts.
 void FlowCases() {
     for (u32 then_mask=0;then_mask<16;++then_mask) for (u32 else_mask=0;else_mask<16;++else_mask) {
@@ -299,7 +299,7 @@ void FlowCases() {
     entered_if.Flow(O::NOP);entered_if.Flow(O::NOP);entered_if.Flow(O::END);
     Case(entered_if,false,"entry into compiled true body",false);
 
-    // CodexAstraLocal: A false IF still transfers control and must not be
+    // A false IF still transfers control and must not be
     // accepted where interpreter return closure would override that transfer.
     Fixture false_closure;false_closure.Flow(O::CALL,8,1);false_closure.Flow(O::END);
     false_closure.At(8);false_closure.Flow(O::IFU,10,1);false_closure.Flow(O::NOP);false_closure.Flow(O::NOP);
@@ -310,7 +310,7 @@ void FlowCases() {
     Case(selected,true,"unconsumed output carry is irrelevant");
     selected.output_mask=3;Case(selected,false,"output mask changes independence");
 
-    // CodexAstraLocal: Work/stack limits and malformed instructions fail closed;
+    // Work/stack limits and malformed instructions fail closed;
     // these programs are never executed merely to test bounded rejection.
     Fixture depth;
     depth.Flow(O::CALL,8,3);depth.Flow(O::END);
@@ -333,7 +333,7 @@ void FlowCases() {
         Need(ParallelVertexBooleanUniforms(uniforms)==(1U<<bit),"exact uniform cache bits");}
 }
 
-// CodexAstraLocal: Share one real compiled program concurrently across private
+// Share one real compiled program concurrently across private
 // units. This checks the admitted call/data contract, not the production pool's
 // scheduling, affinity, guest mapping or FP-environment propagation.
 void ConcurrentCase() {
@@ -355,7 +355,7 @@ void ConcurrentCase() {
         Need(actual[n]==expected[job+n*jobs.size()],"concurrent outputs differ");}
 }
 
-// CodexAstraLocal: Compose the actual certificate, mapped input plan, x64 JIT,
+// Compose the actual certificate, mapped input plan, x64 JIT,
 // 64-entry FIFO, worker pool, output conversion and persistent assembler. This
 // checks complete ordered output bytes against the inherited serial runner;
 // the memory provider is an explicitly bounded host array, not guest pinning.

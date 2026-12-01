@@ -2,7 +2,7 @@
 // Licensed under GPLv2 or any later version
 // Refer to the license.txt file included.
 
-// CodexAstraUlt: Power-of-two census points and saturated counters bound repeated utility diagnostics.
+// Power-of-two census points and saturated counters bound repeated utility diagnostics.
 #include <bit>
 #include <limits>
 #include <boost/serialization/shared_ptr.hpp>
@@ -724,7 +724,7 @@ void Module::APTInterface::CancelApplication(Kernel::HLERequestContext& ctx) {
     rb.Push(apt->applet_manager->CancelApplication());
 }
 
-// CodexAstraUlt: Replace the inherited per-call warning only for the two exact signatures that
+// Replace the inherited per-call warning only for the two exact signatures that
 // produced 17,981 duplicate lines in the owner's MSR log. Keep four initial records and powers of
 // two, matching FRD's census; unknown commands, changed sizes and malformed buffers still warn.
 void Module::LogAppletUtilityCall(u32 command, u32 input_size, u32 output_size,
@@ -743,7 +743,7 @@ void Module::LogAppletUtilityCall(u32 command, u32 input_size, u32 output_size,
             return;
         }
         const u64 logged = ++applet_utility_logs[slot];
-        // CodexAstraUlt Log Line: At most 65 records per known signature per Module lifetime;
+        // Log line: At most 65 records per known signature per Module lifetime;
         // cumulative suppressed counts retain recurrence evidence without a worker or timer.
         LOG_WARNING(Service_APT,
                     "(STUBBED) called command={:#010X}, input_size={:#010X}, output_size={:#010X} "
@@ -751,7 +751,7 @@ void Module::LogAppletUtilityCall(u32 command, u32 input_size, u32 output_size,
                     command, input_size, output_size, requests, requests - logged);
         return;
     }
-    // CodexAstraUlt Log Line: Preserve every inherited warning for signatures outside the two
+    // Log line: Preserve every inherited warning for signatures outside the two
     // observed valid-buffer cases; this path deliberately has no new diagnostic suppression.
     LOG_WARNING(Service_APT,
                 "(STUBBED) called command={:#010X}, input_size={:#010X}, output_size={:#010X}",
@@ -765,7 +765,7 @@ void Module::APTInterface::AppletUtility(Kernel::HLERequestContext& ctx) {
     const auto utility_command = rp.Pop<u32>();
     const auto input_size = rp.Pop<u32>();
     const auto output_size = rp.Pop<u32>();
-    // CodexAstraUlt: Inspect the existing input length only for logging; preserve all IPC replies.
+    // Inspect the existing input length only for logging; preserve all IPC replies.
     const auto input = rp.PopStaticBuffer();
     apt->LogAppletUtilityCall(utility_command, input_size, output_size, input.size());
 
@@ -1613,14 +1613,14 @@ Module::Module(Core::System& system) : system(system) {
 }
 
 Module::~Module() {
-    // CodexAstraUlt: Retain final request/omission totals for at most two known signatures;
+    // Retain final request/omission totals for at most two known signatures;
     // counters reset with the next Module and never become save-state or guest service data.
     for (std::size_t slot = 0; slot < applet_utility_requests.size(); ++slot) {
         const u64 requests = applet_utility_requests[slot];
         if (requests == 0) {
             continue;
         }
-        // CodexAstraUlt Log Line: One normal-teardown summary per used signature. Abrupt process
+        // Log line: One normal-teardown summary per used signature. Abrupt process
         // termination may lose this final record; earlier power-of-two records preserve context.
         LOG_INFO(Service_APT,
                  "Uberhar applet utility totals: command={:#010X} input_size={} output_size=1 "

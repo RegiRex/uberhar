@@ -176,7 +176,7 @@ class MainActivity :
         }
 
         lifecycleScope.apply {
-            // CodexAstraUlt-2: Offers are shown on the foreground launcher only;
+            // Offers are shown on the foreground launcher only;
             // IO completion during gameplay/background waits for RESUMED.
             launch {
                 repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -301,7 +301,7 @@ class MainActivity :
     fun finishSetup(navController: NavController) {
         navController.navigate(R.id.action_firstTimeSetupFragment_to_gamesFragment)
         (binding.navigationView as NavigationBarView).setupWithNavController(navController)
-        // CodexAstraUlt-2: Setup can finish without another Activity resume;
+        // Setup can finish without another Activity resume;
         // queue after its preference/settings writes before starting the check.
         binding.root.post {
             requestUberharUpdateCheck()
@@ -309,7 +309,7 @@ class MainActivity :
         }
     }
 
-    // CodexAstraUlt-2: Only the normal release app uses this feed. Preserve the
+    // Only the normal release app uses this feed. Preserve the
     // existing choice to disable checks and defer first-run/storage setup dialogs.
     private fun isUberharUpdateContextReady(): Boolean =
         !BuildConfig.DEBUG && BuildConfig.FLAVOR == "uberhar" &&
@@ -326,10 +326,10 @@ class MainActivity :
             BooleanSetting.CHECK_FOR_UPDATES.boolean
 
     private fun requestUberharUpdateCheck() {
-        // CodexAstraUlt-2: A queued setup callback must not start a request
+        // A queued setup callback must not start a request
         // after the owner has backgrounded the launcher. RESUMED retries it.
         if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
-        // CodexAstraUlt-2: First-time directory selection may complete after
+        // First-time directory selection may complete after
         // onCreate's settings load opportunity. Read saved preferences before
         // checking the toggle, so an existing false choice is respected.
         if (isUberharUpdateContextReady() && !settingsViewModel.settings.isLoaded) {
@@ -350,7 +350,7 @@ class MainActivity :
         ) {
             return
         }
-        // CodexAstraUlt-2: Avoid stacking over setup or duplicating a restored
+        // Avoid stacking over setup or duplicating a restored
         // dialog. Consume after an accepted transaction, so paused results survive.
         val manager = supportFragmentManager
         if (manager.findFragmentByTag(GrantMissingFilesystemPermissionFragment.TAG) != null ||

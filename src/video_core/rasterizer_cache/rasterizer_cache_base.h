@@ -124,7 +124,7 @@ public:
     /// Get the color and depth surfaces based on the framebuffer configuration
     FramebufferHelper<T> GetFramebufferSurfaces(bool using_color_fb, bool using_depth_fb);
 
-    // CodexAstraLocal TEST-ONLY LOG: Record actual helper exits, excluding canceled
+    // TEST-ONLY LOG: Record actual helper exits, excluding canceled
     // preparation. Remove these counters with the .56 depth comparison logs.
     void RecordFramebufferDepthInvalidation(bool writes) noexcept {
         framebuffer_depth_stats.Record(writes);
@@ -241,10 +241,10 @@ private:
     Settings::TextureFilter filter;
     bool dump_textures;
     bool use_custom_textures;
-    // CodexAstraLocal: One lazy joined decoder belongs to this cache and cannot
+    // One lazy joined decoder belongs to this cache and cannot
     // outlive the owner of its mapped upload resources.
     ParallelTextureDecoder texture_decoder;
-    // CodexAstraLocal TEST-ONLY LOG: Constant-space exit totals; removal policy above.
+    // TEST-ONLY LOG: Constant-space exit totals; removal policy above.
     FramebufferDepthInvalidationStats framebuffer_depth_stats;
 };
 

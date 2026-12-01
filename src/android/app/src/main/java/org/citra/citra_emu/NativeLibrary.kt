@@ -160,10 +160,10 @@ object NativeLibrary {
 
     // Create the config.ini file.
     external fun createConfigFile()
-    // AstraEH: Private journal path is created before ordinary external-log rotation.
+    // Private journal path is created before ordinary external-log rotation.
     external fun createLogFile(rotate: Boolean)
 
-    // AstraEH: Query after config load, before optional one-shot recovery.
+    // Query after config load, before optional one-shot recovery.
     external fun androidCrashReportsEnabled(): Boolean
     external fun logUserDirectory(directory: String)
 
@@ -192,7 +192,7 @@ object NativeLibrary {
      */
     external fun unPauseEmulation()
 
-    // AstraEH: Optional test annotation; reset with each emulation run.
+    // Optional test annotation; reset with each emulation run.
     external fun getTestPhase(): Int
     external fun setTestPhase(phase: Int)
 
@@ -216,10 +216,10 @@ object NativeLibrary {
      */
     external fun getRunningTitleId(): Long
 
-    // CodexAstraLocal: Report the running setting request; compatibility may still forbid skipping.
+    // Report the running setting request; compatibility may still forbid skipping.
     external fun getRequestedRightEyeRenderDisabled(): Boolean
 
-    // CodexAstraLocal: UI availability shares native's release.beta.alpha gate and launch settings.
+    // UI availability shares native's release.beta.alpha gate and launch settings.
     external fun isAlphaTestingAvailable(): Boolean
     external fun getEffectiveTestingBoolean(key: String): Boolean
     external fun getEffectiveRenderThreadDelayUs(): Int
@@ -230,7 +230,7 @@ object NativeLibrary {
      */
     external fun getPerfStats(): DoubleArray
 
-    // CodexAstraLocal: Opt-in scene trials use non-destructive native evidence,
+    // Opt-in scene trials use non-destructive native evidence,
     // fixed guest-frame windows and launch-owned effective configuration.
     external fun beginTuningSample(guestFrames: Int): Boolean
     external fun getTuningSample(): String
@@ -473,7 +473,7 @@ object NativeLibrary {
     @JvmStatic
     fun exitEmulationActivity(resultCode: Int) {
         if (resultCode == CoreError.ErrorRendererRecovery.value) {
-            // AstraEH: A handled renderer failure remains evidence even after orderly teardown.
+            // A handled renderer failure remains evidence even after orderly teardown.
             org.citra.citra_emu.utils.CrashSessionLogs.noteFailure("renderer_recovery_unavailable")
         }
         val emulationActivity = sEmulationActivity.get()
@@ -1000,7 +1000,7 @@ object NativeLibrary {
         ErrorSavestateBuildMismatch(15, R.string.core_error_savestate_build_mismatch),
         ShutdownRequested(16, R.string.core_error_shutdown_requested),
         ErrorUnknown(17, R.string.core_error_unknown),
-        // AstraEH: Keep this appended value in sync with Core::System::ResultStatus.
+        // Keep this appended value in sync with Core::System::ResultStatus.
         ErrorRendererRecovery(18, R.string.uberhar_renderer_stopped);
 
         companion object {

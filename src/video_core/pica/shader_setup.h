@@ -53,7 +53,7 @@ struct ShaderRegs;
 struct ShaderSetup {
 private:
     void MakeProgramCodeDirty() {
-        // CodexAstraLocal: Invalidate host-only parallel certificates on the first
+        // Invalidate host-only parallel certificates on the first
         // edit after hash consumption; SetupBatch consumes hashes before lookup.
         ++code_revision;
         program_code_hash_dirty = true;
@@ -62,7 +62,7 @@ private:
     }
 
     void MakeSwizzleDataDirty() {
-        // CodexAstraLocal: Operand descriptors change independence too; never
+        // Operand descriptors change independence too; never
         // reuse a proof merely because an entry point or program hash matches.
         ++code_revision;
         swizzle_data_hash_dirty = true;
@@ -70,7 +70,7 @@ private:
 
 public:
     explicit ShaderSetup();
-    // CodexAstraLocal: Copies retain guest shader state, not a source owner's
+    // Copies retain guest shader state, not a source owner's
     // compiled binding or revision; assignment invalidates destination proofs.
     ShaderSetup(const ShaderSetup& other);
     ShaderSetup& operator=(const ShaderSetup& other);
@@ -93,7 +93,7 @@ public:
 
     u64 GetSwizzleDataHash();
 
-    // CodexAstraLocal: Nonserialized identity for this live setup's code and
+    // Nonserialized identity for this live setup's code and
     // descriptors. Call only after SetupBatch has consumed their dirty hashes.
     u64 GetCodeRevision() const { return code_revision; }
 
@@ -185,7 +185,7 @@ private:
     bool swizzle_data_hash_dirty{true};
     u32 biggest_program_size = 0;
     u32 biggest_swizzle_size = 0;
-    // CodexAstraLocal: Host optimization state is deliberately absent from save
+    // Host optimization state is deliberately absent from save
     // formats; state restoration below invalidates every earlier certificate.
     u64 code_revision{};
     u64 program_code_hash{0};
@@ -213,7 +213,7 @@ private:
         // ar & requires_fixup;
         // ar & has_fixup;
         if (Archive::is_loading::value) {
-            // CodexAstraLocal: Restored bytes may equal old hashes or bypass the
+            // Restored bytes may equal old hashes or bypass the
             // normal write methods; a pre-restore proof must still be discarded.
             ++code_revision;
             uniforms_dirty = true;

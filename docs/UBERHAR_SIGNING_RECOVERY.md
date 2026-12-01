@@ -1,4 +1,3 @@
-<!-- CodexAstraUlt-2: Owner-authorized permanent release identity replaces the unavailable development key. -->
 # Permanent Uberhar release signing
 
 The owner authorized a new permanent key after the original development key was
@@ -22,7 +21,6 @@ password must survive cloud-workspace deletion and repository changes.
 
 ## Installation transition
 
-<!-- CodexAstraUlt-2: A new certificate cannot authenticate an update to the old app; do not imply automatic data preservation. -->
 The main package remains `org.uberhar.uberhar_emu`. Android will reject a direct
 update from old-signed .58 or earlier to the new-signed .59. It also cannot install
 alongside that old main app under the same package. Back up and verify saves and
@@ -33,7 +31,6 @@ separate app/branch and is not re-signed here.
 
 ## Provision once, reuse for every future build
 
-<!-- CodexAstraUlt-2: Feed prepared secrets directly into the GitHub CLI without displaying them or embedding values in arguments. -->
 The private provisioning bundle contains `github-actions-secrets.env`, the
 password-protected `uberhar-release.p12`, its password file and public certificate.
 With an authenticated GitHub CLI authorized to manage this repository's Actions
@@ -53,7 +50,6 @@ A successful CLI upload establishes provisioning; source publication alone does
 not. Confirm the hosted build's preflight and final APK certificate gate succeed
 before treating a release as delivered.
 
-<!-- CodexAstraUlt-2: A confirmed integration permission limit can use a private local signer without weakening final validation. -->
 If repository-secrets access is unavailable, the explicit
 [unsigned build handoff](UBERHAR_OFFLINE_SIGNING.md) runs the compilation and
 unsigned-content gates in Actions. A local signer must then complete signature,
@@ -75,7 +71,6 @@ release secrets do not re-sign those branches.
 
 ## Original .59 failure
 
-<!-- CodexAstraUlt-2: Retain the observed cause as history; old-key recovery is no longer the owner's chosen release path. -->
 [Run 46226053633](https://github.com/RegiRex/uberhar/actions/runs/46226053633),
 source `d5cce31a4af56dcc58e19204f4b3298298b19a9d`, compiled Android ARM64 and passed
 the shader job. The signing cache reported a miss. The old workflow generated a

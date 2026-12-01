@@ -1,4 +1,3 @@
-<!-- CodexAstraLocal: .57 retires rejected quick experiments and exposes independently controlled work reductions. -->
 ## .57 quick Testing and retirement
 
 Quick Testing remains alpha-only, scrolls with the settings list, and uses
@@ -55,11 +54,8 @@ renderer internals are not deleted merely because the quick experiment retired.
 The [frame workload census guide](UBERHAR_FRAME_WORKLOAD_CENSUS.md) documents its
 bounded output, missing-data rules and integration/measurement limits.
 
-<!-- CodexAstraLocal: The retained .56 sections below document historical validation;
-     the .57 section above supersedes retired quick keys and Hardware Shader policy. -->
 # Android per-game settings and Testing controls
 
-<!-- CodexAstraLocal: Record the owner's approved scope and the implementation boundary without claiming an unbuilt feature is installed. -->
 Introduced in 0.1.54 and expanded in 0.1.55/0.1.56, these controls support separate
 global defaults and per-game choices. The `0.1.56-r2` precedence repair keeps app
 version 0.1.56 and preserves the original and r1 release tags. Options edits global
@@ -86,7 +82,6 @@ separate steps; this document describes the current source behavior.
 
 ## Temporary Testing choices
 
-<!-- CodexAstraLocal: The latest owner requires a scoped switch and title precedence over every global default. -->
 Home **Options** and the main Settings page expose **Testing**. Options always
 edits global defaults; a game's Settings page edits that title. Each scope has its
 own Testing switch. A title inherits the global switch until explicitly changed,
@@ -98,7 +93,6 @@ and a title can enable or disable Testing independently. When enabled it exposes
 | Combo · CPU Vertices ON | 2× or 4× |
 | Combo · CPU Vertices OFF | 2× or 4× |
 
-<!-- CodexAstraLocal: Global experiments and title overrides never overwrite ordinary preferences. -->
 Testing offers shortcuts for rendering mode, Combo CPU-vertex choice and resolution,
 with separate experiments described below. Only explicitly saved Testing keys add
 overrides; enabling the switch does not choose a preset or pin other fields. Ordinary
@@ -113,7 +107,6 @@ not disable an active Testing overlay.
 
 ## Storage and application order
 
-<!-- CodexAstraLocal: Maintain explicit ownership of global, sparse title and test-only settings so one layer cannot overwrite another. -->
 1. Read `config/config.ini` as the global configuration.
 2. Apply explicit global `[Testing]` defaults from `config/testing.ini`.
 3. Apply supported sparse overrides from `GameSettings/<16-digit-title-ID>.ini`.
@@ -121,14 +114,12 @@ not disable an active Testing overlay.
 5. Enforce only actual renderer/model conflicts, including Combo CPU-only hardware
    exclusion and complete-draw safeguards.
 
-<!-- CodexAstraLocal: Testing availability and scoped enablement gate both Testing layers, not ordinary preferences. -->
 Steps 2 and 4 participate only on alpha builds when the resolved title/global
 Testing switch is ON. Both ordinary and Testing title editors preserve explicit
 false/zero values. Testing saves only the edited key; ordinary user selections
 record that key as a title override even when its value did not change. Neither
 editor writes resolved Testing values into ordinary Custom preferences.
 
-<!-- CodexAstraLocal: An inherited profile cannot silently defeat a title backend choice. -->
 An explicit title non-Vulkan backend selects effective Custom when the title has
 not explicitly chosen its own mode or Testing preset. An explicit Native/Combo
 mode requires Vulkan; the backend row then shows Vulkan and explains the conflict
@@ -149,7 +140,6 @@ title-scoped settings model, including games launched through external URIs.
 
 ## Validation
 
-<!-- CodexAstraLocal: These executable boundaries establish settings behavior, not Android UI or gameplay qualification. -->
 `tools/uberhar/test_android_settings_scope.py` compiles the production Kotlin
 settings/model/INI code with real ini4j and host substitutes for Android file,
 resource and JNI-key boundaries. It checks title isolation, sparse persistence,
@@ -157,11 +147,9 @@ inheritance reset, unknown-key retention, legacy turbo cap and Testing separatio
 It covers same-value explicit ordinary choices defeating contradictory global
 Testing defaults, scoped enabled flags, sparse eight-key persistence, and Hardware
 Shaders fallback using the final mode while retaining valid inherited choices.
-<!-- CodexAstraLocal: JNI launch snapshots are test boundaries, not proof of native lifecycle behavior. -->
 It also checks global experiment persistence and inheritance, defaults/bounds, title isolation/reset, CPU-only hardware
 veto, displays against substituted native launch snapshots, beta/full refusal to
 rewrite preserved alpha preferences, and independent per-title driver editing.
-<!-- CodexAstraLocal: Real controller listeners are exercised with host substitutes, not a device UI. -->
 The fixture also compiles `TestingPanelController` and invokes its actual listeners
 in global and title contexts. Host widget/dialog/lifecycle/JNI substitutes check
 control availability, delay input validation, reset cancellation/confirmation,
@@ -182,7 +170,6 @@ existing owner settings or start gameplay merely to read this document.
 
 ## 0.1.55 additions
 
-<!-- CodexAstraLocal: One shared UI edits separate Testing/title-driver stores and preserves normal preferences. -->
 Home **Options** presents Testing directly below the flower. In r2 it edits global
 defaults exclusively; the former title picker is removed. Open **Game Settings**
 from the library or in-game menu for title choices. The same controls remain on
@@ -200,9 +187,7 @@ title resolution remains editable and defeats global Testing resolution. Only an
 editor explicitly targeting the running title requests an immediate Testing reload;
 opening Options during play never changes its scope to that title.
 
-<!-- CodexAstraLocal: Document the explicit right-eye experiment, restart boundary and observer limits. -->
 The panel includes **Disable Right Eye Render** beside Testing preset/resolution.
-<!-- CodexAstraLocal: The repaired global Options panel can set experiments inherited by games. -->
 It defaults OFF when unconfigured and can be changed globally or in Game Settings. Native and both Combo choices honor
 the override without selecting Custom. It uses the inherited heuristic to skip
 command lists/display transfers and may cause flickering or missing graphics;
@@ -215,14 +200,12 @@ saved behavior at the next launch; the unconfigured default remains OFF.
 
 ## 0.1.56 alpha Testing controls
 
-<!-- CodexAstraLocal: Gate experiments by release.beta.alpha metadata while preserving normal driver access. -->
 Testing is available only when the compiled version has a nonzero alpha component.
 The UI and native overlay share that version gate; Android product flavor is not
 the gate. Beta/full builds hide Testing and ignore stale `testing.ini` overlays
 without rewriting the file. Home hides the Testing panel; **Game Settings** keeps
 the ordinary per-game GPU driver selector available.
 
-<!-- CodexAstraLocal: Repair Options by enabling global experiments with the same title inheritance. -->
 With Testing ON, edit global defaults in Options or title choices in **Game
 Settings**. All five experiments require exiting the game. While running, the
 running title's panel shows native launch values; only the resolution selector can
@@ -236,7 +219,6 @@ apply a change immediately. Global and other-title editors retain their own scop
 | Linear Filtering | ON | Final presentation sampling; OFF selects nearest filtering. |
 | Guest 3D slider | 0% | Select0% or1%. This value reaches guest HID even with mono display;1% matches the captured Azahar comparison. |
 
-<!-- CodexAstraLocal: Eight sparse Testing keys compose with ordinary settings instead of replacing them wholesale. -->
 Global requests are stored in `[Testing]`, with title requests in
 `[Testing.<title-ID>]`. The eight owned keys are `enabled`, `preset`, `resolution`,
 `disable_right_eye_render`, `use_hw_shader`, `delay_game_render_thread_us`,
@@ -266,7 +248,7 @@ transfer decisions, at most every five seconds plus state changes and shutdown.
 The callback count includes the heuristic's pending fallback; it is not a
 completed-frame count. Last guessed viewport/color-buffer values are a heuristic
 sample, not eye identity. Counts do not measure skipped draws or saved time.
-Remove these `CodexAstraLocal TEST-ONLY LOG` observers, counters and shutdown hook
+Remove these `TEST-ONLY LOG:` observers, counters and shutdown hook
 after the owner accepts the Native/Combo right-eye comparison; preserve the
 existing heuristic and interrupt behavior.
 
@@ -283,7 +265,6 @@ extracted directories are bounded and only pruned after prior native users drain
 
 ## Retiring the alpha controls
 
-<!-- CodexAstraLocal: Temporary experiments need a decision and removal path, not permanent UI growth. -->
 At each candidate review, classify each control as a useful normal per-game
 preference, a validated default, an unsuccessful experiment, or still under test.
 Promote the first category into ordinary settings with explicit baseline-preserving

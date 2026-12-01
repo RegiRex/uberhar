@@ -1,6 +1,5 @@
 # Optional frame workload census
 
-<!-- CodexAstraLocal: Document the bounded .57 diagnostic contract, renderer integration and interpretation. Remove or promote with the corresponding TEST-ONLY LOG investigation. -->
 
 `uberhar_frame_workload_census` is launch-owned, alpha Testing only, default OFF.
 `video_core/uberhar_frame_workload_census.h` is the pure owner-thread helper;

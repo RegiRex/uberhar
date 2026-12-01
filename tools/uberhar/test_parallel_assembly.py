@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Check ordered assembly state against actual scalar submission.
+"""Check ordered assembly state against actual scalar submission.
 
 The default gate includes both behavior-sensitive production-header defects.
 No private captures, timing workload or device dependencies are used.
@@ -40,14 +40,14 @@ def main():
     fixture = Path(__file__).with_suffix('.cpp')
     inputs = [header, body, fixture, Path(__file__).resolve()]
     hashes = {str(p.relative_to(repo)): digest(p) for p in inputs}
-    proof = {'author': 'CodexAstraLocal', 'scope': __doc__, 'sources_before': hashes,
+    proof = {'author': 'Uberhar', 'scope': __doc__, 'sources_before': hashes,
              'variants': [], 'dependencies': {}}
     for path in inputs:
         target = output / 'source' / path.relative_to(repo)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(path.read_bytes())
 
-    # CodexAstraLocal: The baseline compiles the actual header/body. Each defect
+    # The baseline compiles the actual header/body. Each defect
     # changes one owned semantic obligation in a child include shadow and must
     # fail retained state equality, not merely compile or crash unsuccessfully.
     original = header.read_text()
@@ -98,7 +98,7 @@ def main():
                         run.stderr == b'serialized/raw retained state\n',
                         'Defect did not expose intended state fault: ' + name)
             record['passed'] = True
-            # CodexAstraLocal: Bind actual transitive headers used by the real
+            # Bind actual transitive headers used by the real
             # assembler body; overlapping dependencies must remain unchanged.
             text = dependencies.read_text().replace('\\\n', ' ').split(':', 1)[1]
             for entry in shlex.split(text):

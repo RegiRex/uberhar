@@ -90,7 +90,7 @@ private:
 struct Handlers {
     VertexHandler vertex_handler;
     WindingSetter winding_setter;
-    // CodexAstraLocal TEST-ONLY LOG: Optional Software producer observations
+    // TEST-ONLY LOG: Optional Software producer observations
     // live outside the JIT-visible unit/emitter layout. Remove after the FEA
     // producer is reconstructed; these callbacks never submit or repair work.
     std::function<void(bool)> invocation_observer;
@@ -114,7 +114,7 @@ public:
 
     u32 output_mask;
     std::array<AttributeBuffer, 3> buffer;
-    // CodexAstraLocal: Non-publishing standalone emits need no handlers; make
+    // Non-publishing standalone emits need no handlers; make
     // optional observation's absence explicit without changing the unit layout.
     Handlers* handlers{};
 

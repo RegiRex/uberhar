@@ -16,7 +16,7 @@
 #include <system_error>
 #include <thread>
 #include <type_traits>
-#include <utility> // CodexAstraLocal: Forward optional owner hooks without copies.
+#include <utility> // Forward optional owner hooks without copies.
 #include <vector>
 #include "common/uberhar_cpu_work_budget.h"
 #if defined(__linux__)
@@ -31,12 +31,12 @@
 
 namespace Common::Uberhar {
 
-// CodexAstraLocal: Workers must execute with the owner's rounding/flush controls,
+// Workers must execute with the owner's rounding/flush controls,
 // not their last job's environment. ARM64 captures the complete FPCR/FPSR so
 // sticky status outside the portable FE mask is retained too. The portable path
 // uses the C floating environment and merges its standard exception flags.
 struct ParallelFloatEnvironment {
-    // CodexAstraLocal: Sticky flags can be merged after a joined job, but enabled
+    // Sticky flags can be merged after a joined job, but enabled
     // synchronous traps cannot preserve the serial fault site/order on workers.
     // Unknown control-register contracts remain serial rather than guessing.
     static bool AllowsParallel() {
@@ -49,7 +49,7 @@ struct ParallelFloatEnvironment {
         asm volatile("fnstcw %0" : "=m"(control));
         return (control & 0x3fU) == 0x3fU && (_mm_getcsr() & 0x1f80U) == 0x1f80U;
 #else
-        // CodexAstraLocal: Other platforms need an executed full sticky-status
+        // Other platforms need an executed full sticky-status
         // adapter before parallel admission, including MSVC's distinct x87 ABI.
         return false;
 #endif
@@ -77,7 +77,7 @@ struct ParallelFloatEnvironment {
         asm volatile("msr fpsr, %0" : : "r"(combined) : "memory");
     }
 #elif defined(__i386__) || defined(__x86_64__)
-    // CodexAstraLocal: Standard FE_ALL_EXCEPT omits x86 denormal-operand status.
+    // Standard FE_ALL_EXCEPT omits x86 denormal-operand status.
     // Carry all six MXCSR exception bits and x87 exception/stack-fault bits.
     // x87 TOP, condition codes and controls are not sticky flags to OR together.
     using Status = std::uint32_t;
@@ -99,7 +99,7 @@ struct ParallelFloatEnvironment {
         return (_mm_getcsr() & 0x3fU) | (static_cast<Status>(status & 0x7fU) << 16);
     }
     static void Merge(Status extra) {
-        // CodexAstraLocal: The default 32-bit operand form has seven 32-bit
+        // The default 32-bit operand form has seven 32-bit
         // environment slots on both supported GNU x86 targets; status is slot1.
         // Restore the owner's entire image after inserting only sticky bits.
         // This avoids feraiseexcept arithmetic that can add unrelated flags.
@@ -126,12 +126,12 @@ struct ParallelFloatEnvironment {
 #endif
 };
 
-// CodexAstraLocal: One synchronous owner lends immutable job data until all
+// One synchronous owner lends immutable job data until all
 // participating workers finish. Persistent sleeping workers avoid thread creation
 // per draw; selective wakeups and grain stealing let heterogeneous CPUs share
 // real work without busy polling. The owner also processes grains. Callbacks
 // must touch only disjoint output ranges and immutable input, never renderer state.
-// CodexAstraLocal: Linux/Android sleeping uses aligned 32-bit words with the
+// Linux/Android sleeping uses aligned 32-bit words with the
 // compiler's lock-free atomic operations; no std::atomic object
 // representation or unavailable NDK atomic_ref representation is assumed.
 #if defined(__linux__) && (defined(__GNUC__) || defined(__clang__)) && defined(SYS_futex)
@@ -142,7 +142,7 @@ struct alignas(4) ParallelFutexWord {
     void Publish() { __atomic_fetch_add(&value, 1U, __ATOMIC_RELEASE); }
     std::uint32_t Complete() { return __atomic_fetch_sub(&value, 1U, __ATOMIC_ACQ_REL); }
 
-    // CodexAstraLocal: The syscall compares before sleeping, preventing a wake
+    // The syscall compares before sleeping, preventing a wake
     // between the user predicate and WAIT from being lost. Every return goes
     // through an acquire predicate reload in the caller, including EINTR,
     // EAGAIN and spurious wakes. There is no timed polling, yield or backoff.
@@ -163,7 +163,7 @@ struct alignas(4) ParallelFutexWord {
         if (result < 0)
             std::terminate();
     }
-    // CodexAstraLocal: A mismatch makes this startup probe nonblocking. A denied
+    // A mismatch makes this startup probe nonblocking. A denied
     // or unsupported initial syscall selects the original CV transport before
     // any worker exists. This does not prove future per-thread syscall policy.
     static bool Available() {
@@ -187,11 +187,11 @@ public:
     struct Result {
         std::uint32_t owner_items{}, worker_items{};
         unsigned working_threads{};
-        // CodexAstraLocal: Optional owner-side wall fields have exactly the
+        // Optional owner-side wall fields have exactly the
         // timing-only pool scope. Internal adaptive samples do not populate
         // these caller-requested fields; ordinary unsampled jobs read no clocks.
         std::uint64_t owner_process_ns{}, join_ns{};
-        // CodexAstraLocal: Speculative CPU append is measured apart from the
+        // Speculative CPU append is measured apart from the
         // subsequent join so overlap is never mislabeled as sleeping time.
         std::uint64_t owner_hook_ns{};
     };
@@ -207,7 +207,7 @@ public:
     ParallelWork& operator=(const ParallelWork&) = delete;
 
     ~ParallelWork() {
-        // CodexAstraLocal: No Run may race destruction. Stop wakes each idle
+        // No Run may race destruction. Stop wakes each idle
         // generation and joins every thread before freeing either its word or
         // the completion word, including a delayed final-worker notification.
 #if defined(__linux__) && (defined(__GNUC__) || defined(__clang__)) && defined(SYS_futex)
@@ -233,14 +233,14 @@ public:
     unsigned Available() const { return available; }
     unsigned CreatedWorkers() const { return static_cast<unsigned>(workers.size()); }
     unsigned StartupFailures() const { return startup_failures; }
-    // CodexAstraLocal: Owner-only reporting exposes whether sampled policy
+    // Owner-only reporting exposes whether sampled policy
     // actually changed participation, without logging per draw or per worker.
     AdaptiveParticipation::Statistics Scheduling() const {
         auto result = participation.GetStatistics();
         result.enabled = adaptive_enabled;
         return result;
     }
-    // CodexAstraLocal: Report the immutable runtime choice at the existing
+    // Report the immutable runtime choice at the existing
     // cadence; a compiled Linux target can still select CV after a denied probe.
     const char* WaitTransport() const {
 #if defined(__linux__) && (defined(__GNUC__) || defined(__clang__)) && defined(SYS_futex)
@@ -249,7 +249,7 @@ public:
         return "condition_variable";
     }
 
-    // CodexAstraLocal: The ordinary API compiles out every hook branch. Software
+    // The ordinary API compiles out every hook branch. Software
     // and other callers keep the same publication, owner-only and join contract.
     template <typename Function>
     Result Run(std::uint32_t count, std::uint32_t grain, Function&& function,
@@ -258,7 +258,7 @@ public:
                               [] { return false; }, [] {}, measure, identity);
     }
 
-    // CodexAstraLocal: Prepare only after actual workers exist and before any
+    // Prepare only after actual workers exist and before any
     // borrowed job is published. A false result disables speculative append.
     template <typename Function, typename Prepare, typename Hook>
     Result RunWithOwnerHook(std::uint32_t count, std::uint32_t grain, Function&& function,
@@ -272,7 +272,7 @@ private:
     template <bool HasHook, typename Function, typename Prepare, typename Hook>
     Result RunImpl(std::uint32_t count, std::uint32_t grain, Function&& function,
                    Prepare&& prepare, Hook&& hook, bool measure, AdaptiveWorkIdentity identity) {
-        // CodexAstraLocal: A helper's nested job stays within its current token.
+        // A helper's nested job stays within its current token.
         // Owners never wait for capacity; denied auxiliaries leave ready grains
         // for the owner. Persistent slots remain asleep when admission shrinks.
         grain = std::max(1U, grain);
@@ -282,7 +282,7 @@ private:
             ? std::min(available, std::max(1U, count / grain)) : 1U;
         unsigned wanted = std::min(requested - 1, helper_capacity);
         bool sample = false;
-        // CodexAstraLocal: OFF and serial work bypass every cohort lookup,
+        // OFF and serial work bypass every cohort lookup,
         // history mutation and adaptive clock. Static worker/permit admission
         // remains unchanged. Unidentified mixed work never trains a fake cohort.
         if (adaptive_enabled && requested > 1) {
@@ -297,7 +297,7 @@ private:
         if (active == 0) {
             const auto start = timed ? std::chrono::steady_clock::now()
                                        : std::chrono::steady_clock::time_point{};
-            // CodexAstraLocal: A reserved coordinator lane counts only actual
+            // A reserved coordinator lane counts only actual
             // packet execution. Its RAII token unwinds before error delivery.
             try {
                 auto permit = progress_lane && !nested ? progress_lane->Enter() : AuxiliaryBudget::Permit{};
@@ -312,17 +312,17 @@ private:
             return {count, 0, count != 0 ? 1U : 0U, measure ? elapsed : 0, 0};
         }
 
-        // CodexAstraLocal: Small jobs and failed worker startup returned above;
+        // Small jobs and failed worker startup returned above;
         // they take no transaction snapshot or readiness-publication overhead.
         bool prepared = false;
         if constexpr (HasHook) prepared = prepare();
-        // CodexAstraLocal: Sample dispatch through completed work, excluding
+        // Sample dispatch through completed work, excluding
         // thread creation/transaction preparation and all caller pacing. Normal
         // explicit timing retains its original three endpoints and public scope.
         const auto dispatch_start = sample ? std::chrono::steady_clock::now()
                                            : std::chrono::steady_clock::time_point{};
 
-        // CodexAstraLocal: Publication is unchanged except for its synchronizer:
+        // Publication is unchanged except for its synchronizer:
         // release generations for futex workers or the original shared mutex
         // for portable workers. All payload writes precede the first wake.
         auto publish = [&] {
@@ -375,7 +375,7 @@ private:
         ParallelFloatEnvironment::Status hook_flags{};
         bool hook_ran{};
         if constexpr (HasHook) {
-            // CodexAstraLocal: One finite attempt while borrowers remain. Ready
+            // One finite attempt while borrowers remain. Ready
             // result bytes do not release worker, FP or resource ownership.
             const auto pending = [&] {
 #if defined(__linux__) && (defined(__GNUC__) || defined(__clang__)) && defined(SYS_futex)
@@ -389,7 +389,7 @@ private:
                 const auto owner_fp = ParallelFloatEnvironment::Capture();
                 try { hook(); } catch (...) { hook_error = std::current_exception(); }
                 hook_flags = ParallelFloatEnvironment::Flags();
-                // CodexAstraLocal: A later shader error precedes an append that
+                // A later shader error precedes an append that
                 // must roll back, so do not merge its speculative flags yet.
                 owner_fp.Apply();
             }
@@ -417,7 +417,7 @@ private:
             exception = error;
             task = nullptr;
             invoke = nullptr;
-            // CodexAstraLocal: Never learn from failed or capacity-contended
+            // Never learn from failed or capacity-contended
             // work. Hook work is separately compared so a different amount of
             // useful prefix append cannot masquerade as a faster shader batch.
             if (sample) participation.Observe({count, grain, result.owner_items,
@@ -439,14 +439,14 @@ private:
             complete.wait(lock, [&] { return remaining == 0; });
             collect();
         }
-        // CodexAstraLocal: Callback exceptions are recorded, all borrowers drain,
+        // Callback exceptions are recorded, all borrowers drain,
         // and only then does the owner merge sticky flags and rethrow. Fatal
         // transport errors are terminal; they never turn
         // into polling, worker disappearance, or an early borrowed-data return.
         ParallelFloatEnvironment::Merge(extra);
         if (exception)
             std::rethrow_exception(exception);
-        // CodexAstraLocal: Shader failure wins after full drainage. Successful
+        // Shader failure wins after full drainage. Successful
         // shading retains append flags, including an append-only failure.
         if constexpr (HasHook) {
             if (prepared) ParallelFloatEnvironment::Merge(hook_flags);
@@ -456,7 +456,7 @@ private:
     }
 
 private:
-    // CodexAstraLocal: Convert only selected steady-clock brackets; a
+    // Convert only selected steady-clock brackets; a
     // nonpositive duration reports zero without altering the work or FP state.
     static std::uint64_t Elapsed(std::chrono::steady_clock::time_point first,
                                  std::chrono::steady_clock::time_point last) {
@@ -475,7 +475,7 @@ private:
 #endif
     };
     void EnsureWorkers(unsigned wanted) {
-        // CodexAstraLocal: Preserve one-time allocation/thread failure fallback;
+        // Preserve one-time allocation/thread failure fallback;
         // heap-owned slots and their futex addresses never move after publication.
         wanted = std::min(wanted, worker_limit);
         while (workers.size() < wanted) {
@@ -501,7 +501,7 @@ private:
         }
     }
     void WorkerLoop(Worker& slot) {
-        // CodexAstraLocal: Thread naming is optional diagnostic work; a failure
+        // Thread naming is optional diagnostic work; a failure
         // must not terminate a worker and leave the owner waiting on its job.
         try {
             if (on_worker_start)
@@ -514,7 +514,7 @@ private:
         for (;;) {
 #if defined(__linux__) && (defined(__GNUC__) || defined(__clang__)) && defined(SYS_futex)
             if (use_futex) {
-                // CodexAstraLocal: Acquire a new generation before reading the
+                // Acquire a new generation before reading the
                 // borrowed payload; an unchanged generation blocks immediately.
                 auto current = slot.generation.Load();
                 while (current == observed) {
@@ -536,7 +536,7 @@ private:
             std::uint32_t done{};
             ParallelFloatEnvironment::Status flags{};
             {
-                // CodexAstraLocal: Acquire only after waking to executable work.
+                // Acquire only after waking to executable work.
                 // A denied helper retires its participation without claiming a
                 // grain, and releases any token before completion/next sleep.
                 const bool work_ready = next.load(std::memory_order_relaxed) < item_count &&
@@ -555,7 +555,7 @@ private:
             if (use_futex) {
                 slot.items = done;
                 slot.flags = flags;
-                // CodexAstraLocal: The acquire/release countdown joins every
+                // The acquire/release countdown joins every
                 // worker's result and restored FP environment. After decrement
                 // this worker touches no borrowed payload; a late Wake may
                 // spuriously notify a newer job but cannot complete its count.
@@ -576,7 +576,7 @@ private:
         std::uint32_t processed = 0;
         try {
             while (!failed.load(std::memory_order_relaxed)) {
-                // CodexAstraLocal: Widen the claim counter so count+one-grain
+                // Widen the claim counter so count+one-grain
                 // cannot wrap at UINT32_MAX and execute an old output range.
                 const std::uint64_t first = next.fetch_add(grain_size, std::memory_order_relaxed);
                 if (first >= item_count)
@@ -600,7 +600,7 @@ private:
     AuxiliaryBudget& budget;
     AuxiliaryBudget::ProgressLane* progress_lane;
     AdaptiveParticipation participation;
-    const bool adaptive_enabled; // CodexAstraLocal: Immutable launch experiment.
+    const bool adaptive_enabled; // Immutable launch experiment.
     unsigned startup_failures{};
     std::vector<std::unique_ptr<Worker>> workers;
     std::mutex mutex;

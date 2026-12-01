@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Run one actual codec comparison with retained source provenance."""
+"""Run one actual codec comparison with retained source provenance."""
 import argparse
 import hashlib
 import json
@@ -19,7 +19,7 @@ def main():
         'src/video_core/rasterizer_cache/texture_codec.h',
         'src/video_core/rasterizer_cache/utils.cpp',
         'src/video_core/texture/etc1.cpp', 'src/common/uberhar_parallel_work.h']]
-    proof = {'author': 'CodexAstraLocal', 'inputs': {
+    proof = {'author': 'Uberhar', 'inputs': {
         str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}}
     command = ['c++', '-std=c++20', '-O2', '-DNDEBUG', '-DFMT_HEADER_ONLY', '-pthread',
                '-Isrc', '-Iexternals/fmt/include', '-Iexternals/boost',

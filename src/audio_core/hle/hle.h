@@ -30,7 +30,7 @@ public:
     explicit DspHle(Core::System& system, Memory::MemorySystem& memory, Core::Timing& timing);
     ~DspHle();
 
-    // CodexAstraLocal: HLE guest-memory updates run in owner-thread service and
+    // HLE guest-memory updates run in owner-thread service and
     // CoreTiming callbacks; the audio sink consumes host samples separately.
     bool MayWriteMemoryConcurrently() const override {
         return false;

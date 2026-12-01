@@ -7,7 +7,7 @@ import java.util.Collections
 import kotlin.math.abs
 
 /**
- * CodexAstraLocal: Bounded, launch-aware tuning decisions, independent of Android and JNI.
+ * Bounded, launch-aware tuning decisions, independent of Android and JNI.
  * The owner manually chooses A/B/A profiles of a confirmed scene; the caller persists
  * completed comparisons for deterministic replay. This class never applies settings.
  * Low/high describe fixed guest-frame bins, NOT wall-clock five-second windows. Bins are
@@ -117,7 +117,7 @@ class UberharTuningEngine(
         require(this.candidates.map { it.features }.distinct().size == this.candidates.size)
     }
 
-    // CodexAstraLocal: Explicit pairs retain their own queue entries after a losing singleton.
+    // Explicit pairs retain their own queue entries after a losing singleton.
     fun nextCandidate(): Candidate? =
         if (finalRecommendation != null) null else candidates.firstOrNull { it.id !in finished }
 
@@ -140,7 +140,7 @@ class UberharTuningEngine(
         return decision
     }
 
-    // CodexAstraLocal: An inconclusive first trial permits, but never forces, one retry.
+    // An inconclusive first trial permits, but never forces, one retry.
     fun declineRetry(candidateId: String) {
         require(nextCandidate()?.id == candidateId && results[candidateId]?.retryAllowed == true)
         finished += candidateId
@@ -153,7 +153,7 @@ class UberharTuningEngine(
             .thenBy { it.features.size }).firstOrNull()
 
     /**
-     * CodexAstraLocal: Validate the complete selected tuple against ORIGINAL baseline features.
+     * Validate the complete selected tuple against ORIGINAL baseline features.
      * Reuse its most recent accepted A/B/A only if no intervening comparison has occurred;
      * otherwise permit one fresh final A/B/A. Failure ends with the baseline, never a guessed
      * second-best profile or a global "optimum". Results are advice, never preference writes.
@@ -212,14 +212,14 @@ class UberharTuningEngine(
         if (c.before.endNanos > c.candidate.startNanos || c.candidate.endNanos > c.after.startNanos) {
             invalid += Reason.INVALID_TIME_ORDER
         }
-        // CodexAstraLocal: Reuse the exact previous trailing A as the next leading A to
+        // Reuse the exact previous trailing A as the next leading A to
         // save one launch. Altered, older or overlapping evidence is not a fresh bracket.
         if (c.before.startNanos < earliestStartNanos && c.before != reusableTrailingBaseline) {
             invalid += Reason.INVALID_TIME_ORDER
         }
         if (invalid.isNotEmpty()) return decision(Status.INCONCLUSIVE, invalid, null, attempt, c)
 
-        // CodexAstraLocal: Bracket drift checks precede interpolation; timestamps only weight
+        // Bracket drift checks precede interpolation; timestamps only weight
         // nearby reference observations, never establish identical scene content by themselves.
         val lowDrift = c.after.lowSpeed / c.before.lowSpeed - 1.0
         val meanDrift = c.after.meanSpeed / c.before.meanSpeed - 1.0
@@ -267,7 +267,7 @@ class UberharTuningEngine(
 }
 
 /**
- * CodexAstraLocal: Pure, explicitly anchored report comparisons. No preference or journal writes.
+ * Pure, explicitly anchored report comparisons. No preference or journal writes.
  * Existing archived tuning plans need no migration: absent optimal/bridge IDs default to null,
  * and callers must supply a confirmed primary baseline instead of inventing an inherited one.
  * This does not replace the A/B/A evaluator or promote an unvalidated candidate to a winner.
@@ -329,7 +329,7 @@ object UberharTuningReport {
             val notes = mutableListOf<String>()
             val primary = if (baseline != null && matched(row, baseline)) delta(row, baseline)
                 else null.also { notes += "Primary baseline missing, unconfirmed, or mismatched" }
-            // CodexAstraLocal: Never show the reciprocal baseline-versus-winner comparison.
+            // Never show the reciprocal baseline-versus-winner comparison.
             val secondary = if (row.id == plan.primaryBaselineId || row.id == plan.selectedOptimalId ||
                 plan.selectedOptimalId == null) null
             else if (optimal != null && primary != null && matched(row, optimal)) delta(row, optimal)

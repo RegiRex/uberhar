@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Test actual RomFS read/cache crypto with synthetic bytes and real AES."""
+"""Test actual RomFS read/cache crypto with synthetic bytes and real AES."""
 import argparse
 import hashlib
 import json
@@ -26,7 +26,7 @@ def main():
     repo = args.source_root.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix="run-", dir=args.output.resolve()))
-    proof = {"author": "CodexAstraLocal", "status": "INCOMPLETE", "inputs": {}, "variants": []}
+    proof = {"author": "Uberhar", "status": "INCOMPLETE", "inputs": {}, "variants": []}
 
     def read(relative):
         data = (repo / relative).read_bytes()
@@ -62,7 +62,7 @@ def main():
             "std::vector<std::pair<std::size_t, std::size_t>> DirectRomFSReader::BreakupRead("))
         variants = [("candidate", methods, None)]
         if not args.no_mutants:
-            # CodexAstraLocal: Exact output comparisons reject missing CTR bias
+            # Exact output comparisons reject missing CTR bias
             # independently on cache-miss and direct large-read paths.
             variants.append(("wrong-cache-ctr", replace_once(methods,
                 "d.Seek(crypto_offset + page);", "d.Seek(page);"),

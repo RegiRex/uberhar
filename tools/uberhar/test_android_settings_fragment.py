@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Execute the production settings fragment's view lifecycle on the JVM.
+"""Execute the production settings fragment's view lifecycle on the JVM.
 
 Platform/binding boundaries model the observed RecyclerView layout-params contract;
 this is not an Android rendering or device test. An optional committed baseline
@@ -15,7 +15,7 @@ import subprocess
 import xml.etree.ElementTree as ET
 
 
-# CodexAstraLocal: Compile the whole production fragment and its real view interface;
+# Compile the whole production fragment and its real view interface;
 # only Android, generated bindings, presenter/data and sibling UI boundaries are fakes.
 STUBS = {
     "Context.kt": """package android.content
@@ -85,7 +85,7 @@ class RecyclerView : ViewGroup() {
     var layoutManager: LinearLayoutManager? = null
     var adapter: Adapter<*>? = null
     var layoutParamsRequests = 0
-    // CodexAstraLocal: Android's LayoutInflater requests parent params even without attachment.
+    // Android's LayoutInflater requests parent params even without attachment.
     fun generateLayoutParams(width: Int, height: Int): LayoutParams {
         check(layoutManager != null) { "RecyclerView has no LayoutManager" }
         layoutParamsRequests++
@@ -237,7 +237,7 @@ fun open(menu: String, title: String): Pair<SettingsFragment, Activity> {
 }
 
 fun main(args: Array<String>) {
-    // CodexAstraLocal: A compile error or unrelated exception cannot qualify the old-tree control.
+    // A compile error or unrelated exception cannot qualify the old-tree control.
     if (args.singleOrNull() == "--expect-inflation-failure") {
         try { open("config", "") } catch (e: IllegalStateException) {
             check(e.message == "RecyclerView has no LayoutManager") { "Wrong negative-control failure: $e" }
@@ -247,7 +247,7 @@ fun main(args: Array<String>) {
         error("Pre-fix fragment unexpectedly reached its settings rows")
     }
 
-    // CodexAstraLocal: Exercise both scopes, submenu navigation and view recreation with real methods.
+    // Exercise both scopes, submenu navigation and view recreation with real methods.
     for (title in listOf("", "000400000F700100")) for (menu in listOf("config", "graphics")) {
         TestingPanelController.instances.clear()
         TestingSettings.enabled = title.isNotEmpty()
@@ -268,7 +268,7 @@ fun main(args: Array<String>) {
         check(TestingSettings.loadedId == title)
         check(SettingsFragmentPresenter.lastBuiltScope == title)
         check(TestingPanelController.instances.size == if (menu == "config") 1 else 0)
-        // CodexAstraLocal: Resume must restore this fragment's scope before presenter row construction.
+        // Resume must restore this fragment's scope before presenter row construction.
         TestingSettings.load("0004000000123400")
         fragment.loadSettingsList()
         check(SettingsFragmentPresenter.lastBuiltScope == title)
@@ -295,7 +295,7 @@ fun main(args: Array<String>) {
     }
     NativeLibrary.running = true
     NativeLibrary.titleId = 0x000400000F700100L
-    // CodexAstraLocal: Active emulation cannot retarget global or another title's editor.
+    // Active emulation cannot retarget global or another title's editor.
     for (title in listOf("", "000400000F700100", "0004000000123400")) {
         for (menu in listOf("config", "graphics")) {
             val (running, _) = open(menu, title)
@@ -337,7 +337,7 @@ def main():
     java = Path(os.environ["JAVA_HOME"]) / "bin/java"
     results = {}
 
-    # CodexAstraLocal: Retain compile/run evidence for each independently compiled source tree.
+    # Retain compile/run evidence for each independently compiled source tree.
     def run(label, source, runtime_args):
         jar = output / f"{label}.jar"
         command = [args.kotlinc, str(source), *map(str, files), "-include-runtime", "-d", str(jar)]

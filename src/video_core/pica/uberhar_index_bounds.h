@@ -7,7 +7,7 @@
 #include "common/common_types.h"
 
 namespace Pica {
-// AstraPro: Rescan only when a conservative full 8/16-bit domain rejected the
+// Rescan only when a conservative full 8/16-bit domain rejected the
 // fused loader. This is bounded, reads only the admitted index bytes, and does
 // not cache guest memory across draws. Unaligned little-endian indices are safe.
 inline std::optional<u32> NativeIndexMaximum(std::span<const u8> bytes, u32 count,

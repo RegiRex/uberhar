@@ -1,7 +1,5 @@
-<!-- AstraEH: Bounded troubleshooting and removal map for the hybrid renderer. -->
 # Renderer diagnostics, schema 17
 
-<!-- CodexAstraLocal: Document the complete-chunk observer separately from ordinary sparse logs so readers cannot expand its selected population to the full workload. -->
 ## Finite CPU vertex timing (0.1.27 candidate)
 
 An absent `config/uberhar_vertex_timing.json` keeps this diagnostic off.
@@ -28,7 +26,6 @@ program/entry/count/route coverage and scene evidence. Never extrapolate timing
 to unseen work, subtract calibration as truth or rename wall-minus-CPU as GPU
 time. See the [protocol and independent reader](../tools/uberhar/VERTEX_TIMING.md).
 
-<!-- CodexAstraLocal: A separate private diagnostic protocol does not increment the ordinary health/log schema or create a periodic capture stream. -->
 ## Opt-in vertex capture (0.1.25)
 
 The [capture guide](../tools/uberhar/VERTEX_CAPTURE.md) describes the title-specific
@@ -59,7 +56,6 @@ correction and fragments; its controls cannot establish a visible defect's cause
 Store all artifacts/replays privately in ignored paths. Timing with capture enabled
 is diagnostic; cold-cache, noncapture runs are needed for performance qualification.
 
-<!-- CodexAstraLocal: Document the optional output guard's bounded coverage records without treating admission, transported semantics or hash identities as observed image correctness. -->
 ## Output-default containment (0.1.24)
 
 `Uberhar GPU output fallback` reports the first eight rejected optional batches
@@ -78,7 +74,6 @@ so hashes are hints rather than a collision-based correctness decision. A killed
 process can lose teardown totals. No per-frame timer, worker or guest-payload log
 is added. Counters describe coverage and possible overhead, not a Dark Moon cure.
 
-<!-- CodexAstraUlt: Add independently scoped driver/kernel evidence without changing existing native accounting or claiming total GPU residency. -->
 ## Quaternion eligibility and kernel memory (0.1.22)
 
 `Uberhar GPU input fallback` adds `reason=quaternion_interpolation`, with the first
@@ -107,7 +102,6 @@ Snapshots are not simultaneous and none of these counters should be added to RSS
 or the existing Vulkan scopes. Immediate teardown samples also do not prove that
 all asynchronous kernel reclamation has completed.
 
-<!-- CodexAstraUlt: Memory records carry their own schemas; do not reinterpret older system-only health fields as process usage. -->
 ## Memory ownership and route isolation (0.1.21)
 
 | Record | Fields / scope | Cadence and limits |
@@ -145,7 +139,6 @@ fragments; unsupported generic states keep mandatory recovery. Promotion/defer
 counts can differ because optional-fragment readiness no longer gates the GPU
 attempt. Compare those counts and cache state along with speed and memory.
 
-<!-- CodexAstraUlt: Additional bounded records retain the existing diagnostic schema and worker. -->
 ## Input fallbacks and applet repetition (0.1.20)
 
 `Uberhar GPU input fallback` adds `short_stride`, `default_attribute` and
@@ -164,7 +157,6 @@ saturate at u64 max, and are not serialized guest state. All other/malformed
 signatures keep per-call warnings; response bytes are unchanged. This addresses
 the observed Metroid warning flood without weakening unknown-error reporting.
 
-<!-- CodexAstraUlt: Replace potentially blocking delivery only for selected progress calls; totals/failure context remain reliable. -->
 ## Optional progress delivery (0.1.19)
 
 Selected periodic virtual-vertex, pipeline/cache and TEV-push reports opt into
@@ -181,9 +173,8 @@ Filtered records are excluded before admission and do not count as omissions. An
 omission warning prevents claims of complete progress-window coverage. This policy
 does not imply skipped graphics work or a measured speed gain.
 
-<!-- CodexAstraUlt: Replace the historical single-author search with all retained log markers so new diagnostics remain discoverable. -->
 Uberhar renderer log calls carry adjacent author **`Log Line`** comments.
-Find them with `rg -n '(AstraEH|AstraPro|CodexAstraUlt(-2)?|CodexAstraLocal) Log Line' src`. These markers identify diagnostic
+Find them with `rg -n '(Uberhar|Uberhar|Uberhar(-2)?|Uberhar) Log Line' src`. These markers identify diagnostic
 output; deleting them must not remove completion signaling, failure recovery,
 admission limits or state validation. They do not attribute inherited Azahar
 logging to this fork. Android session/title/export records remain functional
@@ -254,7 +245,6 @@ category. Keep ordinary logging filters; verbose shader tracing is unnecessary.
 
 ## Virtual PICA profiles (0.0.10 and later)
 
-<!-- AstraEH: New counters separate coverage, CPU interpretation and moved compilation waits. -->
 
 `Uberhar_TestMode` is 0 custom, 1 native, 2 compute, 3 automatic. All profiles use
 `vertex_engine=cpu`; the vertex-stage record names the actual engine. 0.0.10
@@ -291,7 +281,6 @@ broader coverage before claiming a complete compilation-free first playthrough.
 
 ## CPU cost and module reuse (0.0.11)
 
-<!-- AstraEH: Schema-8 fields, limits and attribution boundaries. -->
 
 - `Uberhar virtual vertices progress/totals` includes cumulative `shader_invocations`
   and indexed `cache_hits`; inputs can exceed invocations. Geometry index-input
@@ -332,7 +321,6 @@ records: elapsed windows may include loading, menus, pauses or idle gameplay.
 
 ## Run pacing and Android context (0.0.12)
 
-<!-- AstraEH: Overlay-independent frame and health evidence with explicit blind spots. -->
 
 `Uberhar run` gives a process-local session number, title and settings snapshot.
 Session numbers restart with the process; combine them with existing version/date/title
@@ -396,7 +384,6 @@ gives a real marker; continued rendering alone cannot establish human presence.
 
 ## Runtime lighting family reduction (0.0.13)
 
-<!-- AstraEH: Same-workload evidence separates key reduction from unequal replays. -->
 
 `Uberhar variant census` adds `previous_lighting_families`, `lighting_shapes`,
 `proctex_shapes` and `lighting_abi=3`. The previous count restores original lighting
@@ -411,7 +398,6 @@ log records or timers. Actual compilation, foreground waits, frame pacing and wa
 speed remain the performance evidence. The startup record identifies schema 10 and
 the 120-byte ABI so old and new shader layouts cannot be mistaken for one another.
 
-<!-- AstraEH: Device evidence exposed an unchanged core header, not a stale APK. -->
 In 0.0.13, the separate `Uberhar run` record in `PerfStats` still says
 `diagnostics=9`; the renderer startup correctly says `diagnostics=10` and ABI 3.
 Use the build revision plus renderer ABI to identify that build. 0.0.14 fixes
@@ -422,7 +408,6 @@ recorded timings. See the
 
 ## Runtime lighting enables/configurations (0.0.14)
 
-<!-- AstraEH: Separate same-state key evidence, bounded structural detail and timing. -->
 
 `alpha13_families` reproduces 0.0.13 family keys for the current observations,
 without compiling the old variant. Compare with `canonical_families` to measure
@@ -459,7 +444,6 @@ subsystem's diagnostic version identifies all others.
 
 ## Compact lighting and fast-forward evidence (0.0.15)
 
-<!-- AstraEH: Bounded runtime-loop coverage and fixed-memory throughput attribution. -->
 
 Renderer schema 12 identifies ABI 5/128 bytes and `runtime_light_loop=true`. Two
 additional uint words at offsets 120/124 hold four 7-bit per-slot operation controls
@@ -504,7 +488,6 @@ windows. Neither work nor frame intervals are pure GPU execution/display timing.
 
 ## Native vertex transport (0.1.0)
 
-<!-- AstraEH: Fixed-size route counts and sparse samples accompany final-vertex reuse. -->
 
 `Uberhar native vertices progress/totals: schema=1` accompanies each existing
 vertex-stage report (at most once per five seconds plus normal shutdown). Counts
@@ -545,7 +528,6 @@ new CPU diagnostic record. The exact build revision continues to identify releas
 
 ## Sustained sampling and machine context (0.1.1)
 
-<!-- AstraEH: Fix sample exhaustion demonstrated by Sonic's 13-million-batch run. -->
 
 Native vertex **schema 2** replaces the schema-1 batch stride/lifetime cap with
 `sample_period_ms=50`. Admission reuses the existing draw-start timestamp; a
@@ -599,7 +581,6 @@ adds visibility without changing shader math, model policy or graphics profiles.
 
 ## Loading evidence and prepared TEV stages (0.1.2)
 
-<!-- AstraEH: Phase labels must never transform uncertain gameplay stalls into loading successes. -->
 
 Frame schema **3**, renderer schema **13**, fragment ABI **6**. The 128-byte
 transport is retained. Existing caches are fingerprinted by shader source and
@@ -673,7 +654,6 @@ trigger speculative compilation or silently permit dropped draws.
 
 ## Prepared TEV operands (0.1.3)
 
-<!-- AstraEH: Identify changed instruction semantics without changing timing attribution. -->
 
 Renderer schema **14** reports `prepared_tev_operands=true` and fragment ABI **7**,
 still 128 bytes. Each prepared stage carries the existing source field positions,
@@ -697,7 +677,6 @@ fingerprinting prevents old module instructions from interpreting new selectors.
 
 ## Automatic run settings and cache context (0.1.4)
 
-<!-- AstraEH: Separate sampled settings, disk presence and observed compatible reuse. -->
 
 Renderer schema **15**, settings/cache schema **1**; frame schema 3 and fragment
 ABI 7 are unchanged. Existing resolution and speed-band fields keep their meanings.
@@ -748,7 +727,6 @@ attack, tutorial, respawn or physical input latency.
 
 ## Exact fallback preparation reuse (0.1.5)
 
-<!-- AstraEH: Expose the optimization's work and cost without per-draw logging. -->
 
 `Uberhar preparation progress/totals` uses schema 1, scoped to the current title.
 `requests = hits + misses`; hits reuse a complete family/census result after
@@ -783,7 +761,6 @@ loading classifier, prewarming policy or owner setting is introduced.
 
 ## Exact fragment push-constant reuse (0.1.6)
 
-<!-- AstraEH: Measure commands actually recorded by the selected worker path. -->
 
 `Uberhar push constants progress/totals` uses schema 1 and `scope=current_title`.
 It counts selected generic draws on the command worker, after pending/failed
@@ -821,7 +798,7 @@ descriptor binds alone do not overwrite those values. See the official
 [push-constant command reference](https://docs.vulkan.org/refpages/latest/refpages/source/vkCmdPushConstants.html)
 and [lifetime examples](https://docs.vulkan.org/guide/latest/push_constants.html).
 
-## 0.1.7 / diagnostics 18 (AstraEH)
+## 0.1.7 / diagnostics 18 (Uberhar)
 
 `Uberhar vertex input {progress|totals}` reports one Prepare result per entered
 validated no-GS Native batch: ready, missing_attribute, unconfigured, address_wrap,
@@ -846,9 +823,8 @@ frame schema3, ABI7, per-speed bands, app-cache inventory and unknown driver-cac
 state are unchanged. GPU sample count zero means unmeasured, not zero GPU cost.
 
 
-## AstraPro: diagnostics 19 / 0.1.8
+## diagnostics 19 / 0.1.8
 
-<!-- AstraPro: These counters describe actual work and bounded observations, not GPU time or model settings. -->
 
 - `Uberhar index bounds`: retries, scanned indices, rescued batches/invocations,
   and live-index escapes. One scan only after ShortMapping/AddressWrap, maximum
@@ -892,7 +868,7 @@ explicit wait is not absence of driver/compiler contention. First-use CPU
 pipeline waits and existing route limitations remain visible and unchanged.
 
 
-## 0.1.9 — AstraPro: independent-list admission and reporting
+## 0.1.9 — independent-list admission and reporting
 
 Renderer diagnostic revision 20; settings policy `independent_lists_v2` only in Automatic.
 `Uberhar GPU admission` records exclusive first-failing draw-level decisions:
@@ -913,7 +889,7 @@ A nonzero `eligible_shader_list` with zero selected Shader draws requires checki
 upload/dependency/pipeline state; it is not itself proof of improved performance.
 
 
-## 0.1.10 candidate diagnostics — AstraPro
+## 0.1.10 candidate diagnostics — Uberhar
 
 `ready_gpu_fragment_policy=specialized_ready_v1` identifies the Combo policy, not a measured fast path. `force_tev=false` is intentional in the effective Combo preset; Native and Compute retain true. The CPU first-use route remains generic.
 
@@ -930,7 +906,6 @@ Frame records append `mode_min`, `mode_max`, `resolution_min`, `resolution_max`,
 All new log calls remain on existing bounded five-second/final reporting paths or the eight-detail optional-fragment error cap. No per-draw text is introduced. New host/context sampling has a cost that requires device validation, not a claimed zero-overhead guarantee.
 
 
-<!-- AstraPro: Crash preservation is distinct from rendering or a fatal backtrace. -->
 ## 0.1.11 current / old / older
 
 `log/azahar_log.older.txt` preserves the previous `azahar_log.old.txt` when a
@@ -948,7 +923,6 @@ this is not fsync, queue draining on a signal or guaranteed final crash context.
 The older-file addition cannot reconstruct already-lost 0.1.10 playtime.
 
 
-<!-- AstraPro: Pending transport is not the same as a bad frame or a crash. -->
 ## 0.1.12 uniform transport
 `Uberhar uniform transport totals: pending_vs_resyncs=N scope=rasterizer_lifetime
 observed=unuploaded_clip_viewport_block_revisited` is emitted once at Vulkan
@@ -961,7 +935,6 @@ The periodic 0.1.11 flush/older retention remains, but a crash can still omit a
 final lifetime summary. No per-draw timing or extra device control is introduced.
 
 
-<!-- AstraPro: 0.1.13 bounded host diagnostics are not GPU pixel evidence. -->
 ## 0.1.13 Native and Combo evidence
 `Uberhar native plan progress/totals` counts one-entry exact semantic mapping
 hits/builds, not saved nanoseconds or reused vertex payloads. Scope is PICA lifetime.
@@ -979,10 +952,9 @@ used. Snapshots can precede a failed bind and do not claim successful submission
 Fields identify clip/flip, viewport/scissor, framebuffer guest addresses, input
 count and output mask. No guest payload or screenshot is captured. A one-frame
 black region may fall between samples. Existing raw frame timing is unchanged.
-All new log calls carry AstraPro Log Line comments. Renderer diagnostics are 22;
+All new log calls carry Log line: comments. Renderer diagnostics are 22;
 shader identity/ABI, current/old export choices and older backup are unchanged.
 
-<!-- AstraEH: Independent journals supersede rotating-only crash retention. -->
 ## 0.1.14 retained session bundles
 
 Each Android process creates a private timestamp/UUID folder. `log.txt` receives
@@ -1013,10 +985,9 @@ but unflushed queued records and power-loss durability are not guaranteed.
 App-data clearing/uninstall still removes private evidence; export important bundles.
 Trace collection emits at most one warning per saved session per launch plus one
 outer failure warning. Renderer-stop output is once per terminal run; all new
-experimental log calls have adjacent `AstraEH Log Line` comments.
+experimental log calls have adjacent `Log line:` comments.
 
 
-<!-- AstraEH: 0.1.15 corrects private-path dispatch and keeps ordinary exports compact. -->
 ## 0.1.15 logging health and incident-only reports
 
 `Uberhar log health: flush_complete=BOOL journal_ok=BOOL` is emitted at most once
@@ -1040,7 +1011,6 @@ remain. The corrected dispatcher is covered by actual production Android path/JN
 regression tests; host success does not claim on-device UI/crash validation.
 
 
-<!-- AstraEH: Owner-directed simplification supersedes the session-journal design above. -->
 ## Lean crash retention (0.1.16)
 
 - One existing `azahar_log.txt` backend; existing `.old.txt`/`.older.txt` rotation and
@@ -1075,7 +1045,6 @@ cannot guarantee a fatal native backtrace or exact cause/time. The actual filesy
 Android document-provider path and abrupt device termination remain device-test gates.
 
 
-<!-- AstraEH: Latest owner-approved optional layer; supersedes 0.1.16's no-OS-collection policy. -->
 ## Optional Android crash files (0.1.17)
 
 `[Debugging] android_crash_reports=true` enables best-effort capture, default on under
@@ -1113,7 +1082,7 @@ ledger suppresses recapture, including after a user deletes a saved report. No o
 launch archive, ZIP, live duplicate writer, new permission, network dependency or
 telemetry SDK. Genuine saved incidents are not automatically erased and may accumulate.
 
-New bounded main-log lines (AstraEH Log Line): `Uberhar crash evidence saved` once after
+New bounded main-log lines (Log line:): `Uberhar crash evidence saved` once after
 successful file publication; `Uberhar crash-file save pending` once if publication has
 failures; `Uberhar optional crash evidence unavailable` once if the optional API path
 throws. They point to `log/crashes` without adding a report list or notification.
@@ -1129,7 +1098,6 @@ References: [ApplicationExitInfo](https://developer.android.com/reference/androi
 [AOSP tombstone schema](https://android.googlesource.com/platform/system/core/+/refs/heads/main/debuggerd/proto/tombstone.proto).
 # 0.1.18 diagnostic additions
 
-<!-- CodexAstraUlt-2: Bound new records; distinguish incidence from proven game/crash causality. -->
 
 `Uberhar GPU input fallback: reason=zero_stride` records only the first four rejected
 optional GPU draws per renderer lifetime, with title, ordinal and vertex count. The

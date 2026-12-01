@@ -1,4 +1,4 @@
-// CodexAstraLocal: The production transaction runs unchanged against actual
+// The production transaction runs unchanged against actual
 // temporary files. Fault injection affects only named filesystem operations.
 #include <algorithm>
 #include <array>
@@ -49,7 +49,7 @@ static void Check(bool ok, const char* description) {
     }
 }
 static void Write(const std::string& path, const std::string& bytes) {
-    // CodexAstraLocal: Plain stdio avoids introducing unrelated virtual stream
+    // Plain stdio avoids introducing unrelated virtual stream
     // endpoints while retaining actual file creation, contents and close errors.
     auto* file = std::fopen(path.c_str(), "wb");
     Check(file != nullptr, "test file opened");

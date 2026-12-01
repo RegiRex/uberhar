@@ -8,7 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// CodexAstraUlt-2: Exercise reopening, slow/failing requests and prompt delivery
+// Exercise reopening, slow/failing requests and prompt delivery
 // as user-observable scenarios with a supplied monotonic clock, without Android.
 class UberharUpdateScheduleTest {
     @Test

@@ -57,7 +57,7 @@ import org.citra.citra_emu.utils.SystemSaveGame
 import org.citra.citra_emu.utils.ThemeUtil
 
 class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) {
-    // CodexAstraLocal: Only title-safe child pages can be reached from the per-game editor.
+    // Only title-safe child pages can be reached from the per-game editor.
     private val perGameSubmenus = setOf(
         Settings.SECTION_CUSTOM_LANDSCAPE,
         Settings.SECTION_CUSTOM_PORTRAIT,
@@ -84,14 +84,14 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
         loadSettingsList()
     }
 
-    // AstraEH: Synthetic profile switches must never become standalone INI keys.
+    // Synthetic profile switches must never become standalone INI keys.
     fun putSetting(item: AbstractSetting) {
         val setting = if (item is UberharTestModeSwitch) item.backing else item
         if (setting.section == null || setting.key == null) {
             return
         }
 
-        // CodexAstraLocal: Same-value selections must persist as explicit title overrides,
+        // Same-value selections must persist as explicit title overrides,
         // including dialog callbacks that do not report an ordinary value change.
         if (settings.markPerGameSettingEdited(setting)) fragmentView.onSettingChanged()
 
@@ -140,7 +140,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
                 return
             }
         }
-        // CodexAstraLocal: The title editor only exposes keys the native overlay accepts;
+        // The title editor only exposes keys the native overlay accepts;
         // unkeyed SystemSaveGame/device actions must never mutate global state here.
         if (settings.isPerGame && menuTag != SettingsFile.FILE_NAME_CONFIG) {
             sl.removeAll { item ->
@@ -177,7 +177,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
 
     private fun addConfigSettings(sl: ArrayList<SettingsItem>) {
         settingsActivity.setToolbarTitle(settingsActivity.getString(R.string.preferences_settings))
-        // CodexAstraLocal: A game editor has a deliberately bounded surface and a
+        // A game editor has a deliberately bounded surface and a
         // confirmed title-only reset; global console/account/controller actions stay global.
         if (settings.isPerGame) {
             sl.add(
@@ -342,7 +342,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
                 SwitchSetting(
                     BooleanSetting.CHECK_FOR_UPDATES,
                     R.string.check_for_updates,
-                    // CodexAstraUlt-2: The normal Uberhar app now owns a separate
+                    // The normal Uberhar app now owns a separate
                     // release feed; retain upstream wording for other variants.
                     if (BuildConfig.FLAVOR == "uberhar") {
                         R.string.uberhar_check_for_updates_description
@@ -351,8 +351,8 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
                     },
                     BooleanSetting.CHECK_FOR_UPDATES.key,
                     BooleanSetting.CHECK_FOR_UPDATES.defaultValue,
-                    // AstraEH: Upstream Azahar updates cannot update the separate Uberhar app.
-                    // CodexAstraUlt-2: Enable the owner's control for the new
+                    // Upstream Azahar updates cannot update the separate Uberhar app.
+                    // Enable the owner's control for the new
                     // dedicated main-app checker without enabling other variants.
                     isEnabled = !BuildConfig.DEBUG && (BuildConfig.FLAVOR != "uberhar" ||
                         BuildConfig.APPLICATION_ID == "org.uberhar.uberhar_emu")
@@ -368,7 +368,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
                         R.array.updateCheckChannelsValues,
                         IntSetting.UPDATE_CHECK_CHANNEL.key,
                         IntSetting.UPDATE_CHECK_CHANNEL.defaultValue,
-                        // AstraEH: Also disable the upstream update channel for Uberhar.
+                        // Also disable the upstream update channel for Uberhar.
                         isEnabled = (!BuildConfig.DEBUG && BuildConfig.FLAVOR != "uberhar" &&
                             BooleanSetting.CHECK_FOR_UPDATES.boolean)
                     )
@@ -1015,10 +1015,10 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
 
     private fun addGraphicsSettings(sl: ArrayList<SettingsItem>) {
         settingsActivity.setToolbarTitle(settingsActivity.getString(R.string.preferences_graphics))
-        // CodexAstraLocal: Resolve title precedence before enforcing the renderer's actual requirements.
+        // Resolve title precedence before enforcing the renderer's actual requirements.
         val resolvedMode = TestingSettings.resolvedMode(settings)
         val usesProfile = resolvedMode != UberharTestMode.CUSTOM
-        // CodexAstraLocal: An inherited mode cannot lock a title's backend choice. An
+        // An inherited mode cannot lock a title's backend choice. An
         // explicitly chosen profile owns Vulkan; changing that mode releases this conflict.
         val titleTestingPreset = settings.gameId?.let {
             SettingsFile.readTestingFile().get("Testing.$it", "preset")?.toIntOrNull()
@@ -1026,10 +1026,10 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
         val profileOwnsBackend = usesProfile && (!settings.isPerGame ||
             settings.isPerGameOverride(IntSetting.UBERHAR_TEST_MODE) ||
             (TestingSettings.enabled && titleTestingPreset in 0..2))
-        // CodexAstraUlt: Extend AstraEH's exclusive presets with the generic-fragment Combo
+        // Extend the earlier exclusive presets with the generic-fragment Combo
         // comparison. All choices share one persisted mode; custom settings remain untouched.
         sl.add(HeaderSetting(R.string.uberhar_test_modes))
-        // CodexAstraLocal: Only supported Native/Combo modes remain selectable; IDs migrate.
+        // Only supported Native/Combo modes remain selectable; IDs migrate.
         val modes = listOf(
             Triple(UberharTestMode.NATIVE, R.string.uberhar_test_native,
                 R.string.uberhar_test_native_description),
@@ -1040,7 +1040,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
             val setting = UberharTestModeSwitch(IntSetting.UBERHAR_TEST_MODE, choice)
             sl.add(SwitchSetting(setting, title, description, setting.key))
         }
-        // CodexAstraLocal: Keep placement editable beside the presets. It affects
+        // Keep placement editable beside the presets. It affects
         // only Combo guest vertices and is captured when the game starts.
         sl.add(SwitchSetting(
             BooleanSetting.UBERHAR_CPU_VERTEX_ONLY,
@@ -1049,7 +1049,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
             BooleanSetting.UBERHAR_CPU_VERTEX_ONLY.key,
             BooleanSetting.UBERHAR_CPU_VERTEX_ONLY.defaultValue
         ))
-        // CodexAstraLocal: Keep independent controls immediately below CPU Vertices
+        // Keep independent controls immediately below CPU Vertices
         // so every relevant preset can compare the same preferences.
         sl.add(SwitchSetting(
             BooleanSetting.UBERHAR_NATIVE_FULL_FRAGMENTS,
@@ -1072,7 +1072,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
             BooleanSetting.UBERHAR_PARALLEL_TEXTURE_DECODE.key,
             BooleanSetting.UBERHAR_PARALLEL_TEXTURE_DECODE.defaultValue
         ))
-        // CodexAstraLocal: Measure the generic compiler/runtime tradeoff independently of full shaders.
+        // Measure the generic compiler/runtime tradeoff independently of full shaders.
         sl.add(SwitchSetting(
             BooleanSetting.UBERHAR_OPTIMIZE_GENERIC_SHADERS,
             R.string.uberhar_optimize_generic_shaders,
@@ -1080,7 +1080,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
             BooleanSetting.UBERHAR_OPTIMIZE_GENERIC_SHADERS.key,
             BooleanSetting.UBERHAR_OPTIMIZE_GENERIC_SHADERS.defaultValue
         ))
-        // CodexAstraLocal: Compare submission only; do not spoof a driver or enable unrelated features.
+        // Compare submission only; do not spoof a driver or enable unrelated features.
         sl.add(SwitchSetting(
             BooleanSetting.TURNIP_PASS_END_FLUSH,
             R.string.turnip_pass_end_flush,
@@ -1088,7 +1088,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
             BooleanSetting.TURNIP_PASS_END_FLUSH.key,
             BooleanSetting.TURNIP_PASS_END_FLUSH.defaultValue
         ))
-        // CodexAstraLocal: Detailed counters are optional; admission safety remains active.
+        // Detailed counters are optional; admission safety remains active.
         sl.add(SwitchSetting(
             BooleanSetting.UBERHAR_CPU_EXECUTION_CENSUS,
             R.string.uberhar_cpu_execution_census,
@@ -1096,7 +1096,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
             BooleanSetting.UBERHAR_CPU_EXECUTION_CENSUS.key,
             BooleanSetting.UBERHAR_CPU_EXECUTION_CENSUS.defaultValue
         ))
-        // CodexAstraLocal: Ordinary preferences stay editable in every profile; only genuine
+        // Ordinary preferences stay editable in every profile; only genuine
         // setting conflicts and renderer launch boundaries restrict their controls.
         sl.apply {
             add(HeaderSetting(R.string.renderer))
@@ -1113,7 +1113,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
                     disabledMessage = R.string.setting_disabled_description_angle
                 ).apply {
                     if (profileOwnsBackend) {
-                        // CodexAstraLocal: Project only this actual mode conflict, never erase its saved value.
+                        // Project only this actual mode conflict, never erase its saved value.
                         val saved = setting as AbstractIntSetting
                         setting = object : AbstractIntSetting by saved {
                             override var int: Int
@@ -1152,7 +1152,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
                     BooleanSetting.ASYNC_SHADERS.defaultValue
                 ).apply { if (usesProfile) requireBooleanValue(this, false) }
             )
-            // AstraEH: Renderer options are read at game startup; descriptions require a restart.
+            // Renderer options are read at game startup; descriptions require a restart.
             add(
                 SwitchSetting(
                     BooleanSetting.UBERHAR_HYBRID_TEV,
@@ -1162,7 +1162,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
                     BooleanSetting.UBERHAR_HYBRID_TEV.defaultValue
                 ).apply { if (usesProfile) requireBooleanValue(this, true) }
             )
-            // AstraEH: Isolate bridge performance without disabling the broader fragment fallback.
+            // Isolate bridge performance without disabling the broader fragment fallback.
             add(
                 SwitchSetting(
                     BooleanSetting.UBERHAR_CPU_VERTEX_BRIDGE,
@@ -1172,7 +1172,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
                     BooleanSetting.UBERHAR_CPU_VERTEX_BRIDGE.defaultValue
                 ).apply { if (usesProfile) requireBooleanValue(this, false) }
             )
-            // AstraEH: Force mode is a correctness diagnostic, not a performance preset.
+            // Force mode is a correctness diagnostic, not a performance preset.
             add(
                 SwitchSetting(
                     BooleanSetting.UBERHAR_FORCE_TEV,
@@ -1192,7 +1192,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
                     R.array.resolutionFactorNames,
                     R.array.resolutionFactorValues,
                     IntSetting.RESOLUTION_FACTOR.key,
-                    // CodexAstraLocal: Ordinary title resolution remains editable under Testing;
+                    // Ordinary title resolution remains editable under Testing;
                     // an explicit title Testing resolution wins through normal precedence.
                     IntSetting.RESOLUTION_FACTOR.defaultValue
                 )
@@ -1423,7 +1423,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
         }
     }
 
-    // CodexAstraLocal: Only backend conflicts project an enforced checkbox value; the saved
+    // Only backend conflicts project an enforced checkbox value; the saved
     // preference remains intact, and all unconstrained rows retain their original setters.
     private fun requireBooleanValue(
         item: SwitchSetting,
@@ -2130,7 +2130,7 @@ class SettingsFragmentPresenter(private val fragmentView: SettingsFragmentView) 
                     BooleanSetting.CPU_JIT.defaultValue
                 )
             )
-            // CodexAstraLocal: Retire the rejected Hardware Shader experiment from
+            // Retire the rejected Hardware Shader experiment from
             // Native/Combo while retaining Custom/OpenGL preferences and capabilities.
             if (TestingSettings.resolvedMode(settings) == UberharTestMode.CUSTOM) {
                 add(

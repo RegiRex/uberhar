@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""AstraEH: Check the final decoded APK manifest for known install/conflict risks."""
+"""Check the final decoded APK manifest for known install/conflict risks."""
 
 from pathlib import Path
-import argparse  # CodexAstraLocal: Explicit new-build profiling contract; old manifests remain readable.
+import argparse  # Explicit new-build profiling contract; old manifests remain readable.
 import xml.etree.ElementTree as ET
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 PACKAGE = "org.uberhar.uberhar_emu"
-# AstraEH: Preserve the permissions already present in the pinned app and AndroidX dependencies.
+# Preserve the permissions already present in the pinned app and AndroidX dependencies.
 # This gate catches accidental additions; runtime permission grants still belong to the user.
 PERMISSIONS = {
     "android.permission.ACCESS_NETWORK_STATE", "android.permission.INTERNET",
@@ -28,7 +28,7 @@ def validate(root, version, *, require_shell_profiling=False):
     def enabled(element, name, default=False):
         return element.get(ANDROID + name, str(default).lower()) not in {"false", "0"}
 
-    # AstraEH: A standalone, separately named package avoids split-install and shared-UID conflicts.
+    # A standalone, separately named package avoids split-install and shared-UID conflicts.
     require(root.get("package") == PACKAGE, "Unexpected package identity")
     require(root.get(ANDROID + "versionName") == version, "Version does not match UBERHAR_VERSION")
     require(not root.get(ANDROID + "sharedUserId"), "Shared Android user IDs are not allowed")
@@ -43,12 +43,12 @@ def validate(root, version, *, require_shell_profiling=False):
     require(app is not None, "Missing application")
     require(not enabled(app, "testOnly"), "testOnly blocks normal Android installation")
     require(not enabled(app, "debuggable"), "Published APK must use the non-debuggable release build")
-    # CodexAstraLocal: New CPU experiments need actual optimized-release sampling.
+    # New CPU experiments need actual optimized-release sampling.
     # Require the merged flavor flag only when requested by current packaging;
     # historical APK inspection retains the existing installation contract.
     if require_shell_profiling:
         profiles = app.findall("profileable")
-        # CodexAstraLocal: A resolved true value proves shell access; unknown or
+        # A resolved true value proves shell access; unknown or
         # resource-valued booleans must not silently satisfy the packaging gate.
         require(len(profiles) == 1 and
                 profiles[0].get(ANDROID + "shell") in {"true", "1"} and
@@ -61,11 +61,11 @@ def validate(root, version, *, require_shell_profiling=False):
                  "org.citra.citra_emu.ui.main.MainActivity"), None)
     require(main is not None and enabled(main, "exported"), "Missing exported launcher activity")
 
-    # AstraEH: Provider authorities and custom permissions must not collide with Azahar/other apps.
+    # Provider authorities and custom permissions must not collide with Azahar/other apps.
     for provider in app.findall("provider"):
         authorities = provider.get(ANDROID + "authorities", "").split(";")
         require(all(a.startswith(PACKAGE + ".") for a in authorities), "Foreign provider authority")
-    # AstraEH: The export provider must stay private and grant access only through selected URIs.
+    # The export provider must stay private and grant access only through selected URIs.
     export = next((p for p in app.findall("provider") if p.get(ANDROID + "name") ==
                    "org.citra.citra_emu.utils.LogFileProvider"), None)
     require(export is not None, "Missing log export provider")
@@ -85,7 +85,7 @@ def validate(root, version, *, require_shell_profiling=False):
 
 
 if __name__ == "__main__":
-    # CodexAstraLocal: A named opt-in keeps older two-argument validation callers
+    # A named opt-in keeps older two-argument validation callers
     # compatible while CI binds profiling readiness to the actual merged APK.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)

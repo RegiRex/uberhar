@@ -3,7 +3,7 @@
 // Refer to the license.txt file included.
 
 #include <iomanip>
-#include <charconv> // CodexAstraLocal: Whole-string decimal alpha controls match Kotlin parsing.
+#include <charconv> // Whole-string decimal alpha controls match Kotlin parsing.
 #include <memory>
 #include <ranges>
 #include <sstream>
@@ -17,7 +17,7 @@
 #include "common/setting_keys.h"
 #include "common/settings.h"
 #include "common/scm_rev.h"
-#include "common/uberhar_test_profile.h" // AstraEH: Temporary renderer experiment overrides.
+#include "common/uberhar_test_profile.h" // Temporary renderer experiment overrides.
 #include "core/core.h"
 #include "core/hle/service/cfg/cfg.h"
 #include "core/hle/service/service.h"
@@ -38,7 +38,7 @@ Config::Config(u64 program_id) : title_id{program_id},
         android_config = std::make_unique<INIReader>(ini_buffer.c_str(), ini_buffer.size());
     }
 
-    // CodexAstraLocal: Missing title settings inherit globals; malformed overrides fail closed.
+    // Missing title settings inherit globals; malformed overrides fail closed.
     if (title_id != 0) {
         const auto path = FileUtil::GetUserPath(FileUtil::UserPath::UserDir) +
                           fmt::format("GameSettings/{:016X}.ini", title_id);
@@ -96,11 +96,11 @@ static const std::array<int, Settings::NativeAnalog::NumAnalogs> default_analogs
     InputManager::N3DS_STICK_C,
 }};
 
-// CodexAstraLocal: Typed overlay parsing uses inherited values as fallbacks for malformed entries.
+// Typed overlay parsing uses inherited values as fallbacks for malformed entries.
 namespace {
-// CodexAstraLocal: Keep an active testing launch stable when an editor changes next-launch preferences.
+// Keep an active testing launch stable when an editor changes next-launch preferences.
 bool testing_overlay_active{};
-// CodexAstraLocal: INIReader's generic integer parser accepts prefixes and base-0 values.
+// INIReader's generic integer parser accepts prefixes and base-0 values.
 // These UI controls instead require a complete decimal integer, including a supported '+' sign.
 int ReadTestingDecimal(const INIReader& reader, const std::string& section,
                        const std::string& key, int fallback = 0) {
@@ -131,7 +131,7 @@ Type ReadConfigValue(const INIReader& reader, const std::string& group,
 } // namespace
 
 bool Config::HasTitleValue(const std::string& group, const std::string& key) const {
-    // CodexAstraLocal: Device identity, storage, networking and debug configuration stay global.
+    // Device identity, storage, networking and debug configuration stay global.
     const bool allowed = group == "Core" || group == "Renderer" || group == "Audio" ||
                          group == "Layout" || group == "Utility";
     return allowed && key != Settings::Keys::turbo_limit && title_config &&
@@ -139,7 +139,7 @@ bool Config::HasTitleValue(const std::string& group, const std::string& key) con
 }
 
 bool Config::KeepRunningValue(const std::string& key) const {
-    // CodexAstraLocal: Owners of these resources are created once; settings edits apply next launch.
+    // Owners of these resources are created once; settings edits apply next launch.
     static constexpr std::array keys{
         Settings::Keys::graphics_api,
         Settings::Keys::uberhar_test_mode,
@@ -150,7 +150,7 @@ bool Config::KeepRunningValue(const std::string& key) const {
         Settings::Keys::uberhar_cpu_execution_census,
         Settings::Keys::turnip_pass_end_flush,
         Settings::Keys::uberhar_optimize_generic_shaders,
-        // CodexAstraLocal: Every .57 experiment is frozen until the next launch.
+        // Every .57 experiment is frozen until the next launch.
         Settings::Keys::uberhar_changed_state_only,
         Settings::Keys::uberhar_reuse_contained_pass,
         Settings::Keys::uberhar_typed_primitive_append,
@@ -182,7 +182,7 @@ bool Config::KeepRunningValue(const std::string& key) const {
         Settings::Keys::use_vsync,
         Settings::Keys::software_renderer_workers,
     };
-    // CodexAstraLocal: Testing's resolved experiment requests stay fixed for a
+    // Testing's resolved experiment requests stay fixed for a
     // launch, while resolution follows the same sparse layers on every reload.
     static constexpr std::array testing_keys{
         Settings::Keys::disable_right_eye_render,
@@ -194,14 +194,14 @@ bool Config::KeepRunningValue(const std::string& key) const {
             (key == Settings::Keys::resolution_factor && !testing_config))));
 }
 
-// CodexAstraLocal: Only these sparse Testing keys participate in normal setting
+// Only these sparse Testing keys participate in normal setting
 // resolution. A present false/zero is a choice; an absent key adds no override.
 namespace {
 std::string TestingKey(const std::string& key) {
     if (key == Settings::Keys::uberhar_test_mode || key == Settings::Keys::uberhar_cpu_vertex_only)
         return "preset";
     if (key == Settings::Keys::resolution_factor) return "resolution";
-    // CodexAstraLocal: Retired Hardware/Filtering Testing keys cannot remain hidden overrides.
+    // Retired Hardware/Filtering Testing keys cannot remain hidden overrides.
     static constexpr std::array experiments{
         Settings::Keys::uberhar_optimize_generic_shaders,
         Settings::Keys::uberhar_changed_state_only,
@@ -237,7 +237,7 @@ bool Config::HasTestingValue(const std::string& group, const std::string& key,
 }
 
 bool Config::HasTitleBackendOverride() const {
-    // CodexAstraLocal: A title's backend must beat an inherited global profile.
+    // A title's backend must beat an inherited global profile.
     // An explicit title mode/preset may still choose its documented Vulkan contract.
     return !HasTitleValue("Renderer", Settings::Keys::uberhar_test_mode) &&
         HasTitleValue("Renderer", Settings::Keys::graphics_api) &&
@@ -253,7 +253,7 @@ Type Config::ReadTestingValue(const std::string& group, const std::string& key,
     const auto section = title_scope ? testing_section : "Testing";
     const auto testing_key = TestingKey(key);
     if (testing_key == "preset") {
-        // CodexAstraLocal: Invalid presets inherit the lower layer, including Custom.
+        // Invalid presets inherit the lower layer, including Custom.
         const auto preset = ReadTestingDecimal(*testing_config, section, testing_key, -1);
         if (preset < 0 || preset > 2) return fallback;
         if constexpr (std::is_same_v<Type, Settings::UberharTestMode>) {
@@ -262,7 +262,7 @@ Type Config::ReadTestingValue(const std::string& group, const std::string& key,
             return preset == 1;
         }
     } else if constexpr (std::is_same_v<Type, bool>) {
-        // CodexAstraLocal: New malformed booleans inherit the lower layer; preserve
+        // New malformed booleans inherit the lower layer; preserve
         // the original right-eye experiment's conservative malformed-value fallback.
         return testing_config->GetBoolean(section, testing_key,
             key == Settings::Keys::disable_right_eye_render ? false : fallback);
@@ -314,7 +314,7 @@ void Config::ReadSetting(const std::string& group, Settings::SwitchableSetting<T
 }
 
 void Config::LoadTestingOverlay() {
-    // CodexAstraLocal: Master/mode requests latch at launch; only resolution can
+    // Master/mode requests latch at launch; only resolution can
     // consume changed Testing values live. Missing files retain the running scale.
     testing_config.reset();
     if (!runtime_reload || !Common::g_uberhar_alpha_testing) testing_overlay_active = false;
@@ -337,7 +337,7 @@ void Config::LoadTestingOverlay() {
 }
 
 void Config::ReadValues() {
-    // CodexAstraLocal: Compose global and title Testing while reading each normal value.
+    // Compose global and title Testing while reading each normal value.
     LoadTestingOverlay();
     // Controls
     for (int i = 0; i < Settings::NativeButton::NumButtons; ++i) {
@@ -375,9 +375,9 @@ void Config::ReadValues() {
 
     // Renderer
     Settings::values.use_gles = android_config->GetBoolean("Renderer", "use_gles", true);
-    // AstraEH: Read the profile before applying its temporary in-memory overrides.
+    // Read the profile before applying its temporary in-memory overrides.
     ReadSetting("Renderer", Settings::values.uberhar_test_mode);
-    // CodexAstraLocal: Preserve old saved IDs as explicit migration inputs.
+    // Preserve old saved IDs as explicit migration inputs.
     const auto saved_mode = Settings::values.uberhar_test_mode.GetValue();
     const auto migrated_mode = Settings::MigrateUberharTestMode(saved_mode);
     if (saved_mode != migrated_mode) {
@@ -385,33 +385,33 @@ void Config::ReadValues() {
                     static_cast<u32>(migrated_mode));
         Settings::values.uberhar_test_mode = migrated_mode;
     }
-    // CodexAstraLocal: Preserve the unconfigured profile baseline without
+    // Preserve the unconfigured profile baseline without
     // overwriting any explicit global or title preference.
     const bool profile_defaults = Settings::IsUberharTestProfile(Settings::values.uberhar_test_mode.GetValue());
     ReadSetting("Renderer", Settings::values.shaders_accurate_mul, profile_defaults);
     ReadSetting("Renderer", Settings::values.graphics_api);
-    // CodexAstraLocal: Retired Android Software selection migrates without changing saves or resolution.
+    // Retired Android Software selection migrates without changing saves or resolution.
     if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Software) {
         Settings::values.graphics_api = Settings::GraphicsAPI::Vulkan;
         LOG_WARNING(Config, "Retired Software graphics API migrated to Vulkan");
     }
-    // CodexAstraLocal: Reload the persisted restart-only CPU raster budget.
+    // Reload the persisted restart-only CPU raster budget.
     ReadSetting("Renderer", Settings::values.software_renderer_workers);
     ReadSetting("Renderer", Settings::values.async_presentation);
     ReadSetting("Renderer", Settings::values.async_shader_compilation);
-    // AstraEH: Load the same opt-in flags exposed in Android's Graphics settings.
+    // Load the same opt-in flags exposed in Android's Graphics settings.
     ReadSetting("Renderer", Settings::values.uberhar_hybrid_tev);
     ReadSetting("Renderer", Settings::values.uberhar_force_tev);
-    // AstraEH: Share the bridge switch between global and per-game settings.
+    // Share the bridge switch between global and per-game settings.
     ReadSetting("Renderer", Settings::values.uberhar_cpu_vertex_bridge);
-    // CodexAstraLocal: Apply saved placement before constructing the PICA owner.
+    // Apply saved placement before constructing the PICA owner.
     ReadSetting("Renderer", Settings::values.uberhar_cpu_vertex_only);
-    // CodexAstraLocal: Load comparison controls before constructing renderer owners.
+    // Load comparison controls before constructing renderer owners.
     ReadSetting("Renderer", Settings::values.uberhar_native_full_fragments);
-    // CodexAstraLocal: Resolve title/global driver policy before renderer construction.
+    // Resolve title/global driver policy before renderer construction.
     ReadSetting("Renderer", Settings::values.turnip_pass_end_flush);
     ReadSetting("Renderer", Settings::values.uberhar_optimize_generic_shaders);
-    // CodexAstraLocal: Resolve explicit title values before constructing any .57 owner.
+    // Resolve explicit title values before constructing any .57 owner.
     ReadSetting("Renderer", Settings::values.uberhar_changed_state_only);
     ReadSetting("Renderer", Settings::values.uberhar_reuse_contained_pass);
     ReadSetting("Renderer", Settings::values.uberhar_typed_primitive_append);
@@ -431,7 +431,7 @@ void Config::ReadValues() {
     ReadSetting("Renderer", Settings::values.uberhar_mono_guest_3d);
     ReadSetting("Renderer", Settings::values.uberhar_cpu_prefix_overlap);
     ReadSetting("Renderer", Settings::values.uberhar_parallel_texture_decode);
-    // CodexAstraLocal: Freeze optional census before any worker owner is constructed.
+    // Freeze optional census before any worker owner is constructed.
     ReadSetting("Renderer", Settings::values.uberhar_cpu_execution_census);
 
     ReadSetting("Renderer", Settings::values.spirv_shader_gen);
@@ -446,7 +446,7 @@ void Config::ReadValues() {
     ReadSetting("Renderer", Settings::values.texture_sampling);
     ReadSetting("Renderer", Settings::values.turbo_limit);
     // Workaround to map Android setting for enabling the frame limiter to the format Citra expects
-    // CodexAstraLocal: The legacy limiter switch follows the same title inheritance as its cap.
+    // The legacy limiter switch follows the same title inheritance as its cap.
     const bool global_limiter = android_config->GetBoolean("Renderer", "use_frame_limit", true);
     const bool use_limiter =
         HasTitleValue("Renderer", "use_frame_limit")
@@ -481,7 +481,7 @@ void Config::ReadValues() {
     // Layout
     // Somewhat inelegant solution to ensure layout value is between 0 and 5 on read
     // since older config files may have other values
-    // CodexAstraLocal: Use the same typed overlay path for layout enum and scalar preferences.
+    // Use the same typed overlay path for layout enum and scalar preferences.
     ReadSetting("Layout", Settings::values.layout_option, Settings::LayoutOption::LargeScreen);
     if (static_cast<int>(Settings::values.layout_option.GetValue()) < 0 ||
         static_cast<int>(Settings::values.layout_option.GetValue()) > 5) {
@@ -605,7 +605,7 @@ void Config::ReadValues() {
     ReadSetting("Debugging", Settings::values.use_gdbstub);
     ReadSetting("Debugging", Settings::values.gdbstub_port);
     ReadSetting("Debugging", Settings::values.instant_debug_log);
-    // AstraEH: Read once for startup recovery; this does not enable a resident monitor.
+    // Read once for startup recovery; this does not enable a resident monitor.
     ReadSetting("Debugging", Settings::values.android_crash_reports);
     ReadSetting("Debugging", Settings::values.enable_rpc_server);
     ReadSetting("Debugging", Settings::values.toggle_unique_data_console_type);
@@ -621,9 +621,9 @@ void Config::ReadValues() {
     ReadSetting("WebService", Settings::values.web_api_url);
     ReadSetting("WebService", Settings::values.network_token);
 
-    // CodexAstraLocal: Only true mode constraints run after all four setting layers.
+    // Only true mode constraints run after all four setting layers.
     Settings::ApplyUberharTestProfile();
-    // CodexAstraLocal TEST-ONLY LOG: Remove when alpha Testing controls graduate
+    // TEST-ONLY LOG: Remove when alpha Testing controls graduate
     // or retire; these effective settings do not claim measured GPU execution.
     if (Common::g_uberhar_alpha_testing) {
         LOG_INFO(Config, "Testing effective: title={:016X} active={} mode={} resolution={}x "

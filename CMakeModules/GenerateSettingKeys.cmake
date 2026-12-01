@@ -29,7 +29,7 @@ foreach(KEY IN ITEMS
     "steps_per_hour"
     "apply_region_free_patch"
     "graphics_api"
-    # CodexAstraLocal: CPU raster participants, not physical core assignments.
+    # CPU raster participants, not physical core assignments.
     "software_renderer_workers"
     "physical_device"
     "use_gles"
@@ -39,24 +39,24 @@ foreach(KEY IN ITEMS
     "spirv_shader_gen"
     "disable_spirv_optimizer"
     "async_shader_compilation"
-    # AstraEH: Shared native/JNI keys for the opt-in Uberhar experiment.
+    # Shared native/JNI keys for the opt-in Uberhar experiment.
     "uberhar_hybrid_tev"
     "uberhar_force_tev"
-    # AstraEH: Independently compare the ready-only CPU vertex bridge.
+    # Independently compare the ready-only CPU vertex bridge.
     "uberhar_cpu_vertex_bridge"
-    # CodexAstraLocal: Compare CPU vertex placement without changing Combo fragments.
+    # Compare CPU vertex placement without changing Combo fragments.
     "uberhar_cpu_vertex_only"
-    # CodexAstraLocal: Independent renderer controls shared by native and JNI.
+    # Independent renderer controls shared by native and JNI.
     "uberhar_native_full_fragments"
     "uberhar_cpu_prefix_overlap"
     "uberhar_parallel_texture_decode"
-    # CodexAstraLocal: Optional detailed worker census, independent of admission safety.
+    # Optional detailed worker census, independent of admission safety.
     "uberhar_cpu_execution_census"
-    # CodexAstraLocal: Isolated driver submission comparison; no shader-policy changes.
+    # Isolated driver submission comparison; no shader-policy changes.
     "turnip_pass_end_flush"
-    # CodexAstraLocal: Launch-only generic shader optimization tradeoff.
+    # Launch-only generic shader optimization tradeoff.
     "uberhar_optimize_generic_shaders"
-    # CodexAstraLocal: Independent .57 launch-owned work-reduction experiments.
+    # Independent .57 launch-owned work-reduction experiments.
     "uberhar_changed_state_only"
     "uberhar_reuse_contained_pass"
     "uberhar_typed_primitive_append"
@@ -70,12 +70,12 @@ foreach(KEY IN ITEMS
     "uberhar_vertex_memo"
     "uberhar_worker_cpu_upload"
     "uberhar_cpu_clip_reject"
-    # CodexAstraLocal: Register all independent .58 controls before JNI generation.
+    # Register all independent .58 controls before JNI generation.
     "uberhar_full_pipeline_bank_16"
     "uberhar_prune_spirv"
     "uberhar_indexed_cpu_output"
     "uberhar_mono_guest_3d"
-    # AstraEH: One mutually exclusive experimental renderer profile.
+    # One mutually exclusive experimental renderer profile.
     "uberhar_test_mode"
     "async_presentation"
     "use_hw_shader"
@@ -156,7 +156,7 @@ foreach(KEY IN ITEMS
     "use_gdbstub"
     "gdbstub_port"
     "instant_debug_log"
-    "android_crash_reports" # AstraEH: Optional Android-only evidence; no UI dependency.
+    "android_crash_reports" # Optional Android-only evidence; no UI dependency.
     "enable_rpc_server"
     "log_filter"
     "log_regex_filter"
@@ -201,105 +201,7 @@ foreach(KEY IN ITEMS
     endif()
 endforeach()
 
-# Qt exclusive setting keys
-# Note: A lot of these are very generic because our Qt settings are currently put under groups:
-#       E.g. UILayout\geometry
-# TODO: We should probably get rid of these groups and use complete keys at some point. -OS
-# FIXME: Some of these settings don't use the standard snake_case. When we can migrate, address that. -OS
-if (ENABLE_QT)
-    foreach(KEY IN ITEMS
-        "nickname"
-        "ip"
-        "port"
-        "room_nickname"
-        "room_name"
-        "room_port"
-        "host_type"
-        "max_player"
-        "room_description"
-        "multiplayer_filter_text"
-        "multiplayer_filter_games_owned"
-        "multiplayer_filter_hide_empty"
-        "multiplayer_filter_hide_full"
-        "username_ban_list"
-        "username"
-        "ip_ban_list"
-        "romsPath"
-        "symbolsPath"
-        "movieRecordPath"
-        "moviePlaybackPath"
-        "videoDumpingPath"
-        "gameListRootDir"
-        "gameListDeepScan"
-        "path"
-        "deep_scan"
-        "expanded"
-        "recentFiles"
-        "output_format"
-        "format_options"
-        "theme"
-        "program_id"
-        "geometry"
-        "state"
-        "geometryRenderWindow"
-        "geometrySecondaryWindow"
-        "gameListHeaderState"
-        "microProfileDialogGeometry"
-        "name"
-        "bind"
-        "profile"
-        "use_touchpad"
-        "controller_touch_device"
-        "use_touch_from_button"
-        "input_maptype"
-        "controller_hotkey_maptype"
-        "touch_from_button_map"
-        "touch_from_button_maps" # Why are these two so similar? Basically typo bait
-        "nand_directory"
-        "sdmc_directory"
-        "game_id"
-        "KeySeq"
-        "controller_keyseq"
-        "gamedirs"
-        "libvorbis"
-        "Context"
-        "favorites"
-        "microProfileDialogVisible"
-        "singleWindowMode"
-        "fullscreen"
-        "displayTitleBars"
-        "showFilterBar"
-        "showStatusBar"
-        "show_advanced_frametime_info"
-        "confirmClose"
-        "saveStateWarning"
-        "firstStart"
-        "pauseWhenInBackground"
-        "muteWhenInBackground"
-        "hideInactiveMouse"
-        "inserted_cartridge"
-        "enable_discord_presence"
-        "iconSize"
-        "row1" # The keys for this and...
-        "row2" # this suck ass.
-        "hideNoIcon"
-        "singleLineMode"
-        "show_compat_column"
-        "show_region_column"
-        "show_type_column"
-        "show_size_column"
-        "show_play_time_column"
-        "screenshot_resolution_factor"
-        "screenshotPath"
-        "calloutFlags"
-        "showConsole"
-    )
-        set(SETTING_KEY_LIST "${SETTING_KEY_LIST}\n\"${KEY}\",")
-        set(SETTING_KEY_DEFINITIONS "${SETTING_KEY_DEFINITIONS}\nDEFINE_KEY(${KEY})")
-    endforeach()
-endif()
-
-# Android exclusive setting keys (standalone app only, not Android libretro)
+# Android exclusive setting keys
 if (ANDROID)
     foreach(KEY IN ITEMS
         "expand_to_cutout_area"
@@ -326,26 +228,6 @@ if (ANDROID)
     endforeach()
 endif()
 
-# Libretro exclusive setting keys
-if (ENABLE_LIBRETRO)
-    foreach(KEY IN ITEMS
-        "language_value"
-        "swap_screen_mode"
-        "use_libretro_save_path"
-        "analog_function"
-        "analog_deadzone"
-        "enable_mouse_touchscreen"
-        "enable_touch_touchscreen"
-        "enable_touch_pointer_timeout"
-        "enable_motion"
-        "motion_sensitivity"
-    )
-        string(REPLACE "_" "_1" KEY_JNI_ESCAPED ${KEY})
-        set(SETTING_KEY_LIST "${SETTING_KEY_LIST}\n\"${KEY}\",")
-        set(SETTING_KEY_DEFINITIONS "${SETTING_KEY_DEFINITIONS}\nDEFINE_KEY(${KEY})")
-    endforeach()
-endif()
-
 # Trim trailing comma and newline from SETTING_KEY_LIST
 string(LENGTH "${SETTING_KEY_LIST}" SETTING_KEY_LIST_LENGTH)
 math(EXPR SETTING_KEY_LIST_NEW_LENGTH "${SETTING_KEY_LIST_LENGTH} - 1")
@@ -353,9 +235,6 @@ string(SUBSTRING "${SETTING_KEY_LIST}" 0 ${SETTING_KEY_LIST_NEW_LENGTH} SETTING_
 
 # Configure files
 configure_file("common/setting_keys.h.in" "common/setting_keys.h" @ONLY)
-if (ENABLE_QT)
-    configure_file("citra_qt/setting_qkeys.h.in" "citra_qt/setting_qkeys.h" @ONLY)
-endif()
-if (ANDROID AND NOT ENABLE_LIBRETRO)
+if (ANDROID)
     configure_file("android/app/src/main/jni/jni_setting_keys.cpp.in" "android/app/src/main/jni/jni_setting_keys.cpp" @ONLY)
 endif()

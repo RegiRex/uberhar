@@ -3,16 +3,16 @@
 // Refer to the license.txt file included.
 
 #include <boost/container/static_vector.hpp>
-#include <bit> // CodexAstraLocal: Exceptional diagnostics preserve float operand bits.
+#include <bit> // Exceptional diagnostics preserve float operand bits.
 #include <limits>
-#include <optional> // CodexAstraLocal: Feedback/untextured rows construct no texel memo.
+#include <optional> // Feedback/untextured rows construct no texel memo.
 #include "common/logging/log.h"
 #include "common/microprofile.h"
 #include "common/quaternion.h"
-#include "common/settings.h" // CodexAstraLocal: Restart-only software participant budget.
-#include "common/thread.h" // CodexAstraLocal: Identify sleeping raster workers in ordinary logs.
+#include "common/settings.h" // Restart-only software participant budget.
+#include "common/thread.h" // Identify sleeping raster workers in ordinary logs.
 #include "common/vector_math.h"
-#include "core/core.h" // CodexAstraLocal: Memo admission excludes concurrent guest writers.
+#include "core/core.h" // Memo admission excludes concurrent guest writers.
 #include "core/memory.h"
 #include "video_core/pica/output_vertex.h"
 #include "video_core/pica/pica_core.h"
@@ -74,7 +74,7 @@ struct Vertex : Pica::OutputVertex {
     }
 };
 
-// CodexAstraLocal: Decode immutable TEV registers once per triangle. Workers
+// Decode immutable TEV registers once per triangle. Workers
 // borrow only this bounded value-owned plan until their existing full join;
 // no shader compilation, cross-draw cache or guest-memory snapshot is involved.
 struct PreparedTevConfig {
@@ -95,7 +95,7 @@ struct PreparedTevConfig {
 
     PreparedTevConfig(const TexturingRegs& texturing, const Pica::LightingRegs& lighting) {
         const auto config = texturing.GetTevStages();
-        // CodexAstraLocal: One backward plan drives both sampler admission and
+        // One backward plan drives both sampler admission and
         // execution. Overwritten TEV intermediates cannot request dead textures,
         // while delayed buffer producers and cross-channel inputs stay live.
         const auto live = Pica::TevLiveness::Analyze(
@@ -112,7 +112,7 @@ struct PreparedTevConfig {
             stage.live = live.stages[i];
             stage.color_sources = {source.color_source1, source.color_source2, source.color_source3};
             stage.alpha_sources = {source.alpha_source1, source.alpha_source2, source.alpha_source3};
-            // CodexAstraLocal: Only Software's first two RGB inputs remap
+            // Only Software's first two RGB inputs remap
             // Previous at stage0. Alpha keeps the inherited initial-zero source.
             if (i == 0) {
                 for (u32 input = 0; input < 2; ++input) {
@@ -181,7 +181,7 @@ private:
 
 RasterizerSoftware::RasterizerSoftware(Memory::MemorySystem& memory_, Pica::PicaCore& pica_)
     : memory{memory_}, pica{pica_}, regs{pica.regs.internal},
-      // CodexAstraLocal: Query the process allowance once, without fixed core
+      // Query the process allowance once, without fixed core
       // IDs. Auto can use every permitted CPU; explicit 1/2 includes the owner.
       sw_workers{[] {
           const auto available = Common::Uberhar::AvailableProcessors();
@@ -189,12 +189,12 @@ RasterizerSoftware::RasterizerSoftware(Memory::MemorySystem& memory_, Pica::Pica
           return requested == 0 ? available : std::min(available, requested);
       }(), +[] { Common::SetCurrentThreadName("Software raster"); }},
       fb{memory, regs.framebuffer} {
-    // CodexAstraLocal: Permanent effective configuration, emitted once per renderer.
+    // Permanent effective configuration, emitted once per renderer.
     LOG_INFO(Render_Software, "CPU Software rendering participants={} (owner included), wait={}",
              sw_workers.Available(), sw_workers.WaitTransport());
 }
 
-// CodexAstraLocal TEST-ONLY LOG: Software's joined pool has no outstanding draw
+// TEST-ONLY LOG: Software's joined pool has no outstanding draw
 // at teardown. Capture its owner-only counters once, including after a contained
 // game failure; remove after adaptive Software participation is qualified.
 RasterizerSoftware::~RasterizerSoftware() {
@@ -305,7 +305,7 @@ void RasterizerSoftware::AddTriangle(const Pica::OutputVertex& v0, const Pica::O
         try {
             ProcessTriangle(vtx0, vtx1, vtx2);
         } catch (const VideoCore::ShaderRecoveryError& error) {
-            // CodexAstraLocal TEST-ONLY LOG: ParallelWork has joined before
+            // TEST-ONLY LOG: ParallelWork has joined before
             // this owner catch. Remove after the first-fault numerical cases
             // are reconstructed and covered; never log from every worker/pixel.
             if (!sampling_failure_logged) {
@@ -317,7 +317,7 @@ void RasterizerSoftware::AddTriangle(const Pica::OutputVertex& v0, const Pica::O
                     vtx1.screenpos.y.ToFloat32(), vtx1.screenpos.z.ToFloat32(),
                     vtx2.screenpos.x.ToFloat32(), vtx2.screenpos.y.ToFloat32(),
                     vtx2.screenpos.z.ToFloat32());
-                // CodexAstraLocal TEST-ONLY LOG: The FEA fault retained only
+                // TEST-ONLY LOG: The FEA fault retained only
                 // final NaN UVs. Capture the original and prepared operands
                 // once, after every worker joined, to distinguish shader input
                 // from clipping/perspective arithmetic. Remove with a retained
@@ -384,7 +384,7 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
         screen_to_rasterizer_coords(v2.screenpos),
     };
 
-    // CodexAstraLocal: A zero-area primitive covers no filled pixels. KeepAll
+    // A zero-area primitive covers no filled pixels. KeepAll
     // must not reverse it into a pass whose interpolation divides by zero.
     const s32 triangle_area = SignedArea(vtxpos[0].xy(), vtxpos[1].xy(), vtxpos[2].xy());
     if (triangle_area == 0) {
@@ -435,7 +435,7 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
     max_x = ((max_x + Fix12P4::FracMask()) & Fix12P4::IntMask());
     max_y = ((max_y + Fix12P4::FracMask()) & Fix12P4::IntMask());
 
-    // CodexAstraLocal: The CPU framebuffer's visible dimensions bound every
+    // The CPU framebuffer's visible dimensions bound every
     // Morton write; viewport/scissor alone need not stay within that storage.
     max_x = std::min<u16>(max_x, regs.framebuffer.framebuffer.GetWidth() << 4);
     max_y = std::min<u16>(max_y, regs.framebuffer.framebuffer.GetHeight() << 4);
@@ -452,7 +452,7 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
 
     const auto textures = regs.texturing.GetTextures();
     const PreparedTevConfig tev{regs.texturing, regs.lighting};
-    // CodexAstraLocal: Use the same immutable demand for range mapping, covered
+    // Use the same immutable demand for range mapping, covered
     // interpolation, helper interpolation and sampling. A fixed LOD cannot
     // consume quad derivatives, while another unit may still need its own.
     const u32 demand_mask = tev.demand.textures;
@@ -485,7 +485,7 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
 
     std::array<PreparedTexture, 3> prepared_textures;
     const bool parallel_safe = PrepareTextures(textures, prepared_textures, demand_mask);
-    // CodexAstraLocal: Do not initialize memo entries for untextured work or
+    // Do not initialize memo entries for untextured work or
     // cheap nearest uncompressed sampling; only repeated taps/ETC can use them.
     const auto sampling = Settings::values.texture_sampling.GetValue();
     bool reusable_texels = false;
@@ -502,13 +502,13 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
              (texture.config.min_filter == TexturingRegs::TextureConfig::Linear ||
               texture.config.mag_filter == TexturingRegs::TextureConfig::Linear));
     }
-    // CodexAstraLocal: Nonaliasing alone does not exclude DSP/RPC/async guest
+    // Nonaliasing alone does not exclude DSP/RPC/async guest
     // writes. The owner admits reuse only while that existing execution guard
     // is clear; no new guest job starts before the complete triangle join.
     const bool memo_safe = reusable_texels && CanMemoizeTexels(parallel_safe,
         Core::System::GetInstance().HasConcurrentGuestMemoryWriters());
 
-    // CodexAstraLocal: Quad helpers use the same unbiased interpolation plane
+    // Quad helpers use the same unbiased interpolation plane
     // as covered pixels. Top-left coverage offsets must never alter attributes
     // or the perspective denominator, including outside-triangle helper lanes.
     const auto texture_coordinates = [&](u16 x, u16 y) {
@@ -533,31 +533,31 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
 
     fb.Bind();
 
-    // CodexAstraLocal: Registers cannot advance before the joined triangle
+    // Registers cannot advance before the joined triangle
     // returns. Decode depth constants once; keep each pixel's arithmetic order.
     const float depth_scale = f24::FromRaw(regs.rasterizer.viewport_depth_range).ToFloat32();
     const float depth_offset = f24::FromRaw(regs.rasterizer.viewport_depth_near_plane).ToFloat32();
     const bool w_buffer = regs.rasterizer.depthmap_enable == RasterizerRegs::DepthBuffering::WBuffering;
-    // CodexAstraLocal: A complete Copy consumes no destination color. Decide
+    // A complete Copy consumes no destination color. Decide
     // once, then preserve the same alpha/fog/depth/stencil and final encoding.
     const auto& merger = regs.framebuffer.output_merger;
     const bool overwrite_color = !merger.alphablend_enable &&
         merger.logic_op == FramebufferRegs::LogicOp::Copy && merger.red_enable &&
         merger.green_enable && merger.blue_enable && merger.alpha_enable;
 
-    // CodexAstraLocal: The owner and sleeping workers steal disjoint small row
+    // The owner and sleeping workers steal disjoint small row
     // groups. Preserve the inherited pixel-center traversal inside each group;
     // no per-scanline heap task or extra owner wait thread is needed.
     const u32 rows = max_y > min_y ? (max_y - min_y) / 0x10 : 0;
     const auto process_rows = [&](u32 first, u32 end) {
-        // CodexAstraLocal: This callback owns requested decoded texels only for
+        // This callback owns requested decoded texels only for
         // its row group. Feedback and concurrent-writer routes pass no memo.
         std::optional<TexelMemo> memo;
         if (memo_safe) memo.emplace();
         auto* const texel_memo = memo ? &*memo : nullptr;
         for (u32 row = first; row < end; ++row) {
             const u16 y = static_cast<u16>(min_y + 8 + row * 0x10);
-            // CodexAstraLocal: Adjacent covered pixels share immutable helper
+            // Adjacent covered pixels share immutable helper
             // coordinates; only texture byte reads remain ordered/live for feedback.
             std::array<TextureCoordinates, 4> quad{};
             u32 cached_quad = ~u32{0};
@@ -570,7 +570,7 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
                     }
                 }
 
-                // CodexAstraLocal: Coverage alone uses top-left edge biases.
+                // Coverage alone uses top-left edge biases.
                 // Interpolation and Z/W depth use the true weights and area;
                 // biasing an area-1 triangle can otherwise erase its sum.
                 const s32 w0 = SignedArea(vtxpos[1].xy(), vtxpos[2].xy(), {x, y});
@@ -633,7 +633,7 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
                     return interpolated_attr_over_w * interpolated_w_inverse;
                 };
 
-                // CodexAstraLocal: A value absent from every executed TEV
+                // A value absent from every executed TEV
                 // operand needs no interpolation/conversion. Demanded values
                 // retain the exact dot, reciprocal and rounding operations.
                 Common::Vec4<u8> primary_color{};
@@ -676,7 +676,7 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
                 const f24 tc0_w = needs_w ? get_interpolated_attribute(v0.tc0_w, v1.tc0_w, v2.tc0_w) : f24::Zero();
                 const u16 qx = ((x >> 4) & ~1U) * 16 + 8;
                 const u16 qy = ((y >> 4) & ~1U) * 16 + 8;
-                // CodexAstraLocal: Untextured/shadow-only triangles need no LOD work.
+                // Untextured/shadow-only triangles need no LOD work.
                 if (footprint_mask && cached_quad != qx) {
                     quad = {texture_coordinates(qx, qy), texture_coordinates(qx + 16, qy),
                             texture_coordinates(qx, qy + 16), texture_coordinates(qx + 16, qy + 16)};
@@ -737,7 +737,7 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
                     continue;
                 }
                 if (regs.framebuffer.framebuffer.allow_color_write != 0) {
-                    // CodexAstraLocal: A depth-only draw has no color read or
+                    // A depth-only draw has no color read or
                     // write; an absent unused color target is not an error.
                     const auto result = overwrite_color ? combiner_output
                                                         : PixelColor(x, y, combiner_output);
@@ -746,7 +746,7 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
             }
         }
     };
-    // CodexAstraLocal: Framebuffer feedback and overlapping attachments require
+    // Framebuffer feedback and overlapping attachments require
     // exact ascending y/x serial evaluation. A safe triangle still joins every
     // participant before later guest draws, memory writes or presentation.
     if (parallel_safe) {
@@ -756,7 +756,7 @@ void RasterizerSoftware::ProcessTriangle(const Vertex& v0, const Vertex& v1, con
     }
 }
 
-// CodexAstraLocal: Prove disjoint live reads/writes before releasing scanlines.
+// Prove disjoint live reads/writes before releasing scanlines.
 // Compare mapped pointer ranges as well as checked sizes, covering physical
 // aliases. Unknown memory is a typed failure; valid feedback keeps serial order.
 bool RasterizerSoftware::PrepareTextures(
@@ -788,7 +788,7 @@ bool RasterizerSoftware::PrepareTextures(
         const auto y = reinterpret_cast<std::uintptr_t>(b.data());
         return x <= y ? y - x < a.size() : x - y < b.size();
     };
-    // CodexAstraLocal: The final partial tile still addresses a full Morton
+    // The final partial tile still addresses a full Morton
     // tile. A non-tile-aligned pitch is valid only for serial traversal because
     // distinct scanlines can then alias; never assume width*height is sufficient.
     const std::size_t pixels = ((target.GetHeight() - 1) / 8) * 8 * target.GetWidth() +
@@ -818,7 +818,7 @@ bool RasterizerSoftware::PrepareTextures(
         for (u32 face = 0; face < out.face_count; ++face) {
             out.addresses[face] = cube ? regs.texturing.GetCubePhysicalAddress(
                 static_cast<TexturingRegs::CubeFace>(face)) : texture.config.GetPhysicalAddress();
-            // CodexAstraLocal TEST-ONLY LOG payload: distinguish mapping from
+            // TEST-ONLY LOG: payload: distinguish mapping from
             // numeric faults without successful-sample logging. Remove extra
             // context when these failure classes have concrete regressions.
             const auto ref = memory.GetPhysicalRef(out.addresses[face]);
@@ -866,11 +866,11 @@ std::array<Common::Vec4<u8>, 4> RasterizerSoftware::TextureColor(
         float lod = std::numeric_limits<float>::quiet_NaN();
         try {
             if (cube) {
-                // CodexAstraLocal: Distinct cube faces may alias the same guest
+                // Distinct cube faces may alias the same guest
                 // address, so face identity comes from direction, never the pointer.
                 const float a = std::abs(u.ToFloat32()), b = std::abs(v.ToFloat32());
                 const float c = std::abs(tc0_w.ToFloat32());
-                // CodexAstraLocal: Reject consumed singular directions before
+                // Reject consumed singular directions before
                 // projection; finite large shadow UVs are handled by PCF borders.
                 if (!std::isfinite(a) || !std::isfinite(b) || !std::isfinite(c) ||
                     std::max({a, b, c}) == 0.f) {
@@ -901,7 +901,7 @@ std::array<Common::Vec4<u8>, 4> RasterizerSoftware::TextureColor(
                                                   u.ToFloat32(), v.ToFloat32(), query, cube, memo);
                 continue;
             }
-            // CodexAstraLocal: Project all helper lanes onto the selected cube face
+            // Project all helper lanes onto the selected cube face
             // before differentiation; choosing a different face per lane creates a
             // discontinuous LOD. Projection textures divide each helper lane too.
             if (footprint_mask & (1U << i)) {
@@ -938,7 +938,7 @@ std::array<Common::Vec4<u8>, 4> RasterizerSoftware::TextureColor(
                                                    Settings::values.texture_sampling.GetValue(), memo);
             }
         } catch (const VideoCore::ShaderRecoveryError& error) {
-            // CodexAstraLocal TEST-ONLY LOG payload: this path only builds a
+            // TEST-ONLY LOG: payload: this path only builds a
             // bounded error message; the joined owner emits it once. Remove
             // after mapped/numeric failures have retained operand regressions.
             const auto bits = [](f24 value) { return std::bit_cast<u32>(value.ToFloat32()); };
@@ -1124,7 +1124,7 @@ Common::Vec4<u8> RasterizerSoftware::WriteTevConfig(
          *       combiner_output.rgb(), but instead store it in a temporary variable until
          *       alpha combining has been done.
          **/
-        // CodexAstraLocal: Resolve only operands with a path to the final
+        // Resolve only operands with a path to the final
         // fragment. Both channels read the preceding stage before either is
         // written; Dot3_RGBA retains its unscaled alpha dependency. No arithmetic
         // or quantization changes for a live value, and buffer advancement stays
@@ -1242,7 +1242,7 @@ bool RasterizerSoftware::DoAlphaTest(u8 alpha) const {
 bool RasterizerSoftware::DoDepthStencilTest(u16 x, u16 y, float depth) const {
     const auto& framebuffer = regs.framebuffer.framebuffer;
     const auto stencil_test = regs.framebuffer.output_merger.stencil_test;
-    // CodexAstraLocal: Ignore absent/undefined depth storage when no operation
+    // Ignore absent/undefined depth storage when no operation
     // consumes it, matching the attachment admission used for CPU scanlines.
     if (!regs.framebuffer.output_merger.depth_test_enable &&
         !(framebuffer.allow_depth_stencil_write && regs.framebuffer.output_merger.depth_write_enable) &&

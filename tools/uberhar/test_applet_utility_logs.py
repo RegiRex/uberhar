@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraUlt: Exercise production APT logging and IPC bodies with a minimal request adapter."""
+"""Exercise production APT logging and IPC bodies with a minimal request adapter."""
 from pathlib import Path
 import re
 import subprocess
@@ -10,7 +10,7 @@ source = (root / 'src/core/hle/service/apt/apt.cpp').read_text()
 header = (root / 'src/core/hle/service/apt/apt.h').read_text()
 
 
-# CodexAstraUlt: Compile actual production bodies/counter declarations, not a second logging policy.
+# Compile actual production bodies/counter declarations, not a second logging policy.
 def body(signature):
     start = source.index(signature)
     end = source.index('\n}', start) + 2
@@ -24,7 +24,7 @@ assert 'applet_utility_requests' not in serialization
 assert 'applet_utility_logs' not in serialization
 
 prefix = r'''
-// CodexAstraUlt: The adapter records warning arguments and guest IPC outputs; production code supplies decisions.
+// The adapter records warning arguments and guest IPC outputs; production code supplies decisions.
 #include <array>
 #include <bit>
 #include <cstdint>
@@ -90,7 +90,7 @@ public:
 suffix = r'''
 }
 using Service::APT::Module;
-// CodexAstraUlt: Check unchanged guest replies on every request, including suppressed warnings and malformed metadata.
+// Check unchanged guest replies on every request, including suppressed warnings and malformed metadata.
 void Call(Module& module, u32 command, u32 input, u32 output, std::size_t actual) {
     Kernel::HLERequestContext ctx{{command, input, output}, std::vector<u8>(actual, 0xA5), {}, {}};
     Module::APTInterface{&module}.AppletUtility(ctx);
@@ -101,7 +101,7 @@ void Call(Module& module, u32 command, u32 input, u32 output, std::size_t actual
     Check(ctx.input == std::vector<u8>(actual, 0xA5), "Guest input bytes changed");
 }
 int main() {
-    // CodexAstraUlt: Replay the measured MSR counts; retain the first four and every later power-of-two census point.
+    // Replay the measured MSR counts; retain the first four and every later power-of-two census point.
     const std::vector<u64> expected{1, 2, 3, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192};
     {
         Module module;
@@ -124,7 +124,7 @@ int main() {
     Check(!entries[31].warning && entries[31].values == std::vector<u64>({7, 4, 8990, 15, 8975, 0}),
           "Command7 summary differs");
 
-    // CodexAstraUlt: A new Module resets its host diagnostics; unused Modules emit nothing.
+    // A new Module resets its host diagnostics; unused Modules emit nothing.
     entries.clear();
     { Module unused; }
     Check(entries.empty(), "Unused Module emitted a census");
@@ -137,7 +137,7 @@ int main() {
     }
     Check(entries.size() == 4, "New Module shutdown summary count changed");
 
-    // CodexAstraUlt: Unknown constants, changed signatures and actual-buffer mismatches always retain their warning.
+    // Unknown constants, changed signatures and actual-buffer mismatches always retain their warning.
     entries.clear();
     {
         Module module;
@@ -159,7 +159,7 @@ int main() {
     }
     Check(entries.size() == 204, "Other signatures unexpectedly emitted bounded summaries");
 
-    // CodexAstraUlt: Overflow cannot reset counters or restart a warning flood.
+    // Overflow cannot reset counters or restart a warning flood.
     entries.clear();
     {
         Module module;
@@ -176,7 +176,7 @@ int main() {
 }
 '''
 
-# CodexAstraUlt: Temporary build outputs stay outside tracked source and require no Android SDK or generated stubs.
+# Temporary build outputs stay outside tracked source and require no Android SDK or generated stubs.
 production = '\n\n'.join([body('void Module::LogAppletUtilityCall('),
                            body('void Module::APTInterface::AppletUtility('),
                            body('Module::~Module()')])

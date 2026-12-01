@@ -27,7 +27,7 @@ void FmtLogMessageImpl(Class log_class, Level log_level, const char* filename,
                        unsigned int line_num, const char* function, fmt::string_view format,
                        const fmt::format_args& args);
 
-// CodexAstraUlt: Keep the original reliable entry point/source-compatible probe
+// Keep the original reliable entry point/source-compatible probe
 // stubs; only explicitly opted-in callers need the additional delivery interface.
 void FmtLogMessageWithDeliveryImpl(Class log_class, Level log_level, const char* filename,
                                    unsigned int line_num, const char* function,
@@ -41,7 +41,7 @@ void FmtLogMessage(Class log_class, Level log_level, const char* filename, unsig
                       fmt::make_format_args(args...));
 }
 
-// CodexAstraUlt: Shared progress/totals format strings select delivery explicitly;
+// Shared progress/totals format strings select delivery explicitly;
 // Reliable keeps the record, while Diagnostic permits counted omission under load.
 template <typename... Args>
 void FmtLogMessageWithDelivery(Delivery delivery, Class log_class, Level log_level,
@@ -75,7 +75,7 @@ void FmtLogMessageWithDelivery(Delivery delivery, Class log_class, Level log_lev
     Common::Log::FmtLogMessage(Common::Log::Class::log_class, Common::Log::Level::Info,            \
                                Common::Log::TrimSourcePath(__FILE__), __LINE__, __func__,          \
                                __VA_ARGS__)
-// CodexAstraUlt: Opt-in Info diagnostics retain their ordinary text/filtering.
+// Opt-in Info diagnostics retain their ordinary text/filtering.
 // Existing LOG_INFO calls, lifecycle markers, warnings and errors remain reliable.
 #define LOG_INFO_WITH_DELIVERY(log_class, delivery, ...)                                            \
     Common::Log::FmtLogMessageWithDelivery(                                                        \

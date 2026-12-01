@@ -12,13 +12,13 @@
 
 #include "common/logging/log.h"
 #include "common/settings.h"
-#include "common/scope_exit.h" // CodexAstraLocal: Release partial startup/UI context on all exits.
+#include "common/scope_exit.h" // Release partial startup/UI context on all exits.
 #include "core/core.h"
 #include "input_common/main.h"
 #include "jni/emu_window/emu_window_gl.h"
 #include "video_core/gpu.h"
 #include "video_core/renderer_base.h"
-#include "video_core/shader_recovery_error.h" // CodexAstraLocal: Fail Software startup on the core thread.
+#include "video_core/shader_recovery_error.h" // Fail Software startup on the core thread.
 
 static constexpr std::array<EGLint, 15> egl_attribs{EGL_SURFACE_TYPE,
                                                     EGL_WINDOW_BIT,
@@ -46,7 +46,7 @@ public:
           egl_surface{eglCreatePbufferSurface(egl_display, egl_config, egl_empty_attribs.data())},
           egl_context{eglCreateContext(egl_display, egl_config, egl_share_context,
                                        egl_context_attribs.data())} {
-        // CodexAstraLocal: Software startup reports an actionable error instead
+        // Software startup reports an actionable error instead
         // of leaving a null core context or aborting the Android process.
         if (strict && (!egl_surface || !egl_context)) {
             if (egl_surface) eglDestroySurface(egl_display, egl_surface);
@@ -58,7 +58,7 @@ public:
     }
 
     ~SharedContext_Android() override {
-        // CodexAstraLocal: Partial Software startup can still own this context;
+        // Partial Software startup can still own this context;
         // unbind before deleting its pbuffer/context on the constructing thread.
         if (eglGetCurrentContext() == egl_context) {
             eglMakeCurrent(egl_display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
@@ -73,7 +73,7 @@ public:
     }
 
     void MakeCurrent() override {
-        // CodexAstraLocal: A failed Software bind must not use whichever other
+        // A failed Software bind must not use whichever other
         // context happened to be current on this thread. Owner callers contain
         // this terminal error; cleanup/DoneCurrent never throw.
         if (!eglMakeCurrent(egl_display, egl_surface, egl_surface, egl_context) && strict) {
@@ -97,7 +97,7 @@ EmuWindow_Android_OpenGL::EmuWindow_Android_OpenGL(Core::System& system_, ANativ
                                                    std::recursive_mutex* lifecycle_mutex_)
     : EmuWindow_Android{surface, is_secondary}, system{system_},
       lifecycle_mutex{lifecycle_mutex_}, owns_context{sharedContext == nullptr} {
-    // CodexAstraLocal: Constructor exceptions do not run the derived destructor.
+    // Constructor exceptions do not run the derived destructor.
     // Release partially created Software resources before native reports failure.
     bool initialized = false;
     SCOPE_EXIT({
@@ -120,7 +120,7 @@ EmuWindow_Android_OpenGL::EmuWindow_Android_OpenGL(Core::System& system_, ANativ
         return;
     }
     auto attributes = egl_attribs;
-    // CodexAstraLocal: The CPU owner needs its pbuffer even with no bottom screen.
+    // The CPU owner needs its pbuffer even with no bottom screen.
     if (lifecycle_mutex) attributes[1] |= EGL_PBUFFER_BIT;
     if (EGLint egl_num_configs{}; eglChooseConfig(egl_display, attributes.data(), &egl_config, 1,
                                                   &egl_num_configs) != EGL_TRUE || !egl_num_configs) {
@@ -128,7 +128,7 @@ EmuWindow_Android_OpenGL::EmuWindow_Android_OpenGL(Core::System& system_, ANativ
         return;
     }
 
-    // CodexAstraLocal: Software has a complete core context independent of an
+    // Software has a complete core context independent of an
     // optional Android surface. A missing secondary screen is a valid idle state.
     if (lifecycle_mutex) {
         egl_context = sharedContext ? *sharedContext :
@@ -193,7 +193,7 @@ EmuWindow_Android_OpenGL::EmuWindow_Android_OpenGL(Core::System& system_, ANativ
 }
 
 EmuWindow_Android_OpenGL::~EmuWindow_Android_OpenGL() {
-    // CodexAstraLocal: Base-destructor virtual calls cannot release derived EGL
+    // Base-destructor virtual calls cannot release derived EGL
     // objects. Software tears down explicitly, secondary first under native lock.
     if (lifecycle_mutex) {
         std::scoped_lock lock{*lifecycle_mutex};
@@ -238,7 +238,7 @@ void EmuWindow_Android_OpenGL::DestroyWindowSurface() {
 }
 
 void EmuWindow_Android_OpenGL::DestroyContext() {
-    // CodexAstraLocal: A secondary Software window borrows the primary's UI
+    // A secondary Software window borrows the primary's UI
     // context/display. Partial primary startup still releases its EGL display.
     if (lifecycle_mutex) {
         if (owns_context) {
@@ -273,7 +273,7 @@ std::unique_ptr<Frontend::GraphicsContext> EmuWindow_Android_OpenGL::CreateShare
 }
 
 void EmuWindow_Android_OpenGL::PollEvents() {
-    // CodexAstraLocal: EndFrame calls this on the owner, outside JNI doFrame.
+    // EndFrame calls this on the owner, outside JNI doFrame.
     // Reuse its recursive lock only for Software surface/context transitions.
     std::unique_lock<std::recursive_mutex> lock;
     if (lifecycle_mutex) lock = std::unique_lock{*lifecycle_mutex};
@@ -301,7 +301,7 @@ void EmuWindow_Android_OpenGL::PollEvents() {
 }
 
 void EmuWindow_Android_OpenGL::StopPresenting() {
-    // CodexAstraLocal: Software callers may already hold the same recursive lock.
+    // Software callers may already hold the same recursive lock.
     std::unique_lock<std::recursive_mutex> lock;
     if (lifecycle_mutex) lock = std::unique_lock{*lifecycle_mutex};
     if (presenting_state == PresentingState::Running) {
@@ -311,7 +311,7 @@ void EmuWindow_Android_OpenGL::StopPresenting() {
 }
 
 void EmuWindow_Android_OpenGL::TryPresenting() {
-    // CodexAstraLocal: Presentation never keeps the shared UI context current
+    // Presentation never keeps the shared UI context current
     // outside this bounded callback; owner-side surface recreation is then safe.
     std::unique_lock<std::recursive_mutex> lock;
     if (lifecycle_mutex) lock = std::unique_lock{*lifecycle_mutex};

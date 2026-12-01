@@ -10,52 +10,52 @@
 
 namespace Pica::Shader::Generator::GLSL {
 
-// AstraEH: First blocking reason in the existing conservative admission order.
+// First blocking reason in the existing conservative admission order.
 // This adds observability, not newly supported shader arithmetic or resources.
 enum class DynamicTevSupport : u32 {
     Ready, SpirvIncompatible, Shadow2D, GasFog, CustomUser, LightCount, LightingLut, AddSigned, Count
 };
 DynamicTevSupport CheckDynamicTevSupport(const FSConfig& config, const UserConfig& user);
-/// AstraEH: Compatibility wrapper retained for existing generators/tests.
+/// Compatibility wrapper retained for existing generators/tests.
 bool SupportsDynamicTev(const FSConfig& config, const UserConfig& user);
 
-/// AstraEH: Canonicalize only shader-irrelevant fallback state for a fixed device profile.
+/// Canonicalize only shader-irrelevant fallback state for a fixed device profile.
 /// Sampler and fixed-function pipeline state must still be supplied separately by the caller.
-// AstraEH: Alpha13/Alpha14 are diagnostic-only counterfactual keys, never a shader to compile.
+// Alpha13/Alpha14 are diagnostic-only counterfactual keys, never a shader to compile.
 enum class LightingFamilyKey { Current, Alpha13, Alpha14 };
 FSConfig MakeDynamicTevFamilyConfig(const FSConfig& config, const Profile& profile,
                                     LightingFamilyKey lighting_key = LightingFamilyKey::Current);
 
-// AstraEH: Version 7 of the private Vulkan fallback ABI. Fit Vulkan's
+// Version 7 of the private Vulkan fallback ABI. Fit Vulkan's
 // 128-byte minimum push-constant limit; specialized/disk shader layouts are unchanged.
 inline constexpr u32 DynamicTevAbiVersion = 7;
-// AstraEH: Prepared instructions are deliberately distinct from guest registers.
+// Prepared instructions are deliberately distinct from guest registers.
 // Source fields retain their nibble positions, with stage-0 Previous resolved once.
 // Color modifiers encode (component << 1) | invert: RGBA=0..3, RGB=4, zero=5.
 // Alpha modifiers use RGBA=0..3. Multipliers are literal 1/2/4 at bits 0 and 16.
 struct DynamicTevStage {
     u32 sources{}, modifiers{}, operations{}, multipliers{};
 
-    // CodexAstraLocal: Optional static-TEV keys compare every prepared word, not only its hash.
+    // Optional static-TEV keys compare every prepared word, not only its hash.
     bool operator==(const DynamicTevStage&) const = default;
 };
 static_assert(sizeof(DynamicTevStage) == 16);
 struct DynamicTevState {
     std::array<DynamicTevStage, 6> stages;
-    // AstraEH: Buffer writes [0:7], loop end [8:10], active stages [16:21].
+    // Buffer writes [0:7], loop end [8:10], active stages [16:21].
     u32 buffer_mask;
     u32 framebuffer; // alpha function [0:2], scissor [3:4], W buffering [5].
     u32 texture;     // border axes [0:5], coord2 [6], fog [7], flip [8], tex0 type [10:12].
-    // AstraEH: Seven LUT controls use one byte each: input [0:2], unsigned [3],
+    // Seven LUT controls use one byte each: input [0:2], unsigned [3],
     // scale [4:6], effective enable [7]. Input 6 privately means constant-zero
     // index (CP outside Config7); raw guest inputs 6/7 remain unsupported.
     // Order: D0, D1, spotlight, Fresnel, red, green, blue.
     u32 lighting_luts_lo{};
     u32 lighting_luts_hi{};
-    // AstraEH: Eight three-bit source selectors, then the original slot-indexed
+    // Eight three-bit source selectors, then the original slot-indexed
     // two-sided flags. Keep inherited LUT indexing distinct from diffuse indexing.
     u32 lighting_sources{};
-    // AstraEH: Four 7-bit slot controls per word: directional, two-sided diffuse,
+    // Four 7-bit slot controls per word: directional, two-sided diffuse,
     // distance, spotlight, geometry0/1, shadow. Low word bits [28:31] hold count.
     // Physical sources and inherited LUT two-sided indexing remain separate above.
     u32 lighting_ops_lo{};
@@ -71,10 +71,10 @@ static_assert(offsetof(DynamicTevState, lighting_sources) == 116);
 static_assert(offsetof(DynamicTevState, lighting_ops_lo) == 120);
 static_assert(offsetof(DynamicTevState, lighting_ops_hi) == 124);
 
-/// AstraEH: Capture effective runtime state before family canonicalization removes it.
+/// Capture effective runtime state before family canonicalization removes it.
 DynamicTevState MakeDynamicTevState(const FSConfig& config, const Profile& profile);
 
-// CodexAstraLocal: Own the exact prepared TEV structure while leaving framebuffer,
+// Own the exact prepared TEV structure while leaving framebuffer,
 // textures, lighting controls and uniform values in the existing runtime ABI.
 // No padding or unused-field normalization may weaken the optional-module key.
 struct StaticTevPlan {
@@ -86,7 +86,7 @@ static_assert(sizeof(StaticTevPlan) == 100);
 static_assert(offsetof(StaticTevPlan, buffer_mask) == 96);
 StaticTevPlan MakeStaticTevPlan(const DynamicTevState& state);
 
-// CodexAstraLocal: Calculated shares production fragment arithmetic but supplies
+// Calculated shares production fragment arithmetic but supplies
 // interpolants/quad gradients and owns the ordered output merger itself. Refuse
 // unsupported domains before compilation; an absent evaluator is never fallback.
 enum class ComputeFragmentSupport {
@@ -99,14 +99,14 @@ enum class ComputeFragmentSupport {
 };
 ComputeFragmentSupport CheckComputeFragmentSupport(const FSConfig& config, const UserConfig& user,
                                                    const Profile& profile);
-// CodexAstraLocal: Only fields consumed by the completing fragment state need
+// Only fields consumed by the completing fragment state need
 // finite interpolation. Position remains mandatory; raw semantic tails retain
 // every original word for a later draw with different consumers.
 u32 ComputeLiveSemanticMask(const FSConfig& config);
 
 class FragmentModule {
 public:
-    // AstraEH: Existing callers stay specialized; Vulkan fallback callers opt into dynamic TEV.
+    // Existing callers stay specialized; Vulkan fallback callers opt into dynamic TEV.
     explicit FragmentModule(const FSConfig& config, const UserConfig& user, const Profile& profile,
                             bool dynamic_tev = false,
                             std::optional<StaticTevPlan> static_tev = std::nullopt,
@@ -163,16 +163,16 @@ private:
 
     /// Writes the code to emulate the specified TEV stage
     void WriteTevStage(u32 index);
-    // CodexAstraLocal: Shared exact full-shader dead-channel/operand emitter.
+    // Shared exact full-shader dead-channel/operand emitter.
     void WritePrunedTevStage(u32 index);
 
-    /// AstraEH: Vulkan experiment: interpret TEV registers supplied in push constants.
+    /// Vulkan experiment: interpret TEV registers supplied in push constants.
     void DefineDynamicTev();
-    // AstraEH: Declare runtime state before sampling helpers that consume it.
+    // Declare runtime state before sampling helpers that consume it.
     void DefineDynamicState();
     void WriteDynamicTevLoop();
 
-    // CodexAstraLocal: Bake only prepared TEV choices, preserving consumed-operand
+    // Bake only prepared TEV choices, preserving consumed-operand
     // order, one fetch per referenced texture, byte rounding and delayed writes.
     void WriteStaticTev();
     std::string GetStaticTevSource(u32 source, u32 stage, u32& sampled);
@@ -187,7 +187,7 @@ private:
 
     void DefineExtensions();
     void DefineInterface();
-    // CodexAstraLocal: Compute has explicit invocation-local varyings instead of
+    // Compute has explicit invocation-local varyings instead of
     // graphics inputs; functions below consume the same names and formulas.
     void DefineComputeInterface();
     void DefineBindingsVK();
@@ -204,13 +204,13 @@ private:
     const Profile& profile;
     std::string out;
     bool
-        dynamic_tev{}; // AstraEH: Select runtime TEV instructions instead of baked stage constants.
-    // CodexAstraLocal: The optional compiler owns its plan beyond the submitting draw.
+        dynamic_tev{}; // Select runtime TEV instructions instead of baked stage constants.
+    // The optional compiler owns its plan beyond the submitting draw.
     std::optional<StaticTevPlan> static_tev;
-    // CodexAstraLocal: Select an explicit callable compute interface; graphics
+    // Select an explicit callable compute interface; graphics
     // callers keep the original entry point and output-merger behavior.
     bool compute_evaluator{};
-    // CodexAstraLocal: Compile-time policy only; never part of runtime TEV transport.
+    // Compile-time policy only; never part of runtime TEV transport.
     bool prune_tev{};
     Pica::TevLiveness::Plan tev_liveness{};
     bool use_blend_fallback{};
@@ -227,20 +227,20 @@ private:
 std::string GenerateFragmentShader(const FSConfig& config, const UserConfig& user,
                                    const Profile& profile);
 
-// CodexAstraLocal: Callers retain the existing dynamic-support admission and full
+// Callers retain the existing dynamic-support admission and full
 // family/profile/interface key. Only TEV is static; all other dynamic state stays live.
 std::string GenerateStaticTevFragmentShader(const FSConfig& family, const UserConfig& user,
                                           const Profile& profile, const StaticTevPlan& plan);
 
-// CodexAstraLocal: Returns a library, not a dispatch entry point. The consumer
+// Returns a library, not a dispatch entry point. The consumer
 // appends its ordered raster kernel and calls UberharEvaluateFragment with
 // perspective-correct varyings, Vulkan window Z/reciprocal W, and derivatives
 // formed from the same primitive at the surrounding 2x2 pixel-quad centers.
-// CodexAstraLocal: The texture0_dx0/dx1/dy0/dy1 fields additionally carry exact
+// The texture0_dx0/dx1/dy0/dy1 fields additionally carry exact
 // perspective-correct (u,v,texture0_w) helper coordinates, before texture
 // projection or cube-face selection. Shadow output returns unrounded TEV color
 // so the ordered merger can truncate its green component like WriteShadow.
-// CodexAstraLocal: proctex_dx0/dx1/dy0/dy1 are the selected procedural UV's
+// proctex_dx0/dx1/dy0/dy1 are the selected procedural UV's
 // original vec2 helper values. The evaluator applies abs before differencing;
 // LUT resources remain in the production set-0 bindings 4/5.
 // Descriptor sets 0/1 retain the production FS uniform/LUT/sampler ABI. Color,

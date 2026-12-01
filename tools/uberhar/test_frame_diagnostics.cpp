@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version. Refer to license.txt.
-// AstraEH: Synthetic timing sequences test real accounting without sleeping or depending on FPS.
+// Synthetic timing sequences test real accounting without sleeping or depending on FPS.
 #include <cmath>
 #include <cstdio>
 #include <numeric>
@@ -34,7 +34,7 @@ int main() {
           "Incorrect pacing histogram");
     Check(first.limit_min == 100 && first.limit_max == 300 && first.temporary_limit_frames == 150,
           "Fast-forward window lost");
-    // AstraEH: The transition interval stays in the overall sample, but does not
+    // The transition interval stays in the overall sample, but does not
     // contaminate either band. Window reset must not erase lifetime band evidence.
     Check(stats.Bands()[0].frames == 100 && stats.Bands()[1].frames == 149 &&
               stats.LimitTransitions() == 1,
@@ -88,7 +88,7 @@ int main() {
         Check(worst[i].interval_ns == 1'000'000'040 - i && worst[i].work_ns == 40 - i,
               "Late worst-frame retention/order failed");
     Check(stats.Worst().front().interval_ns == 0, "Explicit pause became a worst-frame hitch");
-    // AstraEH: Real 400% advancement, capped slowdown, uncapped mode, and sleep
+    // Real 400% advancement, capped slowdown, uncapped mode, and sleep
     // exercise measured throughput independently of the chosen cap/temporary toggle.
     Core::UberharFrameDiagnostics speed;
     speed.Observe(0, 0, 0, 0, 400, true);
@@ -107,7 +107,7 @@ int main() {
               speed.Bands()[2].limit_max == 0 && speed.LimitTransitions() == 1 &&
               speed.Total().frames == 5,
           "Uncapped/transition accounting changed total evidence");
-    // AstraPro: Setting transitions remain in raw timing but must not be
+    // Setting transitions remain in raw timing but must not be
     // mislabeled by a report's final scale/mode. Exercise both endpoints, reset,
     // actual auto-resolution zero, unknown provenance and a paused switch.
     using Ctx = Core::UberharFrameDiagnostics::RenderContext;

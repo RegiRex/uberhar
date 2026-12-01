@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version. Refer to license.txt.
-// AstraEH: Exercise admission/rejection and measured routing using production
+// Exercise admission/rejection and measured routing using production
 // code.
 #include <cstdio>
 #include <stdexcept>
@@ -31,7 +31,7 @@ int main() {
     regs.texturing.tev_stage1 = regs.texturing.tev_stage2 = regs.texturing.tev_stage3 =
         regs.texturing.tev_stage4 = regs.texturing.tev_stage5 = stage;
     const auto base = regs;
-    // AstraEH: Multiple rejection reasons must remain visible for the same draw.
+    // Multiple rejection reasons must remain visible for the same draw.
     regs.framebuffer.output_merger.depth_test_enable.Assign(1);
     regs.framebuffer.output_merger.alpha_test.enable.Assign(1);
     Check(ComputeRectStateRejections(regs) ==
@@ -52,7 +52,7 @@ int main() {
     auto result = admit(vertices);
     Check(result && result->rect == std::array<s32, 4>{0, 0, 64, 32} && result->color == 0xffff00ff,
           "solid rectangle/color not recognized");
-    // AstraEH: Vertex order/winding must not change an uncullled rectangle's
+    // Vertex order/winding must not change an uncullled rectangle's
     // coverage.
     unsigned permutations = 0;
     for (unsigned rotation = 0; rotation < 3; ++rotation) {
@@ -111,7 +111,7 @@ int main() {
         }
         Check(!admit(v), "invalid rectangle accepted");
     }
-    // AstraEH: Learn either winner, continue exploration, and adapt to changed
+    // Learn either winner, continue exploration, and adapt to changed
     // costs.
     for (bool winner : {false, true}) {
         ComputeRectSelector selector;
@@ -125,7 +125,7 @@ int main() {
         }
         Check(wins > 180, "selector did not learn the measured faster route");
     }
-    // AstraEH: Reproduce production's sparse sampling. Both exploration routes
+    // Reproduce production's sparse sampling. Both exploration routes
     // must remain observable, and a changed winner must eventually replace the old one.
     ComputeRectSelector adaptive;
     const auto bucket = ComputeRectSelector::Bucket(2048);

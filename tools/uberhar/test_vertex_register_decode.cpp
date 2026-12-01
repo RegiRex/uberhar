@@ -1,4 +1,4 @@
-// CodexAstraLocal: Production-loader regression. The same fixture is
+// Production-loader regression. The same fixture is
 // compiled against baseline/candidate; emitted initialized fields and live input
 // bytes must match exactly. Synthetic aligned RAM does not model guest ownership.
 #include <cstdio>
@@ -32,7 +32,7 @@ template <class T> static void word(T& field, u32 value) {
 }
 static void require(bool ok) { if (!ok) std::exit(7); }
 int main() {
-    // CodexAstraLocal: Exercise every encoded value at every valid position,
+    // Exercise every encoded value at every valid position,
     // independently checking extracted values before constructor composition.
     Pica::PipelineRegs regs{};
     unsigned scalar_checks = 0;
@@ -51,7 +51,7 @@ int main() {
             scalar_checks += 3;
         }
     }
-    // CodexAstraLocal: Explicit all-value/position witnesses prevent random
+    // Explicit all-value/position witnesses prevent random
     // coverage from being mistaken for exhaustive nibble coverage.
     for (unsigned n = 0; n < 12; ++n) for (u32 value = 0; value < 16; ++value) {
         auto& a = regs.vertex_attributes;
@@ -77,7 +77,7 @@ int main() {
         defaults[a][c] = Pica::f24::FromFloat32(float(a * 4 + c) / 8);
         input[a][c] = Pica::f24::FromFloat32(-float(a * 4 + c + 1));
     }
-    // CodexAstraLocal: Full constructor cases include duplicate mappings,
+    // Full constructor cases include duplicate mappings,
     // padding IDs12..15, default/absent attributes, overflow component counts,
     // live RAM mutations and all sixteen total-attribute counts. Retain input
     // across draws, matching the loader's unconfigured-attribute behavior.

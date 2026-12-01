@@ -14,7 +14,7 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import org.citra.citra_emu.R
 
-// AstraEH: Keep the existing logger and a tiny lifecycle marker. No duplicate live journal,
+// Keep the existing logger and a tiny lifecycle marker. No duplicate live journal,
 // scheduled Android worker, exit-history service or per-launch bundle is needed.
 object CrashSessionLogs {
     private val started = AtomicBoolean(false)
@@ -37,7 +37,7 @@ object CrashSessionLogs {
                 System.currentTimeMillis(),
                 PermissionsHandler.citraDirectory.toString()
             ) { tree, snapshotName ->
-                // CodexAstraUlt-2: Rename only; bulk copies/fsyncs run on the existing worker.
+                // Rename only; bulk copies/fsyncs run on the existing worker.
                 // A deterministic name lets startup retry safely after an interrupted rename.
                 val directory = logDirectory(context, tree)
                 if (directory != null && findDocument(context, directory, snapshotName) != null) {
@@ -72,7 +72,7 @@ object CrashSessionLogs {
         checkHealth()
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            // AstraEH: Persist bounded Java exception text before trying a queue flush.
+            // Persist bounded Java exception text before trying a queue flush.
             // The existing Android handler still owns process termination.
             noteFailure("uncaught_java thread=${thread.name}\n${error.stackTraceToString()}")
             runCatching { Log.flush() }
@@ -84,24 +84,24 @@ object CrashSessionLogs {
         }
     }
 
-    // AstraEH: One short-lived worker per process, no timer or polling. Existing saved text
+    // One short-lived worker per process, no timer or polling. Existing saved text
     // is published even when OS capture is disabled, unsupported or fails.
     fun recoverFiles(androidEvidence: Boolean) {
         if (!recovered.compareAndSet(false, true)) return
         val context = app ?: return
         val logs = store ?: return
         Thread({
-            // AstraEH: Recovery IO yields scheduling priority to gameplay and the UI.
+            // Recovery IO yields scheduling priority to gameplay and the UI.
             runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) }
             if (androidEvidence) {
                 runCatching { AndroidCrashEvidence.collect(context, logs.root) }.onFailure {
-                    // AstraEH Log Line: At most once per startup; missing OS data is nonfatal.
+                    // Log line: At most once per startup; missing OS data is nonfatal.
                     Log.warning(
                         "Uberhar optional crash evidence unavailable: ${it.javaClass.simpleName}"
                     )
                 }
             }
-            // CodexAstraUlt-2: Finish incident-only snapshots and legacy migration here,
+            // Finish incident-only snapshots and legacy migration here,
             // after synchronous startup has secured the source and initialized the sole logger.
             runCatching {
                 logs.recoverStaged(
@@ -124,11 +124,11 @@ object CrashSessionLogs {
                 .onFailure { warn() }
             runCatching { CrashReportFiles.publish(context, logs.reports()) }.onSuccess { count ->
                 if (count > 0) {
-                    // AstraEH Log Line: One file-location pointer after successful incident saves.
+                    // Log line: One file-location pointer after successful incident saves.
                     Log.info("Uberhar crash evidence saved: files=$count directory=log/crashes")
                 }
             }.onFailure {
-                // AstraEH Log Line: Keep staging bytes for a later retry; do not block play.
+                // Log line: Keep staging bytes for a later retry; do not block play.
                 Log.warning(
                     "Uberhar crash-file save pending: directory=log/crashes ${it.javaClass.simpleName}"
                 )
@@ -140,22 +140,22 @@ object CrashSessionLogs {
         if (!Log.fileHealthy()) warn()
     }
 
-    // CodexAstraUlt: Keep the active marker before optional diagnostics, then compare
+    // Keep the active marker before optional diagnostics, then compare
     // this process baseline with the normal native-return sample across title cycles.
-    // CodexAstraLocal: Mark the run active before the bounded memory sample so a
+    // Mark the run active before the bounded memory sample so a
     // fatal native exit remains distinguishable from an orderly lifecycle return.
     fun beginRun() {
         markRun(true)
         UberharDeviceDiagnostics.reportProcessMemory("before_native_run")
     }
 
-    // CodexAstraLocal: Preserve the final sample and primary-log flush before
+    // Preserve the final sample and primary-log flush before
     // clearing the run marker; optional memory sampling remains best-effort.
     fun endRun() {
-        // CodexAstraUlt: NativeEmulation's existing finally hook runs after native
+        // NativeEmulation's existing finally hook runs after native
         // cleanup on an orderly return. Failure to sample must not prevent the flush.
         UberharDeviceDiagnostics.reportProcessMemory("after_native_run")
-        // AstraEH: Normal teardown flushes the primary log before clearing its run marker.
+        // Normal teardown flushes the primary log before clearing its run marker.
         if (!runCatching { Log.flush() && Log.fileHealthy() }.getOrDefault(false)) warn()
         markRun(false)
     }
@@ -171,7 +171,7 @@ object CrashSessionLogs {
     fun crashStore(context: Context): CrashLogStore =
         store ?: CrashLogStore(File(context.filesDir, "uberhar_crash_logs"))
 
-    // CodexAstraUlt-2: Unavailable storage is an error, not proof that a log is absent.
+    // Unavailable storage is an error, not proof that a log is absent.
     // Fail closed so native startup appends instead of rotating potentially unread evidence.
     private fun logDirectory(context: Context, tree: String): Uri? {
         val treeUri = Uri.parse(tree)
@@ -181,7 +181,7 @@ object CrashSessionLogs {
         return findDocument(context, root, "log", directory = true)
     }
 
-    // CodexAstraUlt-2: DocumentFile.findFile hides provider query errors as a missing file.
+    // DocumentFile.findFile hides provider query errors as a missing file.
     // Query directly so interrupted evidence is never rotated after an ambiguous lookup.
     private fun findDocument(
         context: Context,
@@ -200,7 +200,7 @@ object CrashSessionLogs {
         val cursor = context.contentResolver.query(children, columns, null, null, null)
             ?: throw IOException("Cannot inspect interrupted log directory")
         cursor.use {
-            // CodexAstraUlt-2: Cloud/provider partial results do not prove a file is absent.
+            // Cloud/provider partial results do not prove a file is absent.
             if (it.extras.getBoolean(DocumentsContract.EXTRA_LOADING) ||
                 it.extras.getString(DocumentsContract.EXTRA_ERROR) != null
             ) {

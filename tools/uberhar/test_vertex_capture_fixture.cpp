@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// CodexAstraLocal: Synthetic, redistributable inputs exercise the offline replay
+// Synthetic, redistributable inputs exercise the offline replay
 // without embedding a game's shader/data or claiming actual device captures.
 #define main UberharReplayWorkerMain
 #include "replay_vertex_capture.cpp"
@@ -13,14 +13,14 @@ using D = nihstro::DestRegister;
 using S = nihstro::SourceRegister;
 using Semantic = RasterizerRegs::VSOutputAttributes::Semantic;
 
-// CodexAstraLocal: Encode portable little-endian section words rather
+// Encode portable little-endian section words rather
 // than serializing host structs or their padding into synthetic evidence.
 void Append(std::vector<u8>& bytes, u32 value) {
     for (u32 shift = 0; shift < 32; shift += 8)
         bytes.push_back(static_cast<u8>(value >> shift));
 }
 
-// CodexAstraLocal: Each named fixture changes a specific carry, index,
+// Each named fixture changes a specific carry, index,
 // fetch or uniform-transport contract while using production shader IDs.
 void Fixture(const std::filesystem::path& directory, const std::string& name) {
     RegsInternal regs{};
@@ -28,7 +28,7 @@ void Fixture(const std::filesystem::path& directory, const std::string& name) {
     ExtraVSConfig extra{};
     extra.sanitize_mul = true;
     extra.separable_shader = true;
-    // CodexAstraLocal: Paired dot fixtures share guest words/config identity but
+    // Paired dot fixtures share guest words/config identity but
     // require different generated-source identities for the captured policy.
     extra.precise_jit_dot = name == "dot_precise";
     extra.load_flags.fill(AttribLoadFlags::Float);
@@ -72,7 +72,7 @@ void Fixture(const std::filesystem::path& directory, const std::string& name) {
         setup.UpdateProgramCode(index, binary.program[index].hex);
     for (u32 index = 0; index < binary.swizzle_table.size(); ++index)
         setup.UpdateSwizzleData(index, binary.swizzle_table[index].hex);
-    // CodexAstraLocal: A cleared trailing word still contributes to the historical
+    // A cleared trailing word still contributes to the historical
     // prefix length used by production hashes; bytes alone cannot recover it.
     if (name == "highwater") {
         setup.UpdateProgramCode(1000, 1);

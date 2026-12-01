@@ -43,8 +43,8 @@ void RendererBase::UpdateCurrentFramebufferLayout(bool is_portrait_mode) {
 void RendererBase::EndFrame() {
     current_frame++;
 
-    // AstraEH: Supply guest time for overlay-independent emulation-speed windows.
-    // CodexAstraLocal: One canonical guest tick endpoint supplies both legacy
+    // Supply guest time for overlay-independent emulation-speed windows.
+    // One canonical guest tick endpoint supplies both legacy
     // microseconds and exact short-interval progress; no nominal frame assumption.
     const auto guest_ticks = system.CoreTiming().GetGlobalTicks();
     system.perf_stats->EndSystemFrame(

@@ -4,7 +4,7 @@ package org.citra.citra_emu.utils
 
 import java.io.InputStream
 
-// CodexAstraUlt: Read six kernel-maintained counters, not smaps/PSS or every mapping.
+// Read six kernel-maintained counters, not smaps/PSS or every mapping.
 // KiB units avoid assuming 4 KiB pages on Android devices with other page sizes.
 object UberharProcessMemory {
     const val MAX_BYTES = 16 * 1024
@@ -18,7 +18,7 @@ object UberharProcessMemory {
         val source: String = "unavailable"
     )
 
-    // CodexAstraUlt: At most 16 KiB plus one overflow sentinel, even for a reader
+    // At most 16 KiB plus one overflow sentinel, even for a reader
     // supplying short chunks. Caller owns/ closes the stream; failed reads stay unknown.
     fun read(input: InputStream): Snapshot = runCatching {
         val bytes = ByteArray(MAX_BYTES + 1)
@@ -33,7 +33,7 @@ object UberharProcessMemory {
         else parse(String(bytes, 0, size, Charsets.US_ASCII))
     }.getOrElse { Snapshot() }
 
-    // CodexAstraUlt: Missing, duplicated, wrong-unit, negative or overflowing values
+    // Missing, duplicated, wrong-unit, negative or overflowing values
     // remain unknown individually. A real zero (e.g. swap) is a valid measurement.
     fun parse(text: String): Snapshot {
         if (text.length > MAX_BYTES) return Snapshot(source = "truncated")

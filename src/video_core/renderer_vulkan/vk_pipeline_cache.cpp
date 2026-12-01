@@ -2,31 +2,31 @@
 // Licensed under GPLv2 or any later version
 // Refer to the license.txt file included.
 
-#include <bit>       // AstraEH: Count per-draw active TEV stages without fragment-side decoding.
-#include <chrono>    // AstraEH: Measure actual scheduler waits for pipeline compilation.
-#include <cstring>   // AstraEH: Select the already-drained final statistics path.
-#include <optional>  // AstraEH: Android path-query declarations use optional strings.
-#include <stdexcept> // AstraEH: Recover experimental compilation failures through specialization.
+#include <bit>       // Count per-draw active TEV stages without fragment-side decoding.
+#include <chrono>    // Measure actual scheduler waits for pipeline compilation.
+#include <cstring>   // Select the already-drained final statistics path.
+#include <optional>  // Android path-query declarations use optional strings.
+#include <stdexcept> // Recover experimental compilation failures through specialization.
 #include <boost/container/static_vector.hpp>
 
-#include "common/arch.h" // CodexAstraLocal: Match the architectures with a production PICA JIT.
+#include "common/arch.h" // Match the architectures with a production PICA JIT.
 #include "common/common_paths.h"
 #ifdef ANDROID
-#include "common/android_utils.h" // AstraEH: Match the platform's cache path translation.
+#include "common/android_utils.h" // Match the platform's cache path translation.
 #endif
 #include "common/file_util.h"
 #include "common/logging/log.h"
 #include "common/microprofile.h"
-#include "common/scm_rev.h" // AstraEH: Fingerprint the compiler/generator cache ABI.
+#include "common/scm_rev.h" // Fingerprint the compiler/generator cache ABI.
 #include "common/scope_exit.h"
 #include "common/settings.h"
-#include "common/uberhar_test_profile.h" // CodexAstraUlt: Shared diagnostic route capabilities.
+#include "common/uberhar_test_profile.h" // Shared diagnostic route capabilities.
 #include "core/core.h"
 #include "core/loader/loader.h"
 #include "video_core/pica/shader_setup.h"
 #include "video_core/renderer_vulkan/pica_to_vk.h"
-#include "video_core/renderer_vulkan/uberhar_pipeline_policy.h" // AstraEH: Tested routing/wait policy.
-#include "video_core/renderer_vulkan/uberhar_spirv_cache.h" // AstraEH: Reuse generic SPIR-V on warm runs.
+#include "video_core/renderer_vulkan/uberhar_pipeline_policy.h" // Tested routing/wait policy.
+#include "video_core/renderer_vulkan/uberhar_spirv_cache.h" // Reuse generic SPIR-V on warm runs.
 #include "video_core/renderer_vulkan/vk_descriptor_update_queue.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_pipeline_cache.h"
@@ -36,7 +36,7 @@
 #include "video_core/shader/generator/glsl_fs_shader_gen.h"
 #include "video_core/shader/generator/glsl_shader_gen.h"
 #include "video_core/shader/generator/spv_fs_shader_gen.h"
-#include "video_core/shader_recovery_error.h" // AstraEH: Terminal recovery has a typed frontend path.
+#include "video_core/shader_recovery_error.h" // Terminal recovery has a typed frontend path.
 
 using namespace Pica::Shader::Generator;
 using Pica::Shader::FSConfig;
@@ -108,36 +108,36 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
       trivial_vertex_shader{
           instance, vk::ShaderStageFlagBits::eVertex,
           GLSL::GenerateTrivialVertexShader(instance.IsShaderClipDistanceSupported(), true)},
-      // AstraEH: Capture per-game settings once; changing modes requires a restart.
+      // Capture per-game settings once; changing modes requires a restart.
       hybrid_tev{Settings::values.uberhar_hybrid_tev.GetValue()},
       force_tev{hybrid_tev && Settings::values.uberhar_force_tev.GetValue()},
-      // CodexAstraUlt: Force-generic and ready-vertex admission are independent. The new
+      // Force-generic and ready-vertex admission are independent. The new
       // preset keeps the same worker/cache bounds while disabling optional fragment work.
       allow_specialized_fragments{
           Settings::AllowsSpecializedFragments(Settings::values.uberhar_test_mode.GetValue())},
-      // CodexAstraLocal: Native keeps CPU vertices while preparing optional
+      // Native keeps CPU vertices while preparing optional
       // static TEV on the same bounded lane as full Combo's optional pipelines.
       allow_static_cpu_tev{hybrid_tev &&
           Settings::AllowsStaticCpuTev(Settings::values.uberhar_test_mode.GetValue())},
-      // CodexAstraLocal: Native can spend bounded CPU compilation on cheaper
+      // Native can spend bounded CPU compilation on cheaper
       // fragment execution while keeping guest vertex work on its CPU workers.
       allow_full_cpu_fragments{hybrid_tev &&
           Settings::AllowsFullCpuFragments(Settings::values.uberhar_test_mode.GetValue(),
                                           Settings::values.uberhar_native_full_fragments.GetValue())},
-      // CodexAstraLocal: An optional CPU fragment worker is not GPU eligibility.
+      // An optional CPU fragment worker is not GPU eligibility.
       // Freeze the original promotion policy independently of worker ownership.
       allow_ready_gpu_vertices{hybrid_tev &&
           Settings::UsesReadyGpuVertices(Settings::values.uberhar_test_mode.GetValue())},
       cpu_vertex_bridge{hybrid_tev && !force_tev &&
                         Settings::values.uberhar_cpu_vertex_bridge.GetValue()},
-      // CodexAstraLocal: PicaCore selects its CPU engine at construction. Freeze
+      // PicaCore selects its CPU engine at construction. Freeze
       // the same choice for this renderer; never change a shader-map policy live.
       shader_jit_enabled{(CITRA_ARCH(x86_64) || CITRA_ARCH(arm64)) &&
                          Settings::values.use_shader_jit.GetValue()} {
-    // AstraPro: Diagnostics 19 adds bounded GPU promotion and rescued-input observations.
-    // AstraEH: Record effective settings so a device log identifies the tested path.
-    // AstraEH Log Line: bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
-    // CodexAstraLocal Log Line: Startup labels configured static-TEV eligibility
+    // Diagnostics 19 adds bounded GPU promotion and rescued-input observations.
+    // Record effective settings so a device log identifies the tested path.
+    // Log line: bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
+    // Log line: Startup labels configured static-TEV eligibility
     // and tier budgets; only later selection counters establish executed routes.
     LOG_INFO(
         Render_Vulkan,
@@ -152,17 +152,17 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
         hybrid_tev, force_tev, Settings::values.async_shader_compilation.GetValue(),
         Settings::values.spirv_shader_gen.GetValue(), cpu_vertex_bridge, GLSL::DynamicTevAbiVersion,
         sizeof(TevPushConstants), num_worker_threads, allow_static_cpu_tev);
-    // AstraEH: Allocate the isolated compiler only when the experiment is enabled.
+    // Allocate the isolated compiler only when the experiment is enabled.
     if (hybrid_tev) {
         tev_worker = std::make_unique<Common::ThreadWorker>(1, "Uberhar TEV");
-        // CodexAstraUlt: Replace AstraPro's Automatic-only worker gate with shared vertex
+        // Replace the earlier Automatic-only worker gate with shared vertex
         // eligibility, so forced-generic Combo still builds its existing bounded GPU pipelines.
-        // CodexAstraLocal: Share one optional lane with Native/full Combo CPU
+        // Share one optional lane with Native/full Combo CPU
         // fragments. Owning this lane never grants GPU-vertex eligibility.
         if (allow_ready_gpu_vertices || allow_static_cpu_tev)
             ready_vertex_worker = std::make_unique<Common::ThreadWorker>(1, "Uberhar optional");
     }
-    // CodexAstraLocal: Optional metadata failure leaves complete generic draws.
+    // Optional metadata failure leaves complete generic draws.
     // Native/full Combo select 8 or 16 full residents once, plus eight partial
     // owners. Initial 64/16 work credits and every owner lifetime guard are unchanged.
     if (ready_vertex_worker && allow_static_cpu_tev) {
@@ -172,7 +172,7 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
         }
         catch (...) { ++ready_cpu_admission_failures; }
     }
-    // CodexAstraLocal TEST-ONLY LOG: Report the frozen capacity, not a later UI
+    // TEST-ONLY LOG: Report the frozen capacity, not a later UI
     // preference. This is a resident owner bound, not bytes or compiler concurrency.
     if (ready_cpu_bank) LOG_INFO(Render_Vulkan,
         "Uberhar CPU pipeline capacity: full={} partial={} total={} "
@@ -192,7 +192,7 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
         .has_logic_op = !instance.NeedsLogicOpEmulation(),
         .vk_disable_spirv_optimizer = Settings::values.disable_spirv_optimizer.GetValue(),
         .vk_use_spirv_generator = Settings::values.spirv_shader_gen.GetValue(),
-        // CodexAstraLocal: Workers consume the immutable profile; a later UI
+        // Workers consume the immutable profile; a later UI
         // setting edit cannot change this launch's generated or cached modules.
         .vk_prune_tev = Settings::IsUberharTestProfile(Settings::values.uberhar_test_mode.GetValue()) &&
                        Settings::values.uberhar_prune_spirv.GetValue(),
@@ -214,12 +214,12 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
         ++i;
     }
 
-    // AstraEH: Freeze preparation inputs until the explicit profile setter changes them.
+    // Freeze preparation inputs until the explicit profile setter changes them.
     tev_preparation.Configure(profile, instance.IsExtendedDynamicStateSupported());
     BuildLayout();
 }
 
-// AstraEH: Every mutable profile update also invalidates pure preparation when needed.
+// Every mutable profile update also invalidates pure preparation when needed.
 void PipelineCache::SetAccurateMul(bool accurate_mul) {
     profile.enable_accurate_mul = accurate_mul;
     tev_preparation.Configure(profile, instance.IsExtendedDynamicStateSupported());
@@ -231,8 +231,8 @@ void PipelineCache::BuildLayout() {
     descriptor_set_layouts[1] = descriptor_heaps[1].Layout();
     descriptor_set_layouts[2] = descriptor_heaps[2].Layout();
 
-    // AstraEH: One shared layout lets specialized and interpreted pipelines alternate.
-    // AstraEH: The 128-byte ABI includes runtime fragment and lighting controls.
+    // One shared layout lets specialized and interpreted pipelines alternate.
+    // The 128-byte ABI includes runtime fragment and lighting controls.
     const vk::PushConstantRange tev_range{
         .stageFlags = vk::ShaderStageFlagBits::eFragment,
         .offset = 0,
@@ -251,18 +251,18 @@ PipelineCache::~PipelineCache() {
     scheduler.WaitWorker();
     pipeline_workers.WaitForRequests();
     shader_workers.WaitForRequests();
-    // AstraEH: Fallback jobs also retain shader, layout and cache objects until completed.
+    // Fallback jobs also retain shader, layout and cache objects until completed.
     if (tev_worker) {
         tev_worker->WaitForRequests();
     }
-    // AstraPro: Candidates refer to modules owned by both fragment and disk caches.
+    // Candidates refer to modules owned by both fragment and disk caches.
     if (ready_vertex_worker)
         ready_vertex_worker->WaitForRequests();
-    // AstraEH: Compiler/scheduler workers are drained before reading final counters.
+    // Compiler/scheduler workers are drained before reading final counters.
     if (curr_disk_cache) curr_disk_cache->SaveUsefulRecipesAfterDrain();
     ReportUberharStats();
     SaveDriverPipelineDiskCache();
-    // CodexAstraLocal: All queued users are drained before the CPU bank releases
+    // All queued users are drained before the CPU bank releases
     // its pipelines, and before automatic destruction of shared shader owners.
     if (ready_cpu_bank) ready_cpu_bank->ResetAfterDrain();
     ready_optional_attempts = 0;
@@ -270,16 +270,16 @@ PipelineCache::~PipelineCache() {
 
 void PipelineCache::LoadCache(const std::atomic_bool& stop_loading,
                               const VideoCore::DiskResourceLoadCallback& callback) {
-    // AstraPro: A repeated frontend load may replace disk-cache module owners.
+    // A repeated frontend load may replace disk-cache module owners.
     // Drain optional users before either the driver cache or shader caches change.
-    // AstraEH: Generic pipelines also borrow disk-cache modules in Native/Compute profiles.
+    // Generic pipelines also borrow disk-cache modules in Native/Compute profiles.
     if (hybrid_tev && curr_disk_cache)
         ClearTevFallbacks();
     LoadDriverPipelineDiskCache(stop_loading, callback);
     LoadDiskCache(stop_loading, callback);
 }
 
-// CodexAstraLocal: All image/geometry/LUT preparation has completed before this
+// All image/geometry/LUT preparation has completed before this
 // point. DescriptorUpdateQueue may flush writes but cannot submit scheduler work.
 void PipelineCache::ResolveImageBindings() {
     const u64 tick = scheduler.CurrentTick();
@@ -312,7 +312,7 @@ void PipelineCache::SwitchCache(u64 title_id, const std::atomic_bool& stop_loadi
         return;
     }
 
-    // CodexAstraLocal: Title changes cannot inherit a previous owner's last value.
+    // Title changes cannot inherit a previous owner's last value.
     for (auto& entry : image_descriptor_reuse)
         entry.Invalidate();
 
@@ -329,7 +329,7 @@ void PipelineCache::SwitchCache(u64 title_id, const std::atomic_bool& stop_loadi
 
     LOG_INFO(Render_Vulkan, "Switching pipeline cache to title_id={:016X}", title_id);
 
-    // AstraEH: Fallback pipelines reference the current title's VS/GS objects and driver
+    // Fallback pipelines reference the current title's VS/GS objects and driver
     // cache. Drain both GPU commands and compiler jobs before replacing either.
     if (hybrid_tev) {
         ClearTevFallbacks();
@@ -348,18 +348,16 @@ void PipelineCache::LoadDriverPipelineDiskCache(
     const std::atomic_bool& stop_loading, const VideoCore::DiskResourceLoadCallback& callback) {
     vk::PipelineCacheCreateInfo cache_info{};
 
-    // AstraEH: Inventory the actual title namespaces before EnsureDirectories, loading
+    // Inventory the actual title namespaces before EnsureDirectories, loading
     // or generated-module writes. Non-Custom profiles bypass specialized disk records.
     const auto cache_dir = GetPipelineCacheDir();
     const u64 program_id = GetProgramID();
     const auto cache_file_path = DriverCachePath(program_id);
     const auto inventory_start = std::chrono::steady_clock::now();
-    // AstraEH: Android's user-relative FileUtil paths require the same mapping as
+    // Android's user-relative FileUtil paths require the same mapping as
     // actual cache I/O. Unsupported virtual filesystems stay Unknown, never empty.
     const auto inventory_path = [](const std::string& path) -> std::string {
-#if defined(HAVE_LIBRETRO_VFS)
-        return {};
-#elif defined(ANDROID)
+#if defined(ANDROID)
         return AndroidUtils::CanUseRawFS() ? AndroidUtils::TranslateFilePath(path) : "";
 #else
         return path;
@@ -371,12 +369,12 @@ void PipelineCache::LoadDriverPipelineDiskCache(
         Settings::values.use_disk_shader_cache.GetValue(),
         Settings::values.uberhar_test_mode.GetValue() == Settings::UberharTestMode::Custom);
     driver_cache_load = "not_attempted";
-    // AstraEH: Existing module totals are renderer-lifetime; reuse classification
+    // Existing module totals are renderer-lifetime; reuse classification
     // uses a per-title-load baseline after the preceding compiler work is drained.
     cache_start_hits = generic_module_hits.load();
     cache_start_misses = generic_module_misses.load();
     cache_session = Common::UberharActivity::session.load();
-    // AstraEH Log Line: One bounded, read-only inventory per load/title switch; no paths or data.
+    // Log line: One bounded, read-only inventory per load/title switch; no paths or data.
     LOG_INFO(Render_Vulkan,
              "Uberhar cache start: schema=1 session={} title={:016X} scope=application_vulkan "
              "state={} generic_files={} generic_bytes={} generic_complete={} generic_capped={} "
@@ -403,7 +401,7 @@ void PipelineCache::LoadDriverPipelineDiskCache(
         try {
             driver_pipeline_cache = device.createPipelineCacheUnique(cache_info);
         } catch (const vk::SystemError& err) {
-            driver_cache_load = "create_failed"; // AstraEH: Preserve failure after fallback.
+            driver_cache_load = "create_failed"; // Preserve failure after fallback.
             LOG_ERROR(Render_Vulkan, "Failed to create pipeline cache: {}", err.what());
             if (allow_fallback) {
                 // Fall back to empty cache
@@ -411,7 +409,7 @@ void PipelineCache::LoadDriverPipelineDiskCache(
                 cache_info.pInitialData = nullptr;
                 try {
                     driver_pipeline_cache = device.createPipelineCacheUnique(cache_info);
-                    driver_cache_load = "rejected_empty_fallback"; // AstraEH: Not warm reuse.
+                    driver_cache_load = "rejected_empty_fallback"; // Not warm reuse.
                 } catch (const vk::SystemError& err) {
                     LOG_ERROR(Render_Vulkan, "Failed to create fallback pipeline cache: {}",
                               err.what());
@@ -425,7 +423,7 @@ void PipelineCache::LoadDriverPipelineDiskCache(
 
     // Try to load existing pipeline cache if disk cache is enabled and directories exist
     if (!Settings::values.use_disk_shader_cache) {
-        driver_cache_load = "disabled"; // AstraEH: Deliberate bypass is not a cold-cache claim.
+        driver_cache_load = "disabled"; // Deliberate bypass is not a cold-cache claim.
         load_cache(false);
         return;
     }
@@ -449,7 +447,7 @@ void PipelineCache::LoadDriverPipelineDiskCache(
     }
 
     const u64 cache_file_size = cache_file.GetSize();
-    // CodexAstraLocal: Corrupt or oversized optional cache files never dictate
+    // Corrupt or oversized optional cache files never dictate
     // an unbounded allocation on the launch path.
     if (cache_file_size > 64 * 1024 * 1024) {
         driver_cache_load = "oversized";
@@ -479,12 +477,12 @@ void PipelineCache::LoadDriverPipelineDiskCache(
 
     cache_info.initialDataSize = cache_file_size;
     cache_info.pInitialData = cache_data.data();
-    driver_cache_load = "provided_to_driver"; // AstraEH: Vulkan exposes no cache-hit guarantee.
+    driver_cache_load = "provided_to_driver"; // Vulkan exposes no cache-hit guarantee.
     load_cache(true);
 }
 
 std::string PipelineCache::DriverCachePath(u64 title) const {
-    // CodexAstraLocal: Vulkan's UUID, vendor and device define driver-binary
+    // Vulkan's UUID, vendor and device define driver-binary
     // compatibility; switching ZIP labels alone must not overwrite another blob.
     const auto uuid = instance.GetPipelineCacheUUID();
     const u64 identity = Common::ComputeHash64(uuid.data(), uuid.size());
@@ -494,7 +492,7 @@ std::string PipelineCache::DriverCachePath(u64 title) const {
 
 void PipelineCache::SaveDriverPipelineDiskCache() {
     if (!Settings::values.use_disk_shader_cache || !driver_pipeline_cache) return;
-    // CodexAstraLocal: Driver binaries share the bounded reader's 64 MiB limit.
+    // Driver binaries share the bounded reader's 64 MiB limit.
     // Write beside the destination and atomically replace only complete data;
     // a failed extraction or shutdown write retains the previous warm cache.
     const auto path = DriverCachePath(GetProgramID());
@@ -518,7 +516,7 @@ void PipelineCache::SaveDriverPipelineDiskCache() {
         }
     } catch (...) {
         FileUtil::Delete(temporary);
-        // CodexAstraLocal: Optional cache I/O must not abort normal shutdown.
+        // Optional cache I/O must not abort normal shutdown.
         try { LOG_ERROR(Render_Vulkan, "Uberhar driver cache extraction failed; prior cache retained"); }
         catch (...) {}
     }
@@ -596,7 +594,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
                                  GraphicsPipeline* ready_cpu_fallback, bool allow_tev_build,
                                  GraphicsPipeline* ready_gpu_vertex,
                                  const VertexLayout* cpu_vertex_layout, CpuFragmentToken* cpu_use) {
-    // CodexAstraLocal: Every call starts with no borrowed optional owner. A CPU
+    // Every call starts with no borrowed optional owner. A CPU
     // promotion requires a caller that will stamp its actual later draw.
     if (cpu_use) *cpu_use = {};
     MICROPROFILE_SCOPE(Vulkan_Bind);
@@ -605,7 +603,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
         info.state.shader_ids[i] = shader_hashes[i];
     }
 
-    // AstraPro: Validate the complete execution identity immediately before use.
+    // Validate the complete execution identity immediately before use.
     // On failure this call has queued no draw; its caller returns to CPU rendering.
     if (ready_gpu_vertex && (!ready_gpu_vertex->MatchesExecution(info, HostShaderIds(current_shaders)) ||
                             !ReadyVertexPolicy::CanSelect(
@@ -619,9 +617,9 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
         ++ready_vertex_selected;
         if (curr_disk_cache) curr_disk_cache->RecordOptionalSelection(current_shaders[ProgramType::FS]);
     }
-    // AstraEH: Count draw attempts and choose between specialization and a TEV fallback.
+    // Count draw attempts and choose between specialization and a TEV fallback.
     ++draw_requests;
-    // AstraEH: Validate the actual software draw's complete key before using the
+    // Validate the actual software draw's complete key before using the
     // prepared handle. On a mismatch, retain the accurate existing blocking path.
     GraphicsPipeline* pipeline = ready_gpu_vertex;
     if (ready_cpu_fallback && hybrid_tev && tev_supported && tev_family_config) {
@@ -637,7 +635,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
             pipeline = ready_cpu_fallback;
             ++cpu_bridge_draws;
         } else if (++cpu_bridge_mismatches <= 4) {
-            // AstraEH Log Line: bounded bridge-key mismatch; never bind incompatible state.
+            // Log line: bounded bridge-key mismatch; never bind incompatible state.
             LOG_WARNING(Render_Vulkan,
                         "Uberhar CPU bridge mismatch: expected={:016X} ready={:016X}", expected_key,
                         ready_cpu_fallback->Key());
@@ -645,12 +643,12 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
     }
     const bool cpu_bridge = pipeline != nullptr && !ready_gpu_vertex;
     bool virtual_generic = false;
-    // CodexAstraLocal: Static TEV keeps CPU/trivial-VS vertices and runtime
+    // Static TEV keeps CPU/trivial-VS vertices and runtime
     // lighting/framebuffer controls. It requires the unchanged generic push
     // transport, while its route counters remain distinct from generic/GPU VS.
     bool specialized_cpu = false;
     bool static_tev_cpu = false;
-    // AstraPro: Specialized promotion is an optimization, not unsupported-state
+    // Specialized promotion is an optimization, not unsupported-state
     // recovery and not a dynamic TEV draw. Do not upload generic push constants
     // or label it generic merely because the CPU fallback has a virtual config.
     const bool specialized_gpu = ready_gpu_vertex && virtual_fs_config &&
@@ -658,11 +656,11 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
     if (specialized_gpu) {
         ++virtual_specialized_gpu_draws;
     } else if (virtual_fs_config) {
-        // AstraEH: Start only the requested generic pipeline, never a speculative rival.
+        // Start only the requested generic pipeline, never a speculative rival.
         // Until the ready bank is complete this wait is real, separately measured work.
-        // AstraPro: A promoted draw uses its hardware-VS pipeline, never a
+        // A promoted draw uses its hardware-VS pipeline, never a
         // trivial-VS CPU pipeline with the hardware vertex-buffer layout.
-        // CodexAstraLocal: Hardware Shaders may enter the ordinary acceleration route
+        // Hardware Shaders may enter the ordinary acceleration route
         // without a ready token. Preserve its translated VS/GS and vertex input layout;
         // only explicitly CPU-produced vertices may use the trivial VS fallback.
         auto* generic = ready_gpu_vertex ? ready_gpu_vertex
@@ -685,7 +683,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
             bucket.maximum = std::max(bucket.maximum, ns);
             if (ns >= 16'666'667 && phase_wait_details < 64) {
                 ++phase_wait_details;
-                // AstraEH Log Line: First 64 significant waits; all waits retain phase totals.
+                // Log line: First 64 significant waits; all waits retain phase totals.
                 LOG_INFO(Render_Vulkan,
                          "Uberhar generic wait: session={} phase={} wait_ms={:.3f} "
                          "reads={} requested_bytes={} submissions={} limit=64",
@@ -697,7 +695,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
         }
         if (generic && !generic->HasFailed()) {
             pipeline = generic;
-            // CodexAstraLocal: Required cold compilation remains complete first.
+            // Required cold compilation remains complete first.
             // Keep legacy CPU bridges unchanged; only an explicit normal CPU draw
             // can choose the separately keyed, already successful specialization.
             if (cpu_vertex_layout && cpu_use && ready_cpu_bank && ready_vertex_worker && allow_static_cpu_tev &&
@@ -714,15 +712,15 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
             if (!specialized_cpu) {
                 virtual_generic = true;
                 ++virtual_generic_draws;
-                // CodexAstraLocal: Generic census and the eventual draw read
+                // Generic census and the eventual draw read
                 // the same current snapshot, including a CPU retry after GPU refusal.
                 EnsureDynamicTevState();
-                // AstraEH: Draw-weighted coverage only, not fragment/pixel-weighted savings.
+                // Draw-weighted coverage only, not fragment/pixel-weighted savings.
                 ++tev_loop_histogram[(tev_constants.buffer_mask >> 8) & 7U];
                 ++tev_active_histogram[std::popcount((tev_constants.buffer_mask >> 16) & 63U)];
             }
         } else {
-            // AstraEH: Recover before submission, so a failed/unsupported generic never drops a
+            // Recover before submission, so a failed/unsupported generic never drops a
             // draw.
             ++virtual_recovery_draws;
             ++virtual_recovery_reasons[generic ? 8 : 9];
@@ -747,7 +745,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
     GraphicsPipeline* alternative = nullptr;
     bool alternative_was_pending = false;
     if (hybrid_tev && !cpu_bridge && !virtual_generic && !ready_gpu_vertex && !specialized_cpu) {
-        // AstraEH: Admit a bounded fallback before queuing specialization. The scheduler
+        // Admit a bounded fallback before queuing specialization. The scheduler
         // can use either completed result; neither path is allowed to omit this draw.
         if (force_tev || (pending && allow_tev_build)) {
             alternative = GetTevFallback(info);
@@ -759,18 +757,18 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
             }
         }
         if (pending) {
-            // AstraEH: Even cache-only driver calls can block on compiler locks. In hybrid
+            // Even cache-only driver calls can block on compiler locks. In hybrid
             // mode all pipeline creation belongs on workers, including these probes.
             pipeline->TryBuild(true, true);
         }
-        // AstraEH: Keep specialization available even in forced mode so a failed
+        // Keep specialization available even in forced mode so a failed
         // experimental build can recover instead of binding an invalid handle.
     } else if (!cpu_bridge && pending && !pipeline->TryBuild(wait_built)) {
         ++skipped_draws;
         return false;
     }
 
-    // AstraEH: Bounded progress snapshots survive a copied/truncated log without requiring
+    // Bounded progress snapshots survive a copied/truncated log without requiring
     // an orderly shutdown. Check the clock once per 4096 draws to keep steady-state cost low.
     if (hybrid_tev && (draw_requests & 4095) == 0) {
         const auto now = std::chrono::steady_clock::now();
@@ -781,18 +779,18 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
     }
 
     const bool is_dirty = scheduler.IsStateDirty(StateFlags::Pipeline);
-    // AstraEH: Capture invalidation in enqueue order; utility/presentation writes
+    // Capture invalidation in enqueue order; utility/presentation writes
     // may execute after this thread has already prepared later draw constants.
     const bool constants_dirty = is_dirty || scheduler.IsStateDirty(StateFlags::FragmentConstants);
-    // CodexAstraLocal: An alternative can win later on the command worker, so
+    // An alternative can win later on the command worker, so
     // capture valid transport even if the owner initially chose specialization.
     // A full ready CPU/GPU fragment without alternatives consumes no TEV bytes.
     if (using_fallback || static_tev_cpu || alternative)
         EnsureDynamicTevState();
-    // CodexAstraLocal: Resolve on the consuming tick after every preparation
+    // Resolve on the consuming tick after every preparation
     // that can flush. Record captures immutable handles immediately afterward.
     ResolveImageBindings();
-    // AstraEH: Copy TEV registers into the queued command; later draws may change them.
+    // Copy TEV registers into the queued command; later draws may change them.
     scheduler.Record([this, is_dirty, constants_dirty, pipeline, using_fallback, static_tev_cpu, alternative,
                       draw_id = draw_requests, alternative_was_pending, constants = tev_constants,
                       current_dynamic = current_info.dynamic_info, dynamic = info.dynamic_info,
@@ -895,7 +893,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
             }
         }
 
-        // AstraEH: Choose on the command worker, where readiness actually matters.
+        // Choose on the command worker, where readiness actually matters.
         // Rechecking here also recovers fallbacks completed after the draw was enqueued.
         const bool prefer_fallback = force_tev && alternative;
         const bool must_wait = PipelineWaitRequired(*pipeline, alternative, prefer_fallback);
@@ -919,7 +917,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
             const u64 elapsed_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
                                        std::chrono::steady_clock::now() - wait_start)
                                        .count();
-            // AstraEH: Retain the worst events even when the early detail budget
+            // Retain the worst events even when the early detail budget
             // is exhausted. Keys are process-local; timestamp is renderer-relative.
             wait_diagnostics.Record({
                 .elapsed_ns = elapsed_ns,
@@ -947,7 +945,7 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
             }
             if (elapsed_ns >= 50000000 &&
                 slow_pipeline_waits.fetch_add(1, std::memory_order::relaxed) < 20) {
-                // AstraEH Log Line: bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
+                // Log line: bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
                 LOG_INFO(Render_Vulkan,
                          "Uberhar slow pipeline wait: path={} wait_ms={:.3f} wait_key={:016X} "
                          "chosen_key={:016X} pending_stages={} phase={} alternative={} "
@@ -961,11 +959,11 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
         }
         if (selected_fallback) {
             fallback_draws.fetch_add(1, std::memory_order::relaxed);
-            // AstraEH: Distinguish reusable fallback pipelines from expensive
+            // Distinguish reusable fallback pipelines from expensive
             // speculative builds that never contribute to rendering.
             selected->RecordFallbackUse();
         }
-        // AstraEH: Track the actual scheduler-selected handle, not the originally requested
+        // Track the actual scheduler-selected handle, not the originally requested
         // handle. Otherwise a fallback win could leave the next specialized draw misbound.
         if (is_dirty || bound_pipeline != selected) {
             cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, selected->Handle());
@@ -974,14 +972,14 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built,
 
         cmdbuf.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, *pipeline_layout, 0,
                                   descriptor_sets, offsets);
-        // AstraEH: Invalidate even when specialization wins this command. Otherwise
+        // Invalidate even when specialization wins this command. Otherwise
         // the following generic draw could reuse values overwritten by utility work.
         if (constants_dirty) {
             tev_push_constants.Invalidate();
         }
-        // AstraEH: Compare after actual pipeline selection, against the last executed
+        // Compare after actual pipeline selection, against the last executed
         // generic upload. All rasterizer pipelines share this immutable layout/range.
-        // CodexAstraLocal: A static TEV program still consumes all non-TEV
+        // A static TEV program still consumes all non-TEV
         // runtime fields; skipping this push would reuse a previous draw's state.
         if (selected_fallback || static_tev_cpu) {
             tev_push_constants.UploadIfChanged(constants, [&](const auto& value) {
@@ -1012,7 +1010,7 @@ ExtraVSConfig PipelineCache::CalcExtraConfig(const PicaVSConfig& config) {
     res.use_geometry_shader = use_geometry_shader;
     res.sanitize_mul = profile.enable_accurate_mul;
     res.separable_shader = true;
-    // CodexAstraLocal: Only Combo's immutable ready-only owner mixes GPU shaders
+    // Only Combo's immutable ready-only owner mixes GPU shaders
     // with CPU JIT output. Custom/Native/OpenGL keep the prior dot generation.
     res.precise_jit_dot = allow_ready_gpu_vertices && shader_jit_enabled;
     res.load_flags.fill(AttribLoadFlags::Float);
@@ -1029,7 +1027,7 @@ ExtraVSConfig PipelineCache::CalcExtraConfig(const PicaVSConfig& config) {
             flags = MakeAttribLoadFlag(type);
         }
         if (traits.needs_emulation) {
-            // CodexAstraUlt: The wider Vulkan format reads an extra component;
+            // The wider Vulkan format reads an extra component;
             // replace inherited zero padding with the missing PICA component W=1.
             flags |= AttribLoadFlags::PadWOne;
         }
@@ -1041,10 +1039,10 @@ ExtraVSConfig PipelineCache::CalcExtraConfig(const PicaVSConfig& config) {
 std::optional<VertexCapture::BindingState> PipelineCache::CaptureVertexBinding(
     const Pica::RegsInternal& regs, Pica::ShaderSetup& setup, const PipelineInfo& info,
     u64 pipeline_key) noexcept {
-    // CodexAstraLocal: Mirror the already selected VS input configuration using
+    // Mirror the already selected VS input configuration using
     // the canonical layout; preserve actual final dynamic UBO offsets by value.
     const auto& layout = info.state.vertex_layout;
-    // CodexAstraLocal: The existing selected path validated these invariants,
+    // The existing selected path validated these invariants,
     // but diagnostics fail closed before any fixed-array copy or trait lookup.
     if (!curr_disk_cache || layout.attribute_count > layout.attributes.size() ||
         layout.binding_count > layout.bindings.size() ||
@@ -1057,7 +1055,7 @@ std::optional<VertexCapture::BindingState> PipelineCache::CaptureVertexBinding(
             attr.binding.Value() >= layout.binding_count)
             return std::nullopt;
     }
-    // CodexAstraLocal: These constructors and lookups use fixed arrays/hash
+    // These constructors and lookups use fixed arrays/hash
     // arithmetic only; the current shader fixup function is empty. No compile,
     // allocation, Vulkan request or mutable descriptor selection occurs here.
     PicaVSConfig config{regs, setup};
@@ -1074,7 +1072,7 @@ std::optional<VertexCapture::BindingState> PipelineCache::CaptureVertexBinding(
         virtual_fs_config && PreferReadySpecializedFragment(tev_user)};
 }
 
-// AstraPro: Readiness checks are atomic acquire operations. Do not inspect module
+// Readiness checks are atomic acquire operations. Do not inspect module
 // handles before IsDone has published construction; absent GS is a valid stage.
 bool PipelineCache::ReadyVertexShaders() const {
     const auto* vertex = current_shaders[ProgramType::VS];
@@ -1084,29 +1082,29 @@ bool PipelineCache::ReadyVertexShaders() const {
            (!geometry || (geometry->IsDone() && !geometry->HasFailed() && geometry->Handle()));
 }
 
-// CodexAstraUlt: Replace repeated AstraPro fragment preferences with a single immutable
+// Replace repeated Uberhar fragment preferences with a single immutable
 // preset gate. Generic-only Combo never asks the optional fragment cache to warm or select.
 bool PipelineCache::PreferReadySpecializedFragment(const Pica::Shader::UserConfig& user) const {
     return allow_specialized_fragments &&
            ReadyFragmentPolicy::PreferSpecialized(force_tev, user.IsCacheable());
 }
 
-// AstraPro: Speculate only after every shader dependency is usable. One serial
+// Speculate only after every shader dependency is usable. One serial
 // build may be in flight; it uses a distinct 256-entry cache and never consumes
 // mandatory CPU-generic pipeline slots. Failure/pending/caps retain CPU rendering.
 bool PipelineCache::ReadyGpuFragmentPreflight(const Pica::RegsInternal& regs,
                                                const Pica::Shader::UserConfig& user) {
-    // CodexAstraLocal: A Native CPU-FS compiler does not authorize a GPU route.
+    // A Native CPU-FS compiler does not authorize a GPU route.
     if (!allow_ready_gpu_vertices || !ready_vertex_worker || !curr_disk_cache)
         return false;
     if (!PreferReadySpecializedFragment(user))
         return true;
     const FSConfig config{regs};
-    // AstraPro: Preserve all generic support guards. Unsupported states already
+    // Preserve all generic support guards. Unsupported states already
     // use the mandatory specialized path; do not give them speculative behavior.
     if (GLSL::CheckDynamicTevSupport(config, user) != GLSL::DynamicTevSupport::Ready)
         return true;
-    // CodexAstraLocal: Existing modules remain available without work credit;
+    // Existing modules remain available without work credit;
     // missing modules are compiled only with a viable downstream GPU PSO budget.
     if (curr_disk_cache->UseReadyFragmentShader(config, user, false)) return true;
     if (OptionalGpuAdmissionAvailable())
@@ -1115,13 +1113,13 @@ bool PipelineCache::ReadyGpuFragmentPreflight(const Pica::RegsInternal& regs,
     return false; // No uploads or framebuffer ownership changes occurred.
 }
 
-// CodexAstraLocal: Optional CPU fragment selection preserves the already-built
+// Optional CPU fragment selection preserves the already-built
 // generic draw on every miss/error. Host shader owners and full execution state,
 // not guest/hash identity alone, admit the separate software-layout pipeline.
 GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
     PipelineInfo& info, GraphicsPipeline* generic, const VertexLayout& software_layout,
     CpuFragmentToken* cpu_use, bool* partial_use) noexcept {
-    // CodexAstraLocal: The partial CPU interface retains runtime transport.
+    // The partial CPU interface retains runtime transport.
     // Barycentric/bridge/GPU interfaces keep their existing complete routes.
     if (partial_use) *partial_use = false;
     if (!ready_cpu_bank || !cpu_use || !partial_use || !ready_vertex_worker || !curr_disk_cache ||
@@ -1151,7 +1149,7 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
             ReadyCpuBank::Slot* slot{};
             GraphicsPipeline* ready{};
         };
-        // CodexAstraLocal: Probe both tiers without mutating the current draw.
+        // Probe both tiers without mutating the current draw.
         // Ready lookups precede every new-work-credit check. Exact full readiness
         // wins, while an unfinished full module/PSO cannot hide a ready partial.
         const auto probe = [&](Candidate& candidate) {
@@ -1189,7 +1187,7 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
             *partial_use = candidate.partial;
             return candidate.ready;
         };
-        // CodexAstraLocal: This branch already requires the exact CPU layout,
+        // This branch already requires the exact CPU layout,
         // trivial VS and a complete generic draw. Native's force_tev still guards
         // other routes; full fragments here do not authorize GPU guest vertices.
         const bool allow_full = allow_full_cpu_fragments && tev_user.IsCacheable();
@@ -1198,12 +1196,12 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
             : Fragment{}, current_shaders, info};
         probe(full);
         if (full.ready) {
-            // CodexAstraLocal: A ready full program bypasses both partial-plan
+            // A ready full program bypasses both partial-plan
             // construction and generic transport preparation for this draw.
             if (pending_tev_transport) ++tev_transport_bypassed_cpu;
             return select(full);
         }
-        // CodexAstraLocal: The canonical family already belongs to this draw.
+        // The canonical family already belongs to this draw.
         // Materialize its original transport before keying the static plan;
         // this does not repeat the family census or borrow a prior draw's plan.
         EnsureDynamicTevState();
@@ -1212,13 +1210,13 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
             *prepared_cpu_family, plan, tev_user, false), current_shaders, info};
         probe(partial);
 
-        // CodexAstraLocal: Keep CPU-triggered full specialization progressing
+        // Keep CPU-triggered full specialization progressing
         // even while a ready partial renders. Partitioned probation/capacity/work
         // preserves the old full allowance; partial demand cannot spend it. This
         // maintenance never waits and never replaces the already selected draw.
         const auto advance = [&](Candidate& candidate) noexcept {
             if (candidate.slot) return;
-            // CodexAstraLocal: Keep throttled misses cheap: tier identity is
+            // Keep throttled misses cheap: tier identity is
             // already known, so reject its budget before copying state/profile.
             if (!ready_cpu_bank->AcceptingDemand(ready_optional_attempts, candidate.partial ? 1 : 0)) {
                 ++ready_cpu_bank->stats.exhausted;
@@ -1258,7 +1256,7 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
                     virtual_fs_config->lighting.enable.Value() != 0, ready_vertex_pipelines.size() + retiring_ready_gpu_active,
                     ready_optional_attempts, pending);
                 if (!slot) { ++ready_cpu_deferred; return; }
-                // CodexAstraLocal: Both eight-owner partitions charge their own
+                // Both eight-owner partitions charge their own
                 // renewable work credits before allocation. Failed/retiring owners
                 // remain charged until the inherited three-way drain releases.
                 std::unique_ptr<GraphicsPipeline> pipeline;
@@ -1281,7 +1279,7 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
                 ++ready_cpu_admission_failures;
             }
         };
-        // CodexAstraLocal: A ready partial never waits for full promotion. On a
+        // A ready partial never waits for full promotion. On a
         // cold miss, an already compiled full module gets PSO priority; otherwise
         // partial admission can bridge first. Each unsuccessful/capped attempt
         // still lets the other tier advance in this same owner call.
@@ -1302,13 +1300,13 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
     return nullptr;
 }
 
-// CodexAstraLocal: Preserve both the selection tick and actual post-enqueue tick
+// Preserve both the selection tick and actual post-enqueue tick
 // so optional ownership covers the recorded bind and draw, not selection alone.
 void PipelineCache::CompleteReadyCpuDraw(CpuFragmentToken token) {
     if (ready_cpu_bank && token) ready_cpu_bank->DrawQueued(token, scheduler.CurrentTick());
 }
 
-// CodexAstraLocal: Called immediately after the pre-existing command worker
+// Called immediately after the pre-existing command worker
 // drain, never concurrently with a binding closure or a draw producer. Reuse
 // separately requires final compiler release and known completed GPU use.
 void PipelineCache::RetireReadyCpuAfterWorkerDrain() {
@@ -1326,17 +1324,17 @@ void PipelineCache::RetireReadyCpuAfterWorkerDrain() {
         });
 }
 
-// CodexAstraLocal: GPU candidates obey the same actual-enqueue stamp as CPU
+// GPU candidates obey the same actual-enqueue stamp as CPU
 // candidates. Only the successful draw caller invokes this method.
 void PipelineCache::CompleteReadyGpuDraw(GraphicsPipeline* pipeline) {
     if (pipeline) pipeline->OptionalDrawQueued(scheduler.CurrentTick());
 }
 
 bool PipelineCache::OptionalGpuAdmissionAvailable() {
-    // CodexAstraLocal: End-to-end viability precedes optional module work; ready
+    // End-to-end viability precedes optional module work; ready
     // pipeline/module lookups do not depend on this new-work condition.
     const auto resident = ready_vertex_pipelines.size() + ReadyCpuOwned() + retiring_ready_gpu_active;
-    // CodexAstraLocal: Missing modules cannot reach the later PSO cap branch.
+    // Missing modules cannot reach the later PSO cap branch.
     // Retain real resident pressure here so safe retirement can admit unseen
     // shader demand after the bank fills; pending work alone is not pressure.
     if (resident >= ReadyVertexPolicy::MaxPipelines) ready_gpu_pressure = true;
@@ -1353,7 +1351,7 @@ bool PipelineCache::OptionalShaderReferenced(const Shader* shader) const {
     for (const auto& [key, owner] : ready_vertex_pipelines)
         if (owner->ReferencesShader(shader)) return true;
     if (ready_cpu_bank) for (const auto& slot : ready_cpu_bank->AllSlots()) {
-        // CodexAstraLocal: DestroyQueued owners are already compiler/GPU safe;
+        // DestroyQueued owners are already compiler/GPU safe;
         // never race a worker's unique_ptr reset by reading that pointer.
         if (slot.state != AdaptiveCpu::State::DestroyQueued && slot.owner &&
             slot.owner->ReferencesShader(shader)) return true;
@@ -1364,7 +1362,7 @@ bool PipelineCache::OptionalShaderReferenced(const Shader* shader) const {
 }
 
 void PipelineCache::RetireReadyGpuAfterWorkerDrain() {
-    // CodexAstraLocal: Keep all owners charged until their worker epilogues finish.
+    // Keep all owners charged until their worker epilogues finish.
     if (retiring_ready_gpu_active) {
         if (!retiring_ready_gpu_done.load(std::memory_order_acquire)) return;
         retiring_ready_gpu_active = false;
@@ -1403,14 +1401,14 @@ void PipelineCache::RetireReadyGpuAfterWorkerDrain() {
         ++ready_gpu_retirements;
         ready_gpu_pressure = false;
     } catch (...) {
-        // CodexAstraLocal: Keep safe retired ownership charged after enqueue
+        // Keep safe retired ownership charged after enqueue
         // failure; shutdown drains and destroys it without repeated per-frame retries.
     }
 }
 
 GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex(const PipelineInfo& info) {
     ++ready_vertex_requests;
-    // CodexAstraLocal: Sharing a compiler lane preserves the preset's vertex policy.
+    // Sharing a compiler lane preserves the preset's vertex policy.
     if (!allow_ready_gpu_vertices || !ready_vertex_worker || !ReadyVertexShaders()) {
         ++ready_vertex_dependency_misses;
         return nullptr;
@@ -1472,7 +1470,7 @@ GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex(const PipelineInfo& info)
             return nullptr;
         }
     }
-    // CodexAstraLocal: CPU destruction/compiler-release work shares the existing
+    // CPU destruction/compiler-release work shares the existing
     // serial optional slot; retired owners stay charged until destruction.
     const bool pending = (ready_cpu_bank && ready_cpu_bank->AnyJob()) ||
         (warming_ready_vertex && !warming_ready_vertex->IsDone());
@@ -1486,7 +1484,7 @@ GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex(const PipelineInfo& info)
             ++ready_vertex_capped;
         return nullptr;
     }
-    // CodexAstraLocal: Charge before allocation/queue work; CPU retirement never
+    // Charge before allocation/queue work; CPU retirement never
     // refunds the combined renewable compilation credit.
     if (!ready_cpu_bank->SpendExternalWork()) return nullptr;
     ++ready_optional_attempts;
@@ -1500,7 +1498,7 @@ GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex(const PipelineInfo& info)
         prepared = pipeline.get();
         ready_vertex_pipelines.emplace(key, std::move(pipeline));
     } catch (...) {
-        // CodexAstraLocal: Optional allocation failure spends its rate credit,
+        // Optional allocation failure spends its rate credit,
         // records the failure, and retains the complete CPU/generic draw.
         const auto* prior = ready_gpu_failures.Find(key, failure_key);
         ready_gpu_failures.Remember(key, failure_key, prior ? prior->retries + 1 : 0,
@@ -1511,9 +1509,9 @@ GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex(const PipelineInfo& info)
     ready_gpu_failures.Forget(key, failure_key);
     warming_ready_vertex = prepared;
     prepared->OptionalRequested(optional_frame);
-    // CodexAstraLocal: Build errors publish terminal completion. Cold draws never
+    // Build errors publish terminal completion. Cold draws never
     // wait; failed owners can retire after release into the bounded negative cache.
-    // AstraPro: Capture immutable stage/state identities for this bounded optional
+    // Capture immutable stage/state identities for this bounded optional
     // cache (at most 256 resident records). No worker reads mutable PICA state.
     const auto shader_ids = candidate.state.shader_ids;
     const auto raster = candidate.state.rasterization;
@@ -1530,7 +1528,7 @@ GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex(const PipelineInfo& info)
             if (!prepared->IsDone())
                 prepared->MarkFailed();
         }
-        // AstraPro Log Line: One completion per admitted pipeline, including
+        // Log line: One completion per admitted pipeline, including
         // failures. This is driver creation time, NEVER GPU execution time.
         try { LOG_INFO(Render_Vulkan,
                  "Uberhar GPU pipeline detail: schema=1 title={:016X} ordinal={} "
@@ -1555,8 +1553,8 @@ bool PipelineCache::UseProgrammableVertexShader(const Pica::RegsInternal& regs,
                                                 Pica::ShaderSetup& setup,
                                                 const VertexLayout& layout) {
 
-    // AstraPro: Optional GPU translation has separate admission/failure rules.
-    // CodexAstraLocal: Use immutable GPU eligibility, not optional CPU worker presence.
+    // Optional GPU translation has separate admission/failure rules.
+    // Use immutable GPU eligibility, not optional CPU worker presence.
     const bool ready_only = allow_ready_gpu_vertices;
     auto res = curr_disk_cache->UseProgrammableVertexShader(regs, setup, layout, ready_only);
 
@@ -1581,7 +1579,7 @@ bool PipelineCache::UsesTrivialVertexPipeline() const {
 }
 
 bool PipelineCache::UseFixedGeometryShader(const Pica::RegsInternal& regs) {
-    // CodexAstraLocal: Native's CPU-FS lane leaves inherited GS admission unchanged.
+    // Native's CPU-FS lane leaves inherited GS admission unchanged.
     auto res = curr_disk_cache->UseFixedGeometryShader(regs, allow_ready_gpu_vertices);
 
     if (res.has_value()) {
@@ -1601,18 +1599,18 @@ void PipelineCache::UseTrivialGeometryShader() {
 void PipelineCache::UseFragmentShader(const Pica::RegsInternal& regs,
                                       const Pica::Shader::UserConfig& user,
                                       bool preparing_ready_gpu, u64 register_generation) {
-    // CodexAstraLocal: A pure prepared entry is borrowed only within this draw;
+    // A pure prepared entry is borrowed only within this draw;
     // unsupported/new draws cannot reuse a prior family or runtime plan.
     prepared_cpu_family = nullptr;
-    // CodexAstraLocal: A new draw or GPU-to-CPU retry starts a fresh transport
+    // A new draw or GPU-to-CPU retry starts a fresh transport
     // obligation; it can never inherit a pending original config from its predecessor.
     pending_tev_transport.reset();
 
-    // CodexAstraLocal: Decode guest fragment registers once for this draw. The
+    // Decode guest fragment registers once for this draw. The
     // generic family mutates its TEV fields below, so keep the original value
     // for exact specialization/recovery instead of repeating all light, texture
     // and combiner register decoding on the serial draw owner.
-    // CodexAstraLocal: Every call still resolves newly ready specializations and
+    // Every call still resolves newly ready specializations and
     // current resources; generation reuse skips only immutable register decoding.
     if (!register_generation || !cached_fragment_config ||
         cached_fragment_generation != register_generation) {
@@ -1624,11 +1622,11 @@ void PipelineCache::UseFragmentShader(const Pica::RegsInternal& regs,
     }
     const FSConfig fragment_config = *cached_fragment_config;
 
-    // AstraEH: Capture runtime controls before canonicalization. Lighting/procedural
+    // Capture runtime controls before canonicalization. Lighting/procedural
     // structure and typed cube resources remain specialized; LUT controls/source slots are runtime.
     if (hybrid_tev) {
         tev_family_config = fragment_config;
-        // AstraEH: Unsupported draws cannot select a generic/CPU-bridge pipeline.
+        // Unsupported draws cannot select a generic/CPU-bridge pipeline.
         // Do not decode 128 bytes of runtime TEV state that their specialized shader
         // will never consume. Every supported draw still takes its own full snapshot.
         tev_support_reason = GLSL::CheckDynamicTevSupport(*tev_family_config, user);
@@ -1636,14 +1634,14 @@ void PipelineCache::UseFragmentShader(const Pica::RegsInternal& regs,
         const bool need_transport = ReadyFragmentPolicy::NeedsDynamicTransport(
             tev_supported, preparing_ready_gpu,
             PreferReadySpecializedFragment(user));
-        // CodexAstraLocal: This gate establishes a possible transport consumer;
+        // This gate establishes a possible transport consumer;
         // a later ready full CPU fragment can still leave the obligation unused.
         if (need_transport) {
-            // CodexAstraLocal: Preserve the exact original fields before family
+            // Preserve the exact original fields before family
             // canonicalization. Defer their expansion until an actual consumer.
             pending_tev_transport = fragment_config;
         } else if (tev_supported) {
-            // AstraPro: This attempt can use only a ready specialized GPU FS or
+            // This attempt can use only a ready specialized GPU FS or
             // return for a complete CPU draw. No generic consumer sees old data;
             // the CPU retry calls this again with preparing_ready_gpu=false.
             ++tev_transport_bypassed_gpu;
@@ -1655,7 +1653,7 @@ void PipelineCache::UseFragmentShader(const Pica::RegsInternal& regs,
         tev_user = user;
     }
 
-    // AstraEH: Do not even enqueue a specialized FS for covered test-profile draws.
+    // Do not even enqueue a specialized FS for covered test-profile draws.
     // Keep the original config for accurate recovery if a generic build fails.
     virtual_fs_config.reset();
     if (Settings::values.uberhar_test_mode.GetValue() != Settings::UberharTestMode::Custom &&
@@ -1673,7 +1671,7 @@ void PipelineCache::UseFragmentShader(const Pica::RegsInternal& regs,
     }
 }
 
-// CodexAstraLocal: Only the owner prepares these bytes. Reuse avoids repeated
+// Only the owner prepares these bytes. Reuse avoids repeated
 // stage/lighting decoding but never skips per-draw command snapshots, binding,
 // readiness checks or invalidation of the worker's last uploaded constants.
 void PipelineCache::EnsureDynamicTevState() {
@@ -1683,21 +1681,21 @@ void PipelineCache::EnsureDynamicTevState() {
     ++tev_transport_prepared;
 }
 
-// AstraEH: Build bounded, per-title fallback caches without changing transferable disk entries.
+// Build bounded, per-title fallback caches without changing transferable disk entries.
 GraphicsPipeline* PipelineCache::GetTevFallback(const PipelineInfo& info, bool cpu_vertex) {
     if (!tev_family_config || !tev_supported) {
         return nullptr;
     }
     constexpr std::size_t MaxFamilies = 128;
     constexpr std::size_t MaxPipelines = 1024;
-    // AstraEH: Reuse pure preparation only after complete raw/native input equality.
+    // Reuse pure preparation only after complete raw/native input equality.
     // A miss still observes every census dimension before pipeline admission.
     const bool sample = (tev_preparation.Stats().requests & 1023U) == 0;
     const auto sample_start =
         sample ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     const auto prepared = tev_preparation.Get(*tev_family_config, info);
     const auto& family_config = prepared.prepared.family;
-    // CodexAstraLocal: Owner-only admission immediately follows this lookup.
+    // Owner-only admission immediately follows this lookup.
     // The fixed cache entry is not mutated during the intervening shader wait;
     // queued module work receives an independent value snapshot instead.
     if (cpu_vertex && allow_static_cpu_tev) prepared_cpu_family = &family_config;
@@ -1715,7 +1713,7 @@ GraphicsPipeline* PipelineCache::GetTevFallback(const PipelineInfo& info, bool c
             }
         }
     }
-    // AstraEH: Two clock reads per 1024 requests measure preparation plus census,
+    // Two clock reads per 1024 requests measure preparation plus census,
     // excluding actual pipeline lookup/compilation. Separate hit/miss populations.
     if (sample) {
         const auto ns = static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -1728,7 +1726,7 @@ GraphicsPipeline* PipelineCache::GetTevFallback(const PipelineInfo& info, bool c
     }
     PipelineInfo fallback_info = info;
     fallback_info.state.shader_ids[ProgramType::FS] = family_hash;
-    // AstraEH: Look up runtime identity before admission. Configurations that
+    // Look up runtime identity before admission. Configurations that
     // share host VS/GS modules should also share their ready generic pipelines.
     auto shader_it = tev_shaders.find(family_hash);
     auto shaders = current_shaders;
@@ -1753,7 +1751,7 @@ GraphicsPipeline* PipelineCache::GetTevFallback(const PipelineInfo& info, bool c
     if (tev_pipelines.size() >= MaxPipelines) {
         return nullptr;
     }
-    // AstraEH: Do not accumulate speculative work while a fallback is compiling.
+    // Do not accumulate speculative work while a fallback is compiling.
     // Later misses can retry; BindPipeline also queues the required specialization.
     if (!force_tev && warming_tev_pipeline && !warming_tev_pipeline->IsDone()) {
         ++fallback_deferred;
@@ -1767,7 +1765,7 @@ GraphicsPipeline* PipelineCache::GetTevFallback(const PipelineInfo& info, bool c
         auto shader = std::make_unique<Shader>(instance);
         shader_it = tev_shaders.emplace(family_hash, std::move(shader)).first;
     }
-    // AstraEH: CPU vertices already include transforms and quaternion sign fixes.
+    // CPU vertices already include transforms and quaternion sign fixes.
     // Both routes preserve native fixed-function state in their execution key.
     auto* shader_ptr = shader_it->second.get();
     shaders[ProgramType::FS] = shader_ptr;
@@ -1781,14 +1779,14 @@ GraphicsPipeline* PipelineCache::GetTevFallback(const PipelineInfo& info, bool c
     tev_pipelines.emplace(hash, std::move(pipeline));
     warming_tev_pipeline = pipeline_ptr;
 
-    // AstraEH: One serial job compiles the fragment module before building its pipeline.
+    // One serial job compiles the fragment module before building its pipeline.
     // This cannot fill specialized pipeline workers with waits for large fallback shaders.
     // Owned config copies and map-stable pointers stay alive until ClearTevFallbacks drains.
     const auto queued = std::chrono::steady_clock::now();
-    // AstraEH: A title/profile switch may start before the serial job drains. Freeze all
+    // A title/profile switch may start before the serial job drains. Freeze all
     // generation and disk-key inputs now; workers must not reread mutable UI/profile state.
     const auto job_profile = profile;
-    // CodexAstraLocal: The generic-only experiment changes only this captured
+    // The generic-only experiment changes only this captured
     // frontend policy. Its exact effective mode is already part of the disk key.
     const bool disable_optimizer = Settings::values.disable_spirv_optimizer.GetValue() &&
         !Settings::values.uberhar_optimize_generic_shaders.GetValue();
@@ -1804,7 +1802,7 @@ GraphicsPipeline* PipelineCache::GetTevFallback(const PipelineInfo& info, bool c
             }
             const auto start = std::chrono::steady_clock::now();
             const auto activity_start = Common::UberharActivity::Capture();
-            // AstraEH: Size diagnostics let device logs confirm the compact module
+            // Size diagnostics let device logs confirm the compact module
             // reached the driver. Zero means this family reused an existing module.
             std::size_t glsl_bytes = 0;
             std::size_t spirv_bytes = 0;
@@ -1845,12 +1843,12 @@ GraphicsPipeline* PipelineCache::GetTevFallback(const PipelineInfo& info, bool c
             fallback_job_queue_ns.fetch_add(job_queue_ns, std::memory_order::relaxed);
             fallback_shader_ns.fetch_add(shader_ns, std::memory_order::relaxed);
             fallback_driver_ns.fetch_add(driver_ns, std::memory_order::relaxed);
-            // AstraEH: First 32 distinct materialized families per title, including
+            // First 32 distinct materialized families per title, including
             // disk hits. Pipeline variants cannot consume the family detail budget.
             // Describe remaining static state without uniforms or guest shader code.
             if (glsl_bytes != 0 && tev_family_details < 32) {
                 ++tev_family_details;
-                // AstraEH Log Line: Bounded static shapes; count/slot controls are now runtime.
+                // Log line: Bounded static shapes; count/slot controls are now runtime.
                 LOG_INFO(Render_Vulkan,
                          "Uberhar lighting family: ordinal={} limit=32 family={:016X} "
                          "lighting_enabled={} light_count_mode=runtime key_flags={:08X} "
@@ -1860,10 +1858,10 @@ GraphicsPipeline* PipelineCache::GetTevFallback(const PipelineInfo& info, bool c
                          static_cast<u32>(config.texture.texture0_type.Value()), config.proctex.raw,
                          glsl_bytes, spirv_bytes);
             }
-            // AstraEH: Build includes waiting for VS/GS dependencies; this is wall time,
+            // Build includes waiting for VS/GS dependencies; this is wall time,
             // not pure driver CPU time. Report only the first 20 builds to bound output.
             if (builds <= 20) {
-                // AstraEH Log Line: bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
+                // Log line: bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
                 LOG_INFO(Render_Vulkan,
                          "Uberhar fallback build: family={:016X} key={:016X} queue_ms={:.3f} "
                          "shader_ms={:.3f} pipeline_ms={:.3f} glsl_bytes={} spirv_bytes={} "
@@ -1894,7 +1892,7 @@ GraphicsPipeline* PipelineCache::GetTevFallback(const PipelineInfo& info, bool c
     return pipeline_ptr;
 }
 
-// AstraEH: Persist generated generic modules, not game programs. The title-prefixed
+// Persist generated generic modules, not game programs. The title-prefixed
 // files live alongside driver caches so Android's existing Vulkan-cache deletion removes
 // both. Optional I/O runs on the serial TEV worker; failure retains normal compilation.
 std::vector<u32> PipelineCache::LoadOrCompileTevModule(std::string_view source,
@@ -1902,7 +1900,7 @@ std::vector<u32> PipelineCache::LoadOrCompileTevModule(std::string_view source,
                                                        u64 title, const std::string& directory) {
     using namespace UberharSpirvCache;
     const std::string_view version{Common::g_shader_cache_version};
-    // AstraEH: Also separate builds so a compiler-library/submodule update cannot reuse old output.
+    // Also separate builds so a compiler-library/submodule update cannot reuse old output.
     const std::string_view revision{Common::g_scm_rev};
     const Key key{Common::ComputeHash64(source.data(), source.size()),
                   Common::HashCombine(Common::ComputeHash64(version.data(), version.size()),
@@ -1925,7 +1923,7 @@ std::vector<u32> PipelineCache::LoadOrCompileTevModule(std::string_view source,
             }
         }
         if (generic_module_rejected.fetch_add(1) < 4) {
-            // AstraEH Log Line: Rebuild bad/obsolete entries; never pass truncated data to Vulkan.
+            // Log line: Rebuild bad/obsolete entries; never pass truncated data to Vulkan.
             LOG_WARNING(Render_Vulkan, "Uberhar generic module cache rejected; rebuilding");
         }
     }
@@ -1943,7 +1941,7 @@ std::vector<u32> PipelineCache::LoadOrCompileTevModule(std::string_view source,
         if (!written || !FileUtil::Rename(temporary, path)) {
             FileUtil::Delete(temporary);
             if (generic_module_write_failures.fetch_add(1) < 4) {
-                // AstraEH Log Line: Optional cache failures do not fail rendering or installation.
+                // Log line: Optional cache failures do not fail rendering or installation.
                 LOG_WARNING(Render_Vulkan,
                             "Uberhar generic module cache write failed; using compiled module");
             }
@@ -1952,7 +1950,7 @@ std::vector<u32> PipelineCache::LoadOrCompileTevModule(std::string_view source,
     return code;
 }
 
-// AstraEH: Warm a shared software-vertex fallback while the demanded GPU pipeline
+// Warm a shared software-vertex fallback while the demanded GPU pipeline
 // compiles. Switch only when it is ready, before recording a GPU draw, so the PICA
 // caller can execute exactly one CPU vertex batch through its established path.
 PipelineCache::CpuBridgePreparation PipelineCache::PrepareCpuFallback(
@@ -1960,7 +1958,7 @@ PipelineCache::CpuBridgePreparation PipelineCache::PrepareCpuFallback(
     if (!cpu_vertex_bridge || !tev_supported || !tev_family_config) {
         return {};
     }
-    // AstraEH: The PICA bridge contract now isolates strip/fan assembly. Record
+    // The PICA bridge contract now isolates strip/fan assembly. Record
     // exact admission reasons so a disabled route cannot hide behind one total.
     const auto topology = original.state.rasterization.topology.Value();
     const auto topology_index = std::min<u32>(static_cast<u32>(topology), 4);
@@ -1981,12 +1979,12 @@ PipelineCache::CpuBridgePreparation PipelineCache::PrepareCpuFallback(
     info.state.shader_ids[ProgramType::VS] = 0;
     info.state.shader_ids[ProgramType::GS] = 0;
     info.state.vertex_layout = software_layout;
-    // AstraEH: CPU assembly emits independent triangles regardless of input
+    // CPU assembly emits independent triangles regardless of input
     // topology. Key and build the same list pipeline that DrawTriangles binds.
     info.state.rasterization.topology.Assign(Pica::PipelineRegs::TriangleTopology::List);
     auto* fallback = GetTevFallback(info, true);
     specialized->TryBuild(true, true);
-    // AstraEH: Prefer specialization if it finished while the generic lookup ran.
+    // Prefer specialization if it finished while the generic lookup ran.
     if (specialized->IsDone()) {
         return {nullptr, true};
     }
@@ -1999,7 +1997,7 @@ PipelineCache::CpuBridgePreparation PipelineCache::PrepareCpuFallback(
     return {nullptr, true};
 }
 
-// AstraEH: Time the CPU batch outside the shader/driver waits. This includes the
+// Time the CPU batch outside the shader/driver waits. This includes the
 // existing CPU JIT on a first program encounter; it is not pure vertex arithmetic.
 void PipelineCache::RecordCpuBridgeVertices(u64 elapsed_ns, u32 vertices) {
     ++cpu_bridge_batches;
@@ -2008,18 +2006,18 @@ void PipelineCache::RecordCpuBridgeVertices(u64 elapsed_ns, u32 vertices) {
     cpu_bridge_cpu_max_ns = std::max(cpu_bridge_cpu_max_ns, elapsed_ns);
 }
 
-// AstraEH: Drain users before destroying objects referenced by queued commands/compiler jobs.
+// Drain users before destroying objects referenced by queued commands/compiler jobs.
 void PipelineCache::ClearTevFallbacks() {
-    // CodexAstraLocal: End the draw-local borrow before resetting pure entries.
+    // End the draw-local borrow before resetting pure entries.
     prepared_cpu_family = nullptr;
     scheduler.Finish();
     pipeline_workers.WaitForRequests();
     shader_workers.WaitForRequests();
     tev_worker->WaitForRequests();
-    // AstraPro: Drain and release optional pipelines before their shared shaders.
+    // Drain and release optional pipelines before their shared shaders.
     if (ready_vertex_worker)
         ready_vertex_worker->WaitForRequests();
-    // CodexAstraUlt Log Line: Sample at the existing drained cache boundary, without another
+    // Log line: Sample at the existing drained cache boundary, without another
     // wait. Allocation counters cannot attribute opaque driver memory to these shader objects.
     instance.ReportMemoryUsage("before_cache_clear", GetProgramID(), cache_session,
                                scheduler.CurrentTick(),
@@ -2027,7 +2025,7 @@ void PipelineCache::ClearTevFallbacks() {
     warming_ready_vertex = nullptr;
     if (curr_disk_cache) curr_disk_cache->SaveUsefulRecipesAfterDrain();
     ready_vertex_pipelines.clear();
-    // CodexAstraLocal: The scheduler/compiler drains above protect every borrowed
+    // The scheduler/compiler drains above protect every borrowed
     // module owner; release CPU PSOs before disk-cache modules can be replaced.
     if (ready_cpu_bank) ready_cpu_bank->ResetAfterDrain();
     ready_optional_attempts = 0;
@@ -2041,39 +2039,39 @@ void PipelineCache::ClearTevFallbacks() {
     warming_tev_pipeline = nullptr;
     tev_pipelines.clear();
     tev_shaders.clear();
-    // AstraEH: Keep candidate coverage scoped to the same title as the fallback maps.
+    // Keep candidate coverage scoped to the same title as the fallback maps.
     for (auto& keys : tev_candidate_keys) {
         keys.clear();
     }
-    tev_push_constants.Reset(); // AstraEH: Scheduler was drained above; no cross-title reuse.
-    tev_preparation.Reset(); // AstraEH: Match census/title lifetime; retain no old observation.
-    // CodexAstraLocal: End the draw snapshot and pure transport key at the same
+    tev_push_constants.Reset(); // Scheduler was drained above; no cross-title reuse.
+    tev_preparation.Reset(); // Match census/title lifetime; retain no old observation.
+    // End the draw snapshot and pure transport key at the same
     // drained title boundary; no shader handles or queued bytes are retained here.
     pending_tev_transport.reset();
     dynamic_tev_preparation.Reset();
     tev_prepare_hit_samples = tev_prepare_miss_samples = 0;
     tev_prepare_hit_ns = tev_prepare_miss_ns = 0;
     tev_census_capped = false;
-    tev_light_counts_mask = 0; // AstraEH: Runtime count coverage belongs to this title.
-    tev_family_details = 0;    // AstraEH: The serial compiler is drained above.
+    tev_light_counts_mask = 0; // Runtime count coverage belongs to this title.
+    tev_family_details = 0;    // The serial compiler is drained above.
     bound_pipeline = nullptr;
     tev_family_config.reset();
-    // CodexAstraUlt Log Line: Pair the post-clear observation with the same title/session.
+    // Log line: Pair the post-clear observation with the same title/session.
     instance.ReportMemoryUsage("after_cache_clear", GetProgramID(), cache_session,
                                scheduler.CurrentTick(),
                                scheduler.GetMasterSemaphore()->KnownGpuTick());
 }
 
-// AstraEH: Ordered worker snapshots avoid per-draw atomics or a reporting stall.
+// Ordered worker snapshots avoid per-draw atomics or a reporting stall.
 // Progress is queued; the destructor reads directly only after WaitWorker().
 void PipelineCache::ReportTevPushStats(const char* kind) {
-    // CodexAstraUlt: Only repeated progress is optional; every final report stays reliable.
+    // Only repeated progress is optional; every final report stays reliable.
     const auto delivery = std::strcmp(kind, "progress") == 0
                               ? Common::Log::Delivery::Diagnostic
                               : Common::Log::Delivery::Reliable;
     const auto& stats = tev_push_constants.Stats();
-    // AstraEH: Same five-second/final cadence; completed worker commands only.
-    // CodexAstraUlt Log Line: Replace AstraEH's blocking progress enqueue; totals stay reliable.
+    // Same five-second/final cadence; completed worker commands only.
+    // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
              "Uberhar push constants {}: schema=1 scope=current_title requests={} uploads={} "
              "reuses={} invalidations={} bytes_per_upload={} saved_bytes={} "
@@ -2082,13 +2080,13 @@ void PipelineCache::ReportTevPushStats(const char* kind) {
              sizeof(TevPushConstants), stats.reuses * sizeof(TevPushConstants));
 }
 
-// AstraEH: These are draw observations and CPU wait durations, not GPU timings or frame counts.
+// These are draw observations and CPU wait durations, not GPU timings or frame counts.
 void PipelineCache::ReportUberharStats(const char* kind) {
-    // CodexAstraUlt: Only repeated progress is optional; every final report stays reliable.
+    // Only repeated progress is optional; every final report stays reliable.
     const auto delivery = std::strcmp(kind, "progress") == 0
                               ? Common::Log::Delivery::Diagnostic
                               : Common::Log::Delivery::Reliable;
-    // CodexAstraLocal TEST-ONLY LOG: Remove after descriptor reuse is qualified
+    // TEST-ONLY LOG: Remove after descriptor reuse is qualified
     // on hardware; these are work counts, not CPU time or speedup estimates.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
         "Uberhar image descriptors {}: texture_requests={} texture_hits={} texture_writes={} "
@@ -2096,8 +2094,8 @@ void PipelineCache::ReportUberharStats(const char* kind) {
         image_descriptor_reuse[0].requests, image_descriptor_reuse[0].hits,
         image_descriptor_reuse[0].writes, image_descriptor_reuse[1].requests,
         image_descriptor_reuse[1].hits, image_descriptor_reuse[1].writes);
-    // AstraPro: Existing five-second/final cadence; no per-draw strings.
-    // CodexAstraUlt Log Line: Replace AstraPro's blocking progress enqueue; totals stay reliable.
+    // Existing five-second/final cadence; no per-draw strings.
+    // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
              "Uberhar ready GPU vertices {}: schema=1 scope=renderer_lifetime requests={} selected={} dependency_misses={} "
              "deferred={} capped={} failed_draw_attempts={} key_mismatches={} pipelines={} "
@@ -2109,12 +2107,12 @@ void PipelineCache::ReportUberharStats(const char* kind) {
              ready_vertex_build_stats.builds.load(), ready_vertex_build_stats.driver_ns.load()/1e6,
              ready_vertex_build_stats.driver_max_ns.load()/1e6, ready_fragment_preflight_deferred);
 
-    // AstraEH: File presence at load and observed compatible reuse answer different
+    // File presence at load and observed compatible reuse answer different
     // questions. Fingerprint changes can produce present_files + cold_encountered.
     const u64 observed_hits = generic_module_hits.load() - cache_start_hits;
     const u64 observed_misses = generic_module_misses.load() - cache_start_misses;
     const bool disk_enabled = Settings::values.use_disk_shader_cache.GetValue();
-    // AstraEH Log Line: Existing progress cadence and final report, not per lookup.
+    // Log line: Existing progress cadence and final report, not per lookup.
     LOG_INFO(Render_Vulkan,
              "Uberhar cache use {}: schema=1 session={} title={:016X} start_state={} "
              "generic_reuse={} observed_hits={} observed_misses={} driver_load={} "
@@ -2123,7 +2121,7 @@ void PipelineCache::ReportUberharStats(const char* kind) {
              UberharCacheDiagnostics::ReuseState(disk_enabled, observed_hits, observed_misses),
              observed_hits, observed_misses, driver_cache_load, cache_start.enabled, disk_enabled);
     if (hybrid_tev) {
-        // AstraEH: Final reporting already drains this worker. Progress runs in
+        // Final reporting already drains this worker. Progress runs in
         // queue order and may describe fewer draws than renderer-thread records.
         if (std::strcmp(kind, "totals") == 0) {
             ReportTevPushStats(kind);
@@ -2131,8 +2129,8 @@ void PipelineCache::ReportUberharStats(const char* kind) {
             scheduler.Record([this](vk::CommandBuffer) { ReportTevPushStats("progress"); });
         }
         const auto& preparation = tev_preparation.Stats();
-        // AstraEH: Aggregate at the existing five-second/final cadence only.
-        // CodexAstraUlt Log Line: Replace AstraEH's blocking progress enqueue; totals stay reliable.
+        // Aggregate at the existing five-second/final cadence only.
+        // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
                  "Uberhar preparation {}: schema=1 scope=current_title requests={} hits={} "
                  "misses={} evictions={} invalidations={} capacity={} storage_bytes={} "
@@ -2142,7 +2140,7 @@ void PipelineCache::ReportUberharStats(const char* kind) {
                  preparation.evictions, preparation.invalidations, TevPreparationCache<>::Entries,
                  sizeof(tev_preparation), tev_prepare_hit_samples, tev_prepare_hit_ns,
                  tev_prepare_miss_samples, tev_prepare_miss_ns);
-        // AstraEH Log Line: Existing bounded progress cadence; files never contain guest shader
+        // Log line: Existing bounded progress cadence; files never contain guest shader
         // code.
         LOG_INFO(Render_Vulkan,
                  "Uberhar generic modules {}: hits={} misses={} rejected={} write_failures={} "
@@ -2152,7 +2150,7 @@ void PipelineCache::ReportUberharStats(const char* kind) {
                  Settings::values.disable_spirv_optimizer.GetValue());
     }
     if (Settings::values.uberhar_test_mode.GetValue() != Settings::UberharTestMode::Custom) {
-        // CodexAstraLocal TEST-ONLY LOG: Describe allowed routes without labeling Native's
+        // TEST-ONLY LOG: Describe allowed routes without labeling Native's
         // ordinary-HW experiment CPU-only. Actual enqueue counts live in the rasterizer log.
         // Remove the experimental route labels after the hardware-placement comparison.
         const bool ready_gpu_allowed = allow_ready_gpu_vertices &&
@@ -2160,11 +2158,11 @@ void PipelineCache::ReportUberharStats(const char* kind) {
         const char* vertex_engine = Settings::values.use_hw_shader.GetValue()
             ? (ready_gpu_allowed ? "cpu_and_ready_and_ordinary_gpu" : "cpu_and_ordinary_gpu")
             : (ready_gpu_allowed ? "cpu_and_ready_gpu" : "cpu");
-        // AstraEH: Foreground generic waits must not disappear from measured stutter.
-        // AstraPro: CPU and optional GPU vertices may share these fragment-route counts.
-        // CodexAstraLocal: Include the new exclusive CPU-specialized route in this
+        // Foreground generic waits must not disappear from measured stutter.
+        // CPU and optional GPU vertices may share these fragment-route counts.
+        // Include the new exclusive CPU-specialized route in this
         // same aggregate; the four draw counts close without a separate-log join.
-        // CodexAstraUlt Log Line: Replace AstraEH's blocking progress enqueue; totals stay reliable.
+        // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
                  "Uberhar virtual native {}: generic_draws={} recovery_draws={} generic_waits={} "
                  "generic_wait_ms={:.3f} generic_max_wait_ms={:.3f} vertex_engine={} "
@@ -2175,12 +2173,12 @@ void PipelineCache::ReportUberharStats(const char* kind) {
                  ready_cpu_selected);
     }
     if (allow_static_cpu_tev && ready_vertex_worker) {
-        // CodexAstraLocal: State/lit metadata is producer-owned even while a worker
+        // State/lit metadata is producer-owned even while a worker
         // destroys the unique_ptr. Snapshot at reporting time to include admissions
         // since the last swap without adding per-draw census work.
         std::array<u64, 7> ownership{};
         ready_cpu_bank_lighting = {};
-        // CodexAstraLocal TEST-ONLY LOG: Remove after bounded long-session admission
+        // TEST-ONLY LOG: Remove after bounded long-session admission
     // and driver-policy qualification; lifetime attempts no longer freeze demand.
     if (ready_cpu_bank) LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
         "Uberhar optional admission {}: schema=1 lifetime_attempts={} shared_credit={} "
@@ -2197,7 +2195,7 @@ void PipelineCache::ReportUberharStats(const char* kind) {
                     ++ready_cpu_bank_lighting[slot.lit];
             }
             const auto& adaptation = ready_cpu_bank->stats;
-            // CodexAstraLocal Log Line: Counts show bounded reuse and fallback,
+            // Log line: Counts show bounded reuse and fallback,
             // never GPU duration, guest frames or an opaque-driver memory ceiling.
             LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
                 "Uberhar adaptive CPU PSOs {}: schema=1 scope=current_title swap={} "
@@ -2219,7 +2217,7 @@ void PipelineCache::ReportUberharStats(const char* kind) {
                 ready_cpu_bank->Owned(0), ready_cpu_bank->Owned(1),
                 ready_cpu_bank->Attempts(0), ready_cpu_bank->Attempts(1),
                 ready_cpu_bank->Capacity(0), ready_cpu_bank->Capacity(1));
-            // CodexAstraLocal Log Line: Final-only, the most recent 80 attempted keys,
+            // Log line: Final-only, the most recent 80 attempted keys,
             // including failed/retired owners. The observation hash is a bucket,
             // not actor identity or a replacement for exact key equality.
             if (std::strcmp(kind, "totals") == 0) {
@@ -2240,7 +2238,7 @@ void PipelineCache::ReportUberharStats(const char* kind) {
                 });
             }
         }
-        // CodexAstraLocal Log Line: Existing bounded progress/final cadence only;
+        // Log line: Existing bounded progress/final cadence only;
         // counts are draw/admission coverage, never GPU cost or a byte budget.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
             "Uberhar ready CPU fragments {}: schema=1 requests={} selected={} dependencies={} "
@@ -2257,11 +2255,11 @@ void PipelineCache::ReportUberharStats(const char* kind) {
             ready_cpu_bank_lighting[0], ready_cpu_bank_lighting[1],
             ready_cpu_static_selected, ready_cpu_full_selected);
     }
-    // AstraEH Log Line: One exclusive route-reason summary at the existing cadence.
+    // Log line: One exclusive route-reason summary at the existing cadence.
     // Counts describe draw-path choices, never GPU cost or lost visuals.
     if (Settings::values.uberhar_test_mode.GetValue() != Settings::UberharTestMode::Custom) {
-        // AstraPro: GPU transport bypass is not unsupported-fragment recovery.
-        // CodexAstraUlt Log Line: Replace AstraPro's blocking progress enqueue; totals stay reliable.
+        // GPU transport bypass is not unsupported-fragment recovery.
+        // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
                  "Uberhar recovery reasons {}: schema=1 spirv_incompatible={} shadow2d={} "
                  "gas_fog={} custom_user={} light_count={} lighting_lut={} add_signed={} "
@@ -2276,7 +2274,7 @@ void PipelineCache::ReportUberharStats(const char* kind) {
                  virtual_recovery_reasons[9], virtual_recovery_reasons[10],
                  tev_transport_prepared, tev_transport_skipped, tev_transport_bypassed_gpu,
                  tev_transport_bypassed_cpu);
-        // CodexAstraLocal TEST-ONLY LOG: Existing bounded report cadence counts
+        // TEST-ONLY LOG: Existing bounded report cadence counts
         // actual reuse, not estimated speed. Remove after owner qualification of
         // lazy transport and exact reuse; retain the production preparation path.
         const auto& transport = dynamic_tev_preparation.Stats();
@@ -2284,14 +2282,14 @@ void PipelineCache::ReportUberharStats(const char* kind) {
                  "Uberhar fragment preparation {}: schema=1 requests={} reuse={} builds={}",
                  kind, transport.requests, transport.hits, transport.builds);
     }
-    // AstraEH: Cumulative buckets at the existing cadence; build time and wait time overlap.
+    // Cumulative buckets at the existing cadence; build time and wait time overlap.
     if (hybrid_tev) {
         for (std::size_t i = 0; i < phase_waits.size(); ++i) {
             const auto& wait = phase_waits[i];
             const auto builds = phase_builds[i].load(std::memory_order_relaxed);
             if (!wait.count && !builds)
                 continue;
-            // AstraEH Log Line: At most five phase summaries per normal progress/final report.
+            // Log line: At most five phase summaries per normal progress/final report.
             LOG_INFO(Render_Vulkan,
                      "Uberhar compile phase {}: phase={} generic_waits={} "
                      "generic_wait_ms={:.3f} generic_max_ms={:.3f} "
@@ -2302,16 +2300,16 @@ void PipelineCache::ReportUberharStats(const char* kind) {
         }
         const auto& loop = tev_loop_histogram;
         const auto& active = tev_active_histogram;
-        // AstraEH: Seven fixed bins each (0..6), all selected Native generic draws.
-        // CodexAstraUlt Log Line: Replace AstraEH's blocking progress enqueue; totals stay reliable.
+        // Seven fixed bins each (0..6), all selected Native generic draws.
+        // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
                  "Uberhar TEV plan {}: loop_stages=[{},{},{},{},{},{},{}] "
                  "active_stages=[{},{},{},{},{},{},{}] weighting=draws",
                  kind, loop[0], loop[1], loop[2], loop[3], loop[4], loop[5], loop[6], active[0],
                  active[1], active[2], active[3], active[4], active[5], active[6]);
     }
-    // AstraEH: bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
-    // CodexAstraUlt Log Line: Replace AstraEH's blocking progress enqueue; totals stay reliable.
+    // bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
+    // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
         "Uberhar {}: draws={} specialized_pending={} fallback_draws={} "
         "fallback_warming={} fallback_unavailable={} skipped={} families={} fallback_pipelines={} "
@@ -2328,10 +2326,10 @@ void PipelineCache::ReportUberharStats(const char* kind) {
         fallback_shader_ns.load() / 1000000.0, fallback_driver_ns.load() / 1000000.0,
         first_ready_waits.load(), late_fallback_draws.load(),
         fallback_job_queue_ns.load() / 1000000.0, fallback_failures.load());
-    // AstraEH: These overlapping worker totals identify the bottleneck; they are not
+    // These overlapping worker totals identify the bottleneck; they are not
     // additional scheduler stall time. Progress reads may straddle a build completion.
     const auto report_builds = [kind](const char* path, const PipelineBuildStats& stats) {
-        // AstraEH Log Line: bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
+        // Log line: bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
         LOG_INFO(Render_Vulkan,
                  "Uberhar build {}: path={} builds={} queue_ms={:.3f} vs_wait_ms={:.3f} "
                  "fs_wait_ms={:.3f} gs_wait_ms={:.3f} driver_ms={:.3f} driver_max_ms={:.3f} "
@@ -2344,19 +2342,19 @@ void PipelineCache::ReportUberharStats(const char* kind) {
     };
     if (hybrid_tev) {
         const auto histogram = wait_diagnostics.Histogram();
-        // AstraEH: one aggregate covers every wait, including late-session events.
-        // CodexAstraUlt Log Line: Replace AstraEH's blocking progress enqueue; totals stay reliable.
+        // one aggregate covers every wait, including late-session events.
+        // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
                  "Uberhar wait histogram {}: lt1ms={} lt16_667ms={} lt50ms={} lt100ms={} "
                  "lt250ms={} lt500ms={} lt1000ms={} ge1000ms={}",
                  kind, histogram[0], histogram[1], histogram[2], histogram[3], histogram[4],
                  histogram[5], histogram[6], histogram[7]);
         if (std::string_view{kind} == "totals") {
-            // AstraEH: At shutdown all command/compiler workers have drained.
+            // At shutdown all command/compiler workers have drained.
             for (const auto& event : wait_diagnostics.Worst()) {
                 if (event.elapsed_ns == 0)
                     continue;
-                // AstraEH Log Line: at most eight worst waits per renderer shutdown.
+                // Log line: at most eight worst waits per renderer shutdown.
                 LOG_INFO(
                     Render_Vulkan,
                     "Uberhar worst wait: start_ms={:.3f} draw={} wait_ms={:.3f} "
@@ -2371,8 +2369,8 @@ void PipelineCache::ReportUberharStats(const char* kind) {
         const auto& admission = cpu_bridge_admission;
         const auto& topology = cpu_bridge_topology;
         const auto& selected = cpu_bridge_selected_topology;
-        // AstraEH: bounded coverage reasons; all are observations, not unique programs.
-        // CodexAstraUlt Log Line: Replace AstraEH's blocking progress enqueue; totals stay reliable.
+        // bounded coverage reasons; all are observations, not unique programs.
+        // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
                  "Uberhar bridge coverage {}: eligible={} too_small={} input_limit={} "
                  "incomplete_list={} output_limit={} unsupported_topology={} "
@@ -2381,8 +2379,8 @@ void PipelineCache::ReportUberharStats(const char* kind) {
                  kind, admission[0], admission[1], admission[2], admission[3], admission[4],
                  admission[5], topology[0], topology[1], topology[2], topology[3], topology[4],
                  selected[0], selected[1], selected[2], selected[3]);
-        // AstraEH: aggregate bridge utility and CPU cost; no per-draw output.
-        // CodexAstraUlt Log Line: Replace AstraEH's blocking progress enqueue; totals stay reliable.
+        // aggregate bridge utility and CPU cost; no per-draw output.
+        // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
             "Uberhar CPU bridge {}: pending={} selected={} warming={} ineligible_draws={} draws={} "
             "mismatches={} batches={} vertices={} cpu_ms={:.3f} cpu_max_ms={:.3f}",
@@ -2392,15 +2390,15 @@ void PipelineCache::ReportUberharStats(const char* kind) {
         if (curr_disk_cache) {
             curr_disk_cache->ReportUberharStats(kind);
         }
-        // CodexAstraLocal: Reuse the existing aggregate format for optional CPU driver
+        // Reuse the existing aggregate format for optional CPU driver
         // work; it overlaps rendering and is not a foreground stall measurement.
         report_builds("cpu_fragment_ready", ready_cpu_build_stats);
         report_builds("specialized", specialized_build_stats);
         report_builds("fallback_compact", fallback_build_stats);
-        // AstraEH: Capped counts are lower bounds. Fixed-state counts describe raw
+        // Capped counts are lower bounds. Fixed-state counts describe raw
         // candidates even when a device can make some of those states dynamic.
-        // AstraEH: bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
-        // CodexAstraUlt Log Line: Replace AstraEH's blocking progress enqueue; totals stay reliable.
+        // bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
+        // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
             "Uberhar variant census {}: scope=current_title_candidates raw_families={} "
             "canonical_families={} raw_pipelines={} canonical_pipelines={} vertex_programs={} "
@@ -2417,7 +2415,7 @@ void PipelineCache::ReportUberharStats(const char* kind) {
             tev_candidate_keys[12].size(), tev_candidate_keys[13].size(),
             tev_candidate_keys[14].size(), tev_candidate_keys[15].size(), tev_light_counts_mask,
             GLSL::DynamicTevAbiVersion, tev_census_capped);
-        // AstraEH: Unused means not selected by the scheduler as of this snapshot,
+        // Unused means not selected by the scheduler as of this snapshot,
         // not permanently useless. Only completed builds contribute driver time.
         u64 used = 0;
         u64 unused = 0;
@@ -2433,8 +2431,8 @@ void PipelineCache::ReportUberharStats(const char* kind) {
                 unused_driver_ns += pipeline->DriverBuildNs();
             }
         }
-        // AstraEH: bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
-        // CodexAstraUlt Log Line: Replace AstraEH's blocking progress enqueue; totals stay reliable.
+        // bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
+        // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
                  "Uberhar fallback utility {}: used_pipelines={} unused_pipelines={} "
                  "unused_driver_ms={:.3f}",

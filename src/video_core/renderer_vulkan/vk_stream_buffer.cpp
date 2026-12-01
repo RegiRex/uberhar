@@ -7,7 +7,7 @@
 // Refer to the license.txt file included.
 
 #include <algorithm>
-#include <cstring> // CodexAstraLocal: Bounded read-only upload snapshot.
+#include <cstring> // Bounded read-only upload snapshot.
 #include <limits>
 #include "common/alignment.h"
 #include "common/assert.h"
@@ -97,7 +97,7 @@ constexpr u64 WATCHES_RESERVE_CHUNK = 0x1000;
 
 } // Anonymous namespace
 
-// CodexAstraLocal: A queued upload may outlive ring bookkeeping after a canceled
+// A queued upload may outlive ring bookkeeping after a canceled
 // command. Retain the actual mapping, buffer and memory as one allocation. The
 // Instance/device must outlive scheduler drainage, as in ordinary renderer teardown.
 class StreamBuffer::Allocation final {
@@ -120,7 +120,7 @@ public:
     u64 bytes;
 };
 
-// CodexAstraLocal: Publish exactly once on the ordered recording thread, before
+// Publish exactly once on the ordered recording thread, before
 // that draw's eventual queue submission provides host-to-device visibility.
 // A malformed payload returns failure for the caller's terminal error channel.
 bool StreamBuffer::DeferredUpload::Publish(std::span<const u8> source) const noexcept {
@@ -139,7 +139,7 @@ StreamBuffer::StreamBuffer(const Instance& instance_, Scheduler& scheduler_,
                            vk::BufferUsageFlags usage_, u64 size, BufferType type_)
     : instance{instance_}, scheduler{scheduler_}, device{instance.GetDevice()},
       stream_buffer_size{size}, usage{usage_}, type{type_} {
-    // CodexAstraUlt: Replace unguarded construction: a failed watch allocation
+    // Replace unguarded construction: a failed watch allocation
     // or non-Vulkan exception after buffer creation does not run our destructor.
     // Release partial raw ownership before preserving the original exception.
     try {
@@ -153,13 +153,13 @@ StreamBuffer::StreamBuffer(const Instance& instance_, Scheduler& scheduler_,
 }
 
 StreamBuffer::~StreamBuffer() {
-    // CodexAstraUlt: Share complete teardown with partial-attempt recovery so
+    // Share complete teardown with partial-attempt recovery so
     // raw Vulkan allocations have exactly one release and accounting decrement.
     DestroyBuffers();
 }
 
 void StreamBuffer::DestroyBuffers() noexcept {
-    // CodexAstraLocal: Complete allocations have shared ownership; raw handles
+    // Complete allocations have shared ownership; raw handles
     // below are aliases. Partial creation still follows the original cleanup.
     if (allocation) {
         allocation.reset();
@@ -186,7 +186,7 @@ void StreamBuffer::DestroyBuffers() noexcept {
 }
 
 std::tuple<u8*, u32, bool> StreamBuffer::Map(u32 size, u64 alignment) {
-    // CodexAstraLocal: Any new map invalidates previous deferred reservations.
+    // Any new map invalidates previous deferred reservations.
     if (mapping_generation != std::numeric_limits<u64>::max())
         ++mapping_generation;
     if (!is_coherent && type == BufferType::Stream) {
@@ -202,7 +202,7 @@ std::tuple<u8*, u32, bool> StreamBuffer::Map(u32 size, u64 alignment) {
 
     bool invalidate{false};
     if (offset + size > stream_buffer_size) {
-        // CodexAstraLocal: Clean UBO/LUT offsets may have outlived their upload
+        // Clean UBO/LUT offsets may have outlived their upload
         // watches. Complete their last actual draw before exposing reused bytes;
         // non-wrapping maps keep the original per-range waiting behavior.
         if (last_draw_use_tick) {
@@ -228,7 +228,7 @@ std::tuple<u8*, u32, bool> StreamBuffer::Map(u32 size, u64 alignment) {
 }
 
 void StreamBuffer::Commit(u32 size) {
-    // CodexAstraLocal: An ordinary commit also consumes a deferred reservation.
+    // An ordinary commit also consumes a deferred reservation.
     if (mapping_generation != std::numeric_limits<u64>::max())
         ++mapping_generation;
     if (!is_coherent && type == BufferType::Stream) {
@@ -261,13 +261,13 @@ void StreamBuffer::Commit(u32 size) {
     watch.tick = scheduler.CurrentTick();
 }
 
-// CodexAstraLocal: Called only by the owner after a real draw is queued. This
+// Called only by the owner after a real draw is queued. This
 // records lifetime without copying data, adding a watch or waiting per draw.
 void StreamBuffer::MarkDrawUse() noexcept {
     last_draw_use_tick = scheduler.CurrentTick();
 }
 
-// CodexAstraLocal: Coherence is an observed allocation property, not a device
+// Coherence is an observed allocation property, not a device
 // name or requested flag. No implicit flush may race a later deferred write.
 bool StreamBuffer::CanDeferUpload() const noexcept {
     return is_coherent && type == BufferType::Stream && allocation && mapped &&
@@ -276,7 +276,7 @@ bool StreamBuffer::CanDeferUpload() const noexcept {
 
 std::optional<StreamBuffer::DeferredMapping> StreamBuffer::MapDeferredUpload(u32 size,
                                                                            u64 alignment) {
-    // CodexAstraLocal: Reject unsupported/empty reservations before ring state
+    // Reject unsupported/empty reservations before ring state
     // changes. Ordinary Map retains its existing capacity/wait behavior.
     if (!CanDeferUpload() || size == 0 || size > stream_buffer_size)
         return std::nullopt;
@@ -288,7 +288,7 @@ std::optional<StreamBuffer::DeferredMapping> StreamBuffer::MapDeferredUpload(u32
 
 std::optional<StreamBuffer::DeferredUpload> StreamBuffer::CommitDeferredUpload(
     const DeferredMapping& reservation) {
-    // CodexAstraLocal: Refuse before modifying the ordinary cursor on an invalid
+    // Refuse before modifying the ordinary cursor on an invalid
     // or stale reservation. Caller permits no intervening geometry Map/Commit.
     const u32 size = reservation.size;
     if (!CanDeferUpload() || reservation.owner != this ||
@@ -302,7 +302,7 @@ std::optional<StreamBuffer::DeferredUpload> StreamBuffer::CommitDeferredUpload(
     return upload;
 }
 
-// CodexAstraLocal: Only the current coherent reservation is sealable; every
+// Only the current coherent reservation is sealable; every
 // subsequent Map/Commit invalidates the generation before any recorder can use it.
 std::optional<StreamBuffer::DeferredMapping> StreamBuffer::SnapshotDeferredMapping(u32 size) const noexcept {
     if (!CanDeferUpload() || !size || size > mapped_size || offset > stream_buffer_size ||
@@ -313,7 +313,7 @@ std::optional<StreamBuffer::DeferredMapping> StreamBuffer::SnapshotDeferredMappi
 
 bool StreamBuffer::CopyHostWrittenBytes(u64 read_offset,
                                        std::span<u8> destination) const noexcept {
-    // CodexAstraLocal: Download memory has different visibility requirements;
+    // Download memory has different visibility requirements;
     // this accessor witnesses only host-written bytes, not device readback.
     if (!mapped || type == BufferType::Download || read_offset > stream_buffer_size ||
         destination.size() > stream_buffer_size - read_offset)
@@ -374,7 +374,7 @@ void StreamBuffer::CreateBuffers(u64 preferred_size) {
                     .memoryTypeIndex = preferred_type,
                 });
             }
-            // CodexAstraUlt: Record successful ownership before bind/map can fail;
+            // Record successful ownership before bind/map can fail;
             // updates happen only on allocation/free, never on per-draw ring use.
             allocation_bytes = requirements.memoryRequirements.size;
             instance.RecordRawStreamAllocation(allocation_bytes);
@@ -399,13 +399,13 @@ void StreamBuffer::CreateBuffers(u64 preferred_size) {
                               vk::to_string(mem_type.propertyFlags));
             }
 
-            // CodexAstraLocal: Transfer complete resources only after every
+            // Transfer complete resources only after every
             // creation step succeeds. Allocation failure retains raw cleanup.
             allocation = std::make_shared<Allocation>(instance, device, buffer, memory,
                                                        mapped, allocation_bytes);
             return;
         } catch (const vk::SystemError& err) {
-            // CodexAstraUlt: Replace inherited buffer-only retry cleanup, which
+            // Replace inherited buffer-only retry cleanup, which
             // leaked successful memory allocations when bind/map failed. Unmap
             // when needed, destroy the buffer before freeing memory, then retain
             // the same halving policy for the next attempt.

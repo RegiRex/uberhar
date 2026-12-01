@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraUlt: Observe one device through an already-running local ADB server.
+"""Observe one device through an already-running local ADB server.
 
 No server start/restart, pairing, TCP device connection, APK installation or game launch.
 Only adb version and fixed read-only device requests are permitted by this probe.
@@ -15,31 +15,31 @@ import sys
 import time
 from pathlib import Path
 
-# CodexAstraLocal: Fix the package and socket-output ceiling independently of
+# Fix the package and socket-output ceiling independently of
 # caller input; serial syntax validation prevents transport-service injection.
 PACKAGE = "org.uberhar.uberhar_emu"
 MAX_OUTPUT = 128 * 1024
 SERIAL = re.compile(r"[A-Za-z0-9._:-]{1,256}\Z")
 
 
-# CodexAstraLocal: Structured failure categories keep raw service output and
+# Structured failure categories keep raw service output and
 # host exception details out of the readiness report.
 class ProbeError(Exception):
-    # CodexAstraUlt: Errors expose categories, never raw command output or exception text.
+    # Errors expose categories, never raw command output or exception text.
     def __init__(self, code):
         self.code = code
 
 
-# CodexAstraLocal: Use the existing loopback server directly so observation does
+# Use the existing loopback server directly so observation does
 # not start, restart or replace its daemon or establish a new remote connection.
 class LocalAdb:
-    """CodexAstraUlt: Minimal read-only smart-socket client; loopback only, no daemon lifecycle."""
+    """Minimal read-only smart-socket client; loopback only, no daemon lifecycle."""
 
     def __init__(self, timeout=5.0, port=5037):
         self.timeout = timeout
         self.port = port
 
-    # CodexAstraLocal: Exact-length protocol reads share one query deadline;
+    # Exact-length protocol reads share one query deadline;
     # a stalled or truncated response cannot hold the caller indefinitely.
     def _receive(self, connection, count, deadline):
         result = bytearray()
@@ -54,17 +54,17 @@ class LocalAdb:
             result.extend(part)
         return bytes(result)
 
-    # CodexAstraLocal: Send the smart-socket service frame and require acceptance
+    # Send the smart-socket service frame and require acceptance
     # before consuming data; server rejection payloads remain private.
     def _request(self, connection, service, deadline):
         data = service.encode("ascii")
         connection.settimeout(max(0.001, deadline - time.monotonic()))
         connection.sendall(f"{len(data):04x}".encode("ascii") + data)
-        # CodexAstraUlt: Suppress FAIL payloads, which can contain host/device details.
+        # Suppress FAIL payloads, which can contain host/device details.
         if self._receive(connection, 4, deadline) != b"OKAY":
             raise ProbeError("adb_request_rejected")
 
-    # CodexAstraLocal: Scope every query to one connection and selected transport.
+    # Scope every query to one connection and selected transport.
     # Both length-prefixed listings and EOF-terminated shell replies have byte caps.
     def _query(self, service, serial=None):
         deadline = time.monotonic() + self.timeout
@@ -81,7 +81,7 @@ class LocalAdb:
                     if length > MAX_OUTPUT:
                         raise ProbeError("output_limit")
                     return self._receive(connection, length, deadline).decode("utf-8", "replace")
-                # CodexAstraUlt: Shell replies end at EOF; cap bytes and total elapsed time.
+                # Shell replies end at EOF; cap bytes and total elapsed time.
                 result = bytearray()
                 while True:
                     remaining = deadline - time.monotonic()
@@ -101,13 +101,13 @@ class LocalAdb:
         except OSError:
             raise ProbeError("local_adb_io_error") from None
 
-    # CodexAstraLocal: List first, then expose only fixed metadata services; no
+    # List first, then expose only fixed metadata services; no
     # caller-supplied shell body is accepted by these production entry points.
     def devices(self):
         return self._query("host:devices-l")
 
     def property(self, serial, name):
-        # CodexAstraUlt: Fixed allowlist prevents user-controlled remote shell commands.
+        # Fixed allowlist prevents user-controlled remote shell commands.
         if name not in ("ro.product.manufacturer", "ro.product.model", "ro.build.version.sdk"):
             raise ProbeError("unsupported_query")
         return self._query("shell:getprop " + name, serial)
@@ -119,17 +119,17 @@ class LocalAdb:
         return self._query("shell:dumpsys package " + PACKAGE, serial)
 
 
-# CodexAstraLocal: Restrict retained field values even when the bounded raw
+# Restrict retained field values even when the bounded raw
 # response contains unrelated detail or terminal control characters.
 def safe_value(value):
-    # CodexAstraUlt: JSON contains only short printable metadata, never full dumpsys output.
+    # JSON contains only short printable metadata, never full dumpsys output.
     value = value.strip()
     if not value or len(value) > 128 or any(not character.isprintable() for character in value):
         raise ProbeError("invalid_metadata")
     return value
 
 
-# CodexAstraLocal: "ready" confirms one authorized transport and readable package
+# "ready" confirms one authorized transport and readable package
 # metadata. The caller still identifies the intended Thor and verifies signing,
 # effective game settings and scene control before claiming test readiness.
 def probe(serial=None, timeout=5.0, client=None):
@@ -138,12 +138,12 @@ def probe(serial=None, timeout=5.0, client=None):
     try:
         if serial is not None and not SERIAL.fullmatch(serial):
             raise ProbeError("invalid_serial")
-        # CodexAstraLocal: Check the installed tool's version under a subprocess
+        # Check the installed tool's version under a subprocess
         # timeout, then use the socket client for all device observations.
         adb = shutil.which("adb")
         if not adb:
             raise ProbeError("adb_not_on_path")
-        # CodexAstraUlt: Version does not contact/start the daemon. Device operations below
+        # Version does not contact/start the daemon. Device operations below
         # use read-only socket services so adb cannot implicitly restart a mismatched server.
         try:
             result = subprocess.run([adb, "version"], capture_output=True, timeout=timeout,
@@ -157,7 +157,7 @@ def probe(serial=None, timeout=5.0, client=None):
             raise ProbeError("adb_version_failed")
         report["adb_version"] = version.group(1).decode("ascii")
         client = client or LocalAdb(timeout)
-        # CodexAstraLocal: Validate listing identities and normalize states before
+        # Validate listing identities and normalize states before
         # choosing a device; ambiguous lists require an explicit matching serial.
         devices = []
         for line in client.devices().splitlines():
@@ -183,13 +183,13 @@ def probe(serial=None, timeout=5.0, client=None):
             if len(matches) != 1:
                 raise ProbeError("serial_not_found")
             selected = matches[0]
-        # CodexAstraLocal: Retain the selected identity but open no device queries
+        # Retain the selected identity but open no device queries
         # until the existing server reports this transport as authorized/online.
         report["selected_serial"] = selected["serial"]
         if selected["state"] != "device":
             raise ProbeError("device_" + selected["state"])
         serial = selected["serial"]
-        # CodexAstraLocal: Manufacturer/model/API help the operator identify the
+        # Manufacturer/model/API help the operator identify the
         # intended Thor; they do not silently select another device or grant access.
         report["manufacturer"] = safe_value(client.property(serial, "ro.product.manufacturer"))
         report["model"] = safe_value(client.property(serial, "ro.product.model"))
@@ -197,7 +197,7 @@ def probe(serial=None, timeout=5.0, client=None):
         if not api.isascii() or not api.isdecimal() or len(api) > 3:
             raise ProbeError("invalid_metadata")
         report["android_api"] = int(api)
-        # CodexAstraLocal: Confirm an exact installed package before reading its
+        # Confirm an exact installed package before reading its
         # version fields; retain extracted metadata, never the full package dump.
         packages = client.package_list(serial).splitlines()
         installed = "package:" + PACKAGE in (line.strip() for line in packages)
@@ -217,7 +217,7 @@ def probe(serial=None, timeout=5.0, client=None):
     return report
 
 
-# CodexAstraLocal: The CLI bounds each query timeout and optionally creates one
+# The CLI bounds each query timeout and optionally creates one
 # local report exclusively. A persistence error returns failure without replacing
 # existing evidence or changing device state.
 def main():
@@ -232,7 +232,7 @@ def main():
     text = json.dumps(report, indent=2, ensure_ascii=True) + "\n"
     if args.output:
         try:
-            # CodexAstraUlt: Only this explicitly requested local file is written; never overwrite.
+            # Only this explicitly requested local file is written; never overwrite.
             with args.output.open("x", encoding="utf-8") as target:
                 target.write(text)
         except OSError:
@@ -242,7 +242,7 @@ def main():
     return 0 if report["status"] == "ready" and not report.get("report_write_error") else 1
 
 
-# CodexAstraLocal: Importing this module exposes the probe without contacting ADB;
+# Importing this module exposes the probe without contacting ADB;
 # only explicit script execution invokes the operator-facing command.
 if __name__ == "__main__":
     sys.exit(main())

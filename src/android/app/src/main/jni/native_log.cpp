@@ -4,16 +4,16 @@
 #include <common/logging/log.h>
 #include <jni.h>
 #include "android_common/android_common.h"
-#include "common/logging/backend.h" // AstraEH: Snapshot logs after queued messages are flushed.
+#include "common/logging/backend.h" // Snapshot logs after queued messages are flushed.
 
 extern "C" {
 
-// AstraEH: Called by the Android export worker, never by the UI or native logging thread.
+// Called by the Android export worker, never by the UI or native logging thread.
 jboolean Java_org_citra_citra_1emu_utils_Log_flush(JNIEnv*, jobject) {
     return Common::Log::Flush();
 }
 
-// AstraEH: Surface primary writer failures without adding another writer.
+// Surface primary writer failures without adding another writer.
 jboolean Java_org_citra_citra_1emu_utils_Log_fileHealthy(JNIEnv*, jobject) {
     return Common::Log::FileHealthy();
 }

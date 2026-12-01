@@ -12,10 +12,6 @@
 #include "memory"
 #include "sstream"
 
-#ifdef _WIN32
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#else
 #include <cerrno>
 #include <arpa/inet.h>
 #include <fcntl.h>
@@ -27,22 +23,10 @@
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <unistd.h>
-#endif
 
-#ifdef _WIN32
-#define WSAEAGAIN WSAEWOULDBLOCK
-#define WSAEMULTIHOP -1 // Invalid dummy value
-#define ERRNO(x) WSA##x
-#define GET_ERRNO WSAGetLastError()
-#define poll(x, y, z) WSAPoll(x, y, z);
-#define SHUT_RD SD_RECEIVE
-#define SHUT_WR SD_SEND
-#define SHUT_RDWR SD_BOTH
-#else
 #define ERRNO(x) x
 #define GET_ERRNO errno
 #define closesocket(x) close(x)
-#endif
 
 namespace Network::ArticBase {
 
@@ -145,12 +129,7 @@ void Client::UDPStream::Handle() {
 
     // Limit receive buffer so that packets don't get qeued and are dropped instead.
     // macOS requires larger UDP buffer sizes for reliable operation
-#ifdef __APPLE__
-    const int min_macos_buffer_size = 8192; // 8KB minimum for macOS
-    int effective_buffer_size = std::max(static_cast<int>(buffer_size), min_macos_buffer_size);
-#else
     int effective_buffer_size = static_cast<int>(buffer_size);
-#endif
 
     if (::setsockopt(main_socket, SOL_SOCKET, SO_RCVBUF,
                      reinterpret_cast<char*>(&effective_buffer_size),
@@ -541,11 +520,6 @@ bool Client::ConnectWithTimeout(SocketHolder sockFD, void* server_addr, size_t s
         tv.tv_sec = timeout_seconds;
         tv.tv_usec = 0;
         int select_res = ::select(static_cast<int>(sockFD + 1), NULL, &fdset, NULL, &tv);
-#ifdef _WIN32
-        if (select_res == 0) {
-            return false;
-        }
-#else
         bool select_good = false;
         if (select_res == 1) {
             int so_error;
@@ -560,7 +534,6 @@ bool Client::ConnectWithTimeout(SocketHolder sockFD, void* server_addr, size_t s
         if (!select_good) {
             return false;
         }
-#endif // _WIN32
 
     } else if (res == -1) {
         return false;
@@ -570,13 +543,6 @@ bool Client::ConnectWithTimeout(SocketHolder sockFD, void* server_addr, size_t s
 
 bool Client::SetNonBlock(SocketHolder sockFD, bool nonBlocking) {
     bool blocking = !nonBlocking;
-#ifdef _WIN32
-    unsigned long nonblocking = (blocking) ? 0 : 1;
-    int ret = ioctlsocket(sockFD, FIONBIO, &nonblocking);
-    if (ret == -1) {
-        return false;
-    }
-#else
     int flags = ::fcntl(sockFD, F_GETFL, 0);
     if (flags == -1) {
         return false;
@@ -591,7 +557,6 @@ bool Client::SetNonBlock(SocketHolder sockFD, bool nonBlocking) {
     if (ret == -1) {
         return false;
     }
-#endif
     return true;
 }
 

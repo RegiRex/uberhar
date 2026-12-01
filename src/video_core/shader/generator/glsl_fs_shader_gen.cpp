@@ -14,7 +14,7 @@ using TextureType = Pica::TexturingRegs::TextureConfig::TextureType;
 
 constexpr static std::size_t RESERVE_SIZE = 8 * 1024 * 1024;
 
-// AstraEH: Compact exact powers of two, including the inherited zero result for
+// Compact exact powers of two, including the inherited zero result for
 // reserved PICA scale encodings. No floating-point approximation enters the ABI.
 static u32 EncodeLightingScale(float scale) {
     constexpr std::array scales{0.0f, 0.25f, 0.5f, 1.0f, 2.0f, 4.0f, 8.0f};
@@ -26,14 +26,14 @@ static u32 EncodeLightingScale(float scale) {
     return 7; // Unsupported synthetic/future scale; keep the specialized recovery path.
 }
 
-// AstraEH: One ordering for transport and validation; shader generation uses
+// One ordering for transport and validation; shader generation uses
 // matching explicit indices so changes cannot silently reorder the seven LUTs.
 static auto LightingLuts(const LightConfig& lighting) {
     return std::array{&lighting.lut_d0, &lighting.lut_d1, &lighting.lut_sp, &lighting.lut_fr,
                       &lighting.lut_rr, &lighting.lut_rg, &lighting.lut_rb};
 }
 
-// AstraEH: Route unvalidated shadow/custom-normal paths through the existing specialized renderer.
+// Route unvalidated shadow/custom-normal paths through the existing specialized renderer.
 DynamicTevSupport CheckDynamicTevSupport(const FSConfig& config, const UserConfig& user) {
     if (config.UsesSpirvIncompatibleConfig())
         return DynamicTevSupport::SpirvIncompatible;
@@ -43,9 +43,9 @@ DynamicTevSupport CheckDynamicTevSupport(const FSConfig& config, const UserConfi
         return DynamicTevSupport::GasFog;
     if (!user.IsCacheable())
         return DynamicTevSupport::CustomUser;
-    // AstraEH: Do not reinterpret unknown LUT inputs or non-hardware scale values.
+    // Do not reinterpret unknown LUT inputs or non-hardware scale values.
     if (config.lighting.enable) {
-        // AstraEH: The runtime loop supports exactly the eight physical slots.
+        // The runtime loop supports exactly the eight physical slots.
         if (config.lighting.src_num > 8) {
             return DynamicTevSupport::LightCount;
         }
@@ -57,7 +57,7 @@ DynamicTevSupport CheckDynamicTevSupport(const FSConfig& config, const UserConfi
         }
     }
     for (const TexturingRegs::TevStageConfig stage : config.texture.tev_stages) {
-        // AstraEH: AddSigned produces half-byte ties. Different compiler optimizations
+        // AddSigned produces half-byte ties. Different compiler optimizations
         // between dynamic and specialized expressions can round these ties in
         // opposite directions, with later stages amplifying the difference.
         // Keep it on the established path until that behavior is resolved.
@@ -70,24 +70,24 @@ DynamicTevSupport CheckDynamicTevSupport(const FSConfig& config, const UserConfi
     return DynamicTevSupport::Ready;
 }
 
-// AstraEH: Preserve the public boolean contract exactly; production obtains the
+// Preserve the public boolean contract exactly; production obtains the
 // same decision plus one reason without traversing the configuration twice.
 bool SupportsDynamicTev(const FSConfig& config, const UserConfig& user) {
     return CheckDynamicTevSupport(config, user) == DynamicTevSupport::Ready;
 }
 
-// CodexAstraLocal: This is a capability boundary, not a pixel-coverage estimate.
+// This is a capability boundary, not a pixel-coverage estimate.
 // Sampling reuses actual typed samplers and caller-provided quad coordinates;
 // the ordered merger separately owns shadow writes. Reserved procedural state,
 // gas and custom-shader domains remain refusals, never approximations or fallback.
-// CodexAstraLocal: Share the exact backwards dependency graph while retaining
+// Share the exact backwards dependency graph while retaining
 // this generator's stage-zero Previous remap. Full graphics GLSL and the
 // callable evaluator share this compile-time graph, not a runtime shader helper.
 static bool IsPassThroughTevStage(const Pica::TexturingRegs::TevStageConfig& stage);
 static Pica::TevLiveness::Plan ComputeTevPlan(const FSConfig& config) {
     std::array<TexturingRegs::TevStageConfig,6> stages;
     for (u32 i=0;i<6;++i) stages[i]=config.texture.tev_stages[i];
-    // CodexAstraLocal: This generated consumer skips an entire identity stage.
+    // This generated consumer skips an entire identity stage.
     // Stage zero then preserves initial zero; it never performs Previous->source3.
     // Software executes that stage, so keep this adjustment local to generated GLSL.
     if(IsPassThroughTevStage(stages[0])) {
@@ -144,7 +144,7 @@ ComputeFragmentSupport CheckComputeFragmentSupport(const FSConfig& config, const
         return ComputeFragmentSupport::TextureType;
     }
     if (config.proctex.enable) {
-        // CodexAstraLocal: Reuse every defined production procedural operation,
+        // Reuse every defined production procedural operation,
         // but refuse reserved selectors/empty tables before its logged default
         // branches could silently substitute a different texture calculation.
         const auto& proc = config.proctex;
@@ -250,7 +250,7 @@ layout (binding = 2, std140) uniform fs_data {
 };
 )";
 
-// AstraEH: Share fallback modules across raw register states that emit identical GLSL.
+// Share fallback modules across raw register states that emit identical GLSL.
 // Keep this out of FSConfig's transferable representation and the specialized path.
 // Applying the profile again in FragmentModule must leave these effective choices intact.
 FSConfig MakeDynamicTevFamilyConfig(const FSConfig& original, const Profile& profile,
@@ -260,7 +260,7 @@ FSConfig MakeDynamicTevFamilyConfig(const FSConfig& original, const Profile& pro
     config.texture.tev_stages = {};
     config.texture.combiner_buffer_input.Assign(0);
 
-    // AstraEH: Native blending and inactive logic requests do not alter this shader.
+    // Native blending and inactive logic requests do not alter this shader.
     // Active emulated operations remain part of the key; Vulkan pipeline blending
     // is independently keyed and must never be normalized by this function.
     auto& framebuffer = config.framebuffer;
@@ -274,7 +274,7 @@ FSConfig MakeDynamicTevFamilyConfig(const FSConfig& original, const Profile& pro
     normalize_blend(framebuffer.requested_rgb_blend);
     normalize_blend(framebuffer.requested_alpha_blend);
 
-    // AstraEH: The shader only distinguishes emulated border checks. Repeat,
+    // The shader only distinguishes emulated border checks. Repeat,
     // mirror and native border handling remain properties of the bound sampler.
     using Wrap = TexturingRegs::TextureConfig::WrapMode;
     for (std::size_t i = 0; i < config.texture.requested_wrap.size(); ++i) {
@@ -287,7 +287,7 @@ FSConfig MakeDynamicTevFamilyConfig(const FSConfig& original, const Profile& pro
     if (config.texture.fog_mode == TexturingRegs::FogMode::None) {
         config.texture.fog_flip.Assign(0);
     }
-    // AstraEH: These controls now live in the per-draw ABI, so one program covers
+    // These controls now live in the per-draw ABI, so one program covers
     // their combinations. Keep typed resources and lighting structure specialized.
     config.framebuffer.alpha_test_func.Assign(FramebufferRegs::CompareFunc::Always);
     config.framebuffer.scissor_test_mode.Assign(RasterizerRegs::ScissorMode::Disabled);
@@ -303,9 +303,9 @@ FSConfig MakeDynamicTevFamilyConfig(const FSConfig& original, const Profile& pro
         config.texture.texture0_type == TextureType::Disabled) {
         config.texture.texture0_type.Assign(TextureType::Texture2D);
     }
-    // AstraEH: LUT arithmetic choices and source slots are draw-uniform data.
-    // AstraEH: LUT enables/configuration support now travel in the same bytes.
-    // AstraEH: A compact ordered loop now also carries light count and per-slot
+    // LUT arithmetic choices and source slots are draw-uniform data.
+    // LUT enables/configuration support now travel in the same bytes.
+    // A compact ordered loop now also carries light count and per-slot
     // operations. Bump/global shadow structure and typed resources remain static.
     // Disabled runtime LUTs return before doing vector arithmetic or reading a table.
     auto& lighting = config.lighting;
@@ -328,26 +328,26 @@ FSConfig MakeDynamicTevFamilyConfig(const FSConfig& original, const Profile& pro
         }
     }
     if (lighting_key == LightingFamilyKey::Current) {
-        lighting.src_num.Assign(0); // AstraEH: Runtime count only; no static light expansion.
+        lighting.src_num.Assign(0); // Runtime count only; no static light expansion.
     }
     return config;
 }
 
-// AstraEH: Encode the original effective state, never a canonical family. Copying
+// Encode the original effective state, never a canonical family. Copying
 // this value into each scheduler command preserves the registers of that draw.
 DynamicTevState MakeDynamicTevState(const FSConfig& original, const Profile& profile) {
     auto config = original;
     config.ApplyProfile(profile);
     DynamicTevState state{};
     state.buffer_mask = config.texture.combiner_buffer_input.Value();
-    // AstraEH: Hoist invariant passthrough decoding out of every fragment. Keep
+    // Hoist invariant passthrough decoding out of every fragment. Keep
     // intermediate stages (and delayed buffer writes) in order, but no output
     // consumes the combiner buffer after the last non-passthrough stage.
     u32 stage_end = 0;
     for (u32 i = 0; i < state.stages.size(); ++i) {
         const auto& raw = config.texture.tev_stages[i];
         const TexturingRegs::TevStageConfig stage = raw;
-        // AstraEH: Determine passthrough from original registers before normalizing
+        // Determine passthrough from original registers before normalizing
         // operands. Stage 0 has the same inherited passthrough rule as later stages.
         if (!IsPassThroughTevStage(stage)) {
             state.buffer_mask |= 1U << (16 + i);
@@ -357,7 +357,7 @@ DynamicTevState MakeDynamicTevState(const FSConfig& original, const Profile& pro
         prepared.sources = raw.sources_raw;
         prepared.operations = raw.ops_raw;
         prepared.multipliers = stage.GetColorMultiplier() | (stage.GetAlphaMultiplier() << 16);
-        // AstraEH: Decode draw-constant swizzles once. Reserved color modifiers
+        // Decode draw-constant swizzles once. Reserved color modifiers
         // preserve the inherited constant-zero result, with no inversion applied.
         constexpr std::array<u32, 16> color_selectors{8, 9, 6,  7,  0, 1, 10, 10,
                                                       2, 3, 10, 10, 4, 5, 10, 10};
@@ -370,7 +370,7 @@ DynamicTevState MakeDynamicTevState(const FSConfig& original, const Profile& pro
             prepared.modifiers |= alpha_selectors[(raw.modifiers_raw >> alpha_shift) & 7U]
                                   << alpha_shift;
             if (i == 0) {
-                // AstraEH: Read replacements from the original third operands.
+                // Read replacements from the original third operands.
                 // Previous -> Previous stays Previous; never redirect recursively.
                 for (const u32 channel : {0U, 16U}) {
                     const u32 shift = channel + input * 4;
@@ -397,7 +397,7 @@ DynamicTevState MakeDynamicTevState(const FSConfig& original, const Profile& pro
     state.texture |= (config.texture.fog_mode == TexturingRegs::FogMode::Fog ? 1U : 0U) << 7;
     state.texture |= config.texture.fog_flip.Value() << 8;
     state.texture |= static_cast<u32>(config.texture.texture0_type.Value()) << 10;
-    // AstraEH: Snapshot original lighting before family reduction. Scheduler
+    // Snapshot original lighting before family reduction. Scheduler
     // commands already own the complete push-constant value for each draw.
     const auto luts = LightingLuts(config.lighting);
     using Sampler = LightingRegs::LightingSampler;
@@ -407,7 +407,7 @@ DynamicTevState MakeDynamicTevState(const FSConfig& original, const Profile& pro
                                   Sampler::ReflectBlue};
     for (u32 i = 0; i < luts.size(); ++i) {
         const auto& lut = *luts[i];
-        // AstraEH: Spotlight has no global enable register: the inherited path
+        // Spotlight has no global enable register: the inherited path
         // uses per-light enable plus configuration support, ignoring lut_sp.enable.
         const bool enabled = (i == 2 || lut.enable) && LightingRegs::IsLightingSamplerSupported(
                                                            config.lighting.config, samplers[i]);
@@ -425,7 +425,7 @@ DynamicTevState MakeDynamicTevState(const FSConfig& original, const Profile& pro
         const auto& light = config.lighting.lights[i];
         state.lighting_sources |= static_cast<u32>(light.num.Value()) << (i * 3);
         state.lighting_sources |= static_cast<u32>(light.two_sided_diffuse.Value()) << (24 + i);
-        // AstraEH: Pack only operation flags, preserving slot order and duplicates.
+        // Pack only operation flags, preserving slot order and duplicates.
         const u32 controls = static_cast<u32>(light.raw >> 3) & 127U;
         auto& word = i < 4 ? state.lighting_ops_lo : state.lighting_ops_hi;
         word |= controls << ((i % 4) * 7);
@@ -434,7 +434,7 @@ DynamicTevState MakeDynamicTevState(const FSConfig& original, const Profile& pro
     return state;
 }
 
-// CodexAstraLocal: Copy the entire prepared structural prefix for exact optional
+// Copy the entire prepared structural prefix for exact optional
 // ownership and equality; runtime values are neither baked nor normalized here.
 StaticTevPlan MakeStaticTevPlan(const DynamicTevState& state) {
     return {state.stages, state.buffer_mask};
@@ -445,18 +445,18 @@ FragmentModule::FragmentModule(const FSConfig& config_, const UserConfig& user_,
                                std::optional<StaticTevPlan> static_tev_, bool compute_evaluator_)
     : config{config_}, user{user_}, profile{profile_}, dynamic_tev{dynamic_tev_},
       static_tev{std::move(static_tev_)}, compute_evaluator{compute_evaluator_} {
-    // AstraEH: The interpreter uses Vulkan push constants; OpenGL retains specialized generation.
+    // The interpreter uses Vulkan push constants; OpenGL retains specialized generation.
     ASSERT(!dynamic_tev || profile.is_vulkan);
-    // CodexAstraLocal: The partial tier retains the dynamic interface and accepts
+    // The partial tier retains the dynamic interface and accepts
     // only the six-stage bound produced by the existing preparation routine.
     ASSERT(!static_tev || (dynamic_tev && ((static_tev->buffer_mask >> 8) & 7U) <= 6));
-    // CodexAstraLocal: Keep the first compute evaluator on exact full FSConfig
+    // Keep the first compute evaluator on exact full FSConfig
     // identity; dynamic-family admission/canonicalization is a separate policy.
     ASSERT(!compute_evaluator ||
            (!dynamic_tev && CheckComputeFragmentSupport(config, user, profile) ==
                                 ComputeFragmentSupport::Ready));
     config.ApplyProfile(profile_);
-    // CodexAstraLocal: G1 removes only dead full-shader work after host profile
+    // G1 removes only dead full-shader work after host profile
     // lowering. Generic/static TEV, OpenGL and custom shaders retain their exact
     // original generation. No register normalization, admission or ABI changes.
     prune_tev = compute_evaluator || (!dynamic_tev && profile.is_vulkan && user.IsCacheable());
@@ -479,7 +479,7 @@ FragmentModule::FragmentModule(const FSConfig& config_, const UserConfig& user_,
     for (u32 i = 0; i < 4; i++) {
         DefineTexUnitSampler(i);
     }
-    // AstraEH: Emit interpreter helpers after the sampling functions they call.
+    // Emit interpreter helpers after the sampling functions they call.
     if (dynamic_tev && !static_tev) {
         DefineDynamicTev();
     }
@@ -491,7 +491,7 @@ std::string FragmentModule::Generate() {
     // We round the interpolated primary color to the nearest 1/255th
     // This maintains the PICA's 8 bits of precision
     if (compute_evaluator) {
-        // CodexAstraLocal: Only invocation-local values are assigned. A rejected
+        // Only invocation-local values are assigned. A rejected
         // alpha/scissor result cannot write an attachment or publish partial output.
         out += R"(
 bool UberharEvaluateFragment(UberharFragmentInput attributes,
@@ -540,7 +540,7 @@ vec4 secondary_fragment_color = vec4(0.0);
 
     // Write shader source to emulate all enabled PICA lights
     using TevSource = TexturingRegs::TevStageConfig::Source;
-    // CodexAstraLocal: Lighting is pure fragment input work; remove it only when
+    // Lighting is pure fragment input work; remove it only when
     // neither result reaches final RGB/alpha through any live TEV dependency.
     if (!prune_tev || tev_liveness.Uses(TevSource::PrimaryFragmentColor) ||
         tev_liveness.Uses(TevSource::SecondaryFragmentColor)) WriteLighting();
@@ -557,9 +557,9 @@ vec4 secondary_fragment_color = vec4(0.0);
            "float alpha_results_2 = 0.0;\n"
            "float alpha_results_3 = 0.0;\n";
 
-    // AstraEH: Share one interpreter body across all six stages to reduce the
+    // Share one interpreter body across all six stages to reduce the
     // compiler input. Thor logs show driver creation dominates fallback latency.
-    // CodexAstraLocal: Optional straight-line TEV changes no lighting, texture,
+    // Optional straight-line TEV changes no lighting, texture,
     // framebuffer or output path; generic and inherited specialized paths remain intact.
     if (static_tev) {
         WriteStaticTev();
@@ -577,7 +577,7 @@ vec4 secondary_fragment_color = vec4(0.0);
 
     // Emulate the fog
     if (dynamic_tev) {
-        // AstraEH: The branch is uniform across the draw, preserving derivative validity.
+        // The branch is uniform across the draw, preserving derivative validity.
         out += "if ((uber_tev.texture & 128u) != 0u) {\n";
         WriteFog();
         out += "}\n";
@@ -595,10 +595,10 @@ vec4 secondary_fragment_color = vec4(0.0);
         }
 
     if (compute_evaluator) {
-        // CodexAstraLocal: The ordered compute merger performs all destination
+        // The ordered compute merger performs all destination
         // operations exactly once. Do not also emit graphics blend/logic emulation.
         out += "evaluated_depth = depth;\n";
-        // CodexAstraLocal: WriteShadow truncates unrounded final TEV green.
+        // WriteShadow truncates unrounded final TEV green.
         // Applying ordinary color byteround first changes packed shade values.
         out += config.framebuffer.shadow_rendering
                    ? "evaluated_color = combiner_output;\n"
@@ -637,7 +637,7 @@ void FragmentModule::WriteDepth() {
     }
     out += "float depth = z_over_w * depth_scale + depth_offset;\n";
     if (dynamic_tev) {
-        // AstraEH: Keep the same arithmetic/order as the specialized depth conversion.
+        // Keep the same arithmetic/order as the specialized depth conversion.
         out += "if ((uber_tev.framebuffer & 32u) != 0u) depth /= gl_FragCoord.w;\n";
     } else if (config.framebuffer.depthmap_enable == RasterizerRegs::DepthBuffering::WBuffering) {
         out += fmt::format("depth /= {}.w;\n", coord);
@@ -646,7 +646,7 @@ void FragmentModule::WriteDepth() {
 
 void FragmentModule::WriteScissor() {
     if (dynamic_tev) {
-        // AstraEH: Inclusive lower/exclusive upper bounds match the existing path.
+        // Inclusive lower/exclusive upper bounds match the existing path.
         out += R"(
 uint uber_scissor = (uber_tev.framebuffer >> 3u) & 3u;
 if (uber_scissor != 0u) {
@@ -854,9 +854,9 @@ void FragmentModule::AppendAlphaCombiner(Pica::TexturingRegs::TevStageConfig::Op
 
 void FragmentModule::WriteAlphaTestCondition(FramebufferRegs::CompareFunc func) {
     if (dynamic_tev) {
-        // AstraEH: Marker also bounds the numerical TEV extraction in host tests.
+        // Marker also bounds the numerical TEV extraction in host tests.
         out += R"(
-// AstraEH: TEV output ends; runtime fragment tests begin.
+// TEV output ends; runtime fragment tests begin.
 int uber_alpha = int(combiner_output.a * 255.0);
 switch (uber_tev.framebuffer & 7u) {
 case 0u: discard;
@@ -944,7 +944,7 @@ void FragmentModule::WriteTevStage(u32 index) {
     }
 }
 
-// CodexAstraLocal: Full GLSL evaluates only operands with a path to final
+// Full GLSL evaluates only operands with a path to final
 // output. Dead NaN UVs remain original semantic data but cannot trigger texture
 // operations. Live formulas, byteround-before-scale and delayed writes stay exact.
 void FragmentModule::WritePrunedTevStage(u32 index) {
@@ -992,10 +992,10 @@ void FragmentModule::WritePrunedTevStage(u32 index) {
 }
 
 void FragmentModule::DefineDynamicState() {
-    // AstraEH: std430 uvec4 array stride is 16 bytes; the mask follows at byte 96.
+    // std430 uvec4 array stride is 16 bytes; the mask follows at byte 96.
     // All branches depend on draw-uniform state, including texture selection.
     out += R"(
-// AstraEH: ABI 7 carries prepared selectors and literal scale multipliers.
+// ABI 7 carries prepared selectors and literal scale multipliers.
 layout(push_constant) uniform UberTev {
     uvec4 stages[6];
     uint buffer_mask;
@@ -1012,8 +1012,8 @@ layout(push_constant) uniform UberTev {
 
 void FragmentModule::DefineDynamicTev() {
     out += R"(
-// AstraEH: TEV interpreter helpers begin.
-// AstraEH: These are private to one fragment invocation. TEV stages share the
+// TEV interpreter helpers begin.
+// These are private to one fragment invocation. TEV stages share the
 // same texture coordinates and samplers, so fetch each referenced unit once.
 // Lazy reads avoid sampling unused units; control depends only on draw state.
 uint uber_sampled = 0u;
@@ -1045,7 +1045,7 @@ vec4 uber_source(uint source, vec4 primary, vec4 lit, vec4 secondary,
 }
 
 vec3 uber_color_modifier(vec4 value, uint modifier) {
-    // AstraEH: Prepared components replace ten-way raw modifier decoding.
+    // Prepared components replace ten-way raw modifier decoding.
     uint component = modifier >> 1u;
     if (component > 4u) return vec3(0.0);
     vec3 selected;
@@ -1061,12 +1061,12 @@ float uber_alpha_modifier(vec4 value, uint modifier) {
 )";
 }
 
-// AstraEH: Decode packed TEV instructions while preserving upstream rounding/scale order.
+// Decode packed TEV instructions while preserving upstream rounding/scale order.
 // DontUnroll is a core SPIR-V loop hint, not a new Vulkan device extension requirement.
 void FragmentModule::WriteDynamicTevLoop() {
     using Operation = TexturingRegs::TevStageConfig::Operation;
     out += R"(
-// AstraEH: Draw-uniform loop bound and activity mask retain one shared program.
+// Draw-uniform loop bound and activity mask retain one shared program.
 uint stage_end = (uber_tev.buffer_mask >> 8u) & 7u;
 [[dont_unroll]] for (uint tev_index = 0u; tev_index < stage_end; ++tev_index) {
 if ((uber_tev.buffer_mask & (1u << (16u + tev_index))) != 0u) {
@@ -1077,7 +1077,7 @@ float color_multiplier = float(instruction.w & 7u);
 float alpha_multiplier = float((instruction.w >> 16u) & 7u);
 )";
     for (u32 input = 0; input < 3; ++input) {
-        // AstraEH: Replace consumes one operand; only Lerp, MultiplyThenAdd and
+        // Replace consumes one operand; only Lerp, MultiplyThenAdd and
         // AddThenMultiply consume the third. Do not sample discarded operands.
         if (input == 1) {
             out += "if (color_op != 0u) {\n";
@@ -1085,7 +1085,7 @@ float alpha_multiplier = float((instruction.w >> 16u) & 7u);
             out += "if (color_op == 4u || color_op == 8u || color_op == 9u) {\n";
         }
         out += fmt::format("{{ uint source = (instruction.x >> {}u) & 15u;\n", input * 4);
-        // AstraEH: Stage-0 Previous was resolved in the per-draw prepared instruction.
+        // Stage-0 Previous was resolved in the per-draw prepared instruction.
         out += fmt::format(
             "color_results_{} = uber_color_modifier(uber_source(source, rounded_primary_color, "
             "primary_fragment_color, secondary_fragment_color, combiner_buffer, combiner_output, "
@@ -1095,7 +1095,7 @@ float alpha_multiplier = float((instruction.w >> 16u) & 7u);
             out += "}\n";
         }
     }
-    // AstraEH: Reuse upstream operation emitters so formulas are not maintained twice.
+    // Reuse upstream operation emitters so formulas are not maintained twice.
     out += "vec3 color_output;\nswitch (color_op) {\n";
     for (u32 operation = 0; operation <= 9; ++operation) {
         out += fmt::format("case {}u: color_output = ", operation);
@@ -1138,7 +1138,7 @@ combiner_output = vec4(clamp(color_output * color_multiplier, vec3(0.0), vec3(1.
 }
 combiner_buffer = next_combiner_buffer;
 )";
-    // AstraEH: Buffer writes take effect one stage later; only stages 0-3 have write masks.
+    // Buffer writes take effect one stage later; only stages 0-3 have write masks.
     out += R"(
 if (tev_index < 4u) {
     if ((uber_tev.buffer_mask & (1u << tev_index)) != 0u)
@@ -1150,7 +1150,7 @@ if (tev_index < 4u) {
 )";
 }
 
-// CodexAstraLocal: Emit each first consumed texture read at its original stage
+// Emit each first consumed texture read at its original stage
 // and operand position. Static structure removes the runtime source/cache switch
 // without moving reads ahead of lighting or materializing unused operands.
 std::string FragmentModule::GetStaticTevSource(u32 source, u32 stage, u32& sampled) {
@@ -1192,13 +1192,13 @@ void FragmentModule::WriteStaticTev() {
     const auto arity = [](u32 operation) {
         return operation == 0 ? 1U : operation == 4 || operation == 8 || operation == 9 ? 3U : 2U;
     };
-    out += "// CodexAstraLocal: Exact prepared TEV plan; other fragment state stays runtime.\n";
+    out += "// Exact prepared TEV plan; other fragment state stays runtime.\n";
     for (u32 stage = 0; stage < end; ++stage) {
         if ((plan.buffer_mask & (1U << (16 + stage))) != 0) {
             const auto& instruction = plan.stages[stage];
             const u32 color_op = instruction.operations & 15U;
             const u32 alpha_op = (instruction.operations >> 16) & 15U;
-            // CodexAstraLocal: Select the already-prepared component/inversion
+            // Select the already-prepared component/inversion
             // directly. Stage-zero Previous remapping was done exactly once.
             for (u32 input = 0; input < arity(color_op); ++input) {
                 const auto source = GetStaticTevSource(
@@ -1214,7 +1214,7 @@ void FragmentModule::WriteStaticTev() {
                 }
                 out += fmt::format("color_results_{} = {};\n", input + 1, value);
             }
-            // CodexAstraLocal: Reuse the existing operation emitters unchanged;
+            // Reuse the existing operation emitters unchanged;
             // retain round-before-scale and the generic reserved-operation result.
             out += fmt::format("vec3 color_output_{} = byteround(", stage);
             if (color_op <= 9) {
@@ -1249,7 +1249,7 @@ void FragmentModule::WriteStaticTev() {
                 "clamp(alpha_output_{0} * {2}.0, 0.0, 1.0));\n",
                 stage, instruction.multipliers & 7U, (instruction.multipliers >> 16) & 7U);
         }
-        // CodexAstraLocal: Passthrough stages still advance the one-stage-delayed
+        // Passthrough stages still advance the one-stage-delayed
         // buffer; no stage after the prepared end can consume a later write.
         out += "combiner_buffer = next_combiner_buffer;\n";
         if (stage < 4 && (plan.buffer_mask & (1U << stage)) != 0) {
@@ -1355,7 +1355,7 @@ void FragmentModule::WriteLighting() {
     }
 
     // Samples the specified lookup table for specular lighting
-    // AstraEH: Runtime selectors preserve the original ordered light sequence.
+    // Runtime selectors preserve the original ordered light sequence.
     const auto get_lut_value = [&](LightingRegs::LightingSampler sampler, u32 light_num,
                                    LightingRegs::LightingLutInput input, bool abs, u32 lut_slot,
                                    std::string_view disabled_value = "1.0") {
@@ -1423,7 +1423,7 @@ void FragmentModule::WriteLighting() {
         }
     };
 
-    // AstraEH: One loop body replaces up to eight expanded copies. Both count
+    // One loop body replaces up to eight expanded copies. Both count
     // and flags are draw-uniform; process only active slots, in inherited order.
     // DontUnroll reaches SPIR-V so frontend optimization cannot expand the body.
     if (dynamic_tev) {
@@ -1495,7 +1495,7 @@ uint uber_light_count = uber_tev.lighting_ops_lo >> 28u;
                                                   "+ {}.dist_atten_bias, 0.0, 1.0)",
                                                   light_src, light_src, light_src);
             const auto sampler = LightingRegs::DistanceAttenuationSampler(light_config.num);
-            // AstraEH: Attenuation tables follow the selected physical source, too.
+            // Attenuation tables follow the selected physical source, too.
             const auto sampler_expr =
                 dynamic_tev ? std::string{"int(16u + uber_light)"} : fmt::format("{}", sampler);
             dist_atten = fmt::format("LookupLightingLUTUnsigned({}, {})", sampler_expr, index);
@@ -1504,7 +1504,7 @@ uint uber_light_count = uber_tev.lighting_ops_lo >> 28u;
             }
         }
 
-        // AstraEH: Skip optional geometry arithmetic when both per-slot factors are disabled.
+        // Skip optional geometry arithmetic when both per-slot factors are disabled.
         if (dynamic_tev) {
             out += "if ((uber_light_ops & 48u) != 0u) {\n";
         }
@@ -1602,7 +1602,7 @@ uint uber_light_count = uber_tev.lighting_ops_lo >> 28u;
 
         // Fresnel
         // Note: only the last entry in the light slots applies the Fresnel factor
-        // AstraEH: Disabled Fresnel preserves initial alpha=1; only the final
+        // Disabled Fresnel preserves initial alpha=1; only the final
         // slot applies it, before the existing shadow-alpha multiplication.
         if (dynamic_tev || (light_index == lighting.src_num - 1 && lighting.lut_fr.enable &&
                             LightingRegs::IsLightingSamplerSupported(
@@ -1631,7 +1631,7 @@ uint uber_light_count = uber_tev.lighting_ops_lo >> 28u;
             }
         }
 
-        // AstraEH: Global shadow structure stays specialized; the slot enable is runtime.
+        // Global shadow structure stays specialized; the slot enable is runtime.
         const bool shadow_primary_enable =
             lighting.shadow_primary && (dynamic_tev || light_config.shadow_enable);
         const bool shadow_secondary_enable =
@@ -1652,7 +1652,7 @@ uint uber_light_count = uber_tev.lighting_ops_lo >> 28u;
                            specular_0, specular_1, dist_atten, spot_atten, shadow_secondary);
     }
     if (dynamic_tev) {
-        out += "}\n"; // AstraEH: End the ordered runtime light loop.
+        out += "}\n"; // End the ordered runtime light loop.
     }
 
     // Apply shadow attenuation to alpha components if enabled
@@ -1674,7 +1674,7 @@ uint uber_light_count = uber_tev.lighting_ops_lo >> 28u;
 void FragmentModule::WriteFog() {
     // Get index into fog LUT
     if (dynamic_tev) {
-        // AstraEH: Runtime orientation shares the original LUT interpolation below.
+        // Runtime orientation shares the original LUT interpolation below.
         out += "float fog_index = ((uber_tev.texture & 256u) != 0u ? "
                "(1.0 - float(depth)) : depth) * 128.0;\n";
     } else if (config.texture.fog_flip) {
@@ -2006,7 +2006,7 @@ float ProcTexNoiseCoef(vec2 x) {
     // (See OpenGL 4.6 spec, 8.14.1 - Scale Factor and Level-of-Detail)
     // Note: this is different from the one normal 2D textures use.
     if (compute_evaluator) {
-        // CodexAstraLocal: Production differentiates abs(UV), not raw UV. Use
+        // Production differentiates abs(UV), not raw UV. Use
         // the selected coordinate's actual helper values so zero crossings
         // survive; a center value plus its raw derivative cannot reconstruct
         // the same rounded endpoints. Noise/clamp/shift still follow this LOD.
@@ -2063,7 +2063,7 @@ float ProcTexNoiseCoef(vec2 x) {
     case ProcTexFilter::LinearMipmapLinear:
         out += "int lod_i = int(lod);\n"
                "float lod_f = fract(lod);\n";
-        // CodexAstraLocal: At clamped LOD 7 the next level has zero weight, but
+        // At clamped LOD 7 the next level has zero weight, but
         // evaluating it still indexes past the eight production offsets. Keep
         // compute's endpoint defined without altering the graphics generator.
         out += compute_evaluator
@@ -2087,11 +2087,11 @@ float ProcTexNoiseCoef(vec2 x) {
 }
 
 void FragmentModule::DefineExtensions() {
-    // CodexAstraLocal: Compute obtains interpolation/order from its pixel owner;
+    // Compute obtains interpolation/order from its pixel owner;
     // graphics barycentric, interlock and framebuffer-fetch extensions do not apply.
     if (compute_evaluator)
         return;
-    // AstraEH: glslang lowers this language hint to core SPIR-V DontUnroll.
+    // glslang lowers this language hint to core SPIR-V DontUnroll.
     // It does not require Android to expose an OpenGL or Vulkan extension.
     if (dynamic_tev) {
         out += "#extension GL_EXT_control_flow_attributes : require\n";
@@ -2181,7 +2181,7 @@ void FragmentModule::DefineInterface() {
 }
 
 void FragmentModule::DefineComputeInterface() {
-    // CodexAstraLocal: Globals are private to one compute invocation, so the
+    // Globals are private to one compute invocation, so the
     // unchanged production helper functions can consume explicit raster inputs.
     out += R"(
 struct UberharFragmentInput {
@@ -2244,7 +2244,7 @@ void FragmentModule::DefineBindingsVK() {
     }
 
     // Utility textures
-    // CodexAstraLocal: The compute consumer owns set 2 and ordered stores;
+    // The compute consumer owns set 2 and ordered stores;
     // declaring the graphics shadow image here would alias its vertex binding.
     if (config.framebuffer.shadow_rendering && !compute_evaluator) {
         out += "layout(set = 2, binding = 0, r32ui) uniform uimage2D shadow_buffer;\n\n";
@@ -2314,7 +2314,7 @@ vec4 byteround(vec4 x) {
 }
 )";
     if (compute_evaluator) {
-        // CodexAstraLocal: The raster owner evaluates helper coordinates even
+        // The raster owner evaluates helper coordinates even
         // outside triangle coverage; no derivative is inferred from active lanes.
         out += R"(
 float getLod(vec2 dx, vec2 dy) {
@@ -2362,7 +2362,7 @@ float LookupLightingLUTSigned(int lut_index, float pos) {
 }
 )";
 
-    // AstraEH: Uniform material controls share one LUT evaluator. All source
+    // Uniform material controls share one LUT evaluator. All source
     // expressions and signed/unsigned interpolation match the specialized path.
     // CP outside configuration 7 is encoded as a private constant-zero input.
     if (dynamic_tev) {
@@ -2374,7 +2374,7 @@ uint UberLutControl(uint slot) {
 float UberLightingLUT(uint control, int sampler_id, bool two_sided,
                       vec3 normal, vec3 tangent, vec3 half_vector,
                       vec3 light_vector, vec3 spot_dir, float disabled_value) {
-    // AstraEH: Uniform early exit preserves disabled defaults without LUT work.
+    // Uniform early exit preserves disabled defaults without LUT work.
     if ((control & 128u) == 0u) return disabled_value;
     float index = 0.0;
     switch (control & 7u) {
@@ -2385,7 +2385,7 @@ float UberLightingLUT(uint control, int sampler_id, bool two_sided,
     case 4u: index = dot(light_vector, spot_dir); break;
     case 5u: index = dot(normalize(half_vector) - normal *
                         dot(normal, normalize(half_vector)), tangent); break;
-    // AstraEH: Private input 6 keeps index zero, as inherited non-Config7 CP does.
+    // Private input 6 keeps index zero, as inherited non-Config7 CP does.
     }
     float value;
     if ((control & 8u) != 0u) {
@@ -2411,7 +2411,7 @@ bool AreQuaternionsOpposite(vec4 qa, vec4 qb) {
 }
 
 void FragmentModule::DefineShadowHelpers() {
-    // CodexAstraLocal: Compute uses its independently checked ordered-pixel
+    // Compute uses its independently checked ordered-pixel
     // helper. Retain these graphics-only update functions for graphics output.
     if (config.framebuffer.shadow_rendering && !compute_evaluator) {
         out += R"(
@@ -2662,7 +2662,7 @@ vec4 shadowTextureCube(vec2 uv, float w) {
 void FragmentModule::DefineTexUnitSampler(u32 texture_unit) {
     out += fmt::format("vec4 sampleTexUnit{}() {{\n", texture_unit);
     if (dynamic_tev && texture_unit < 3) {
-        // AstraEH: Runtime border and coordinate choices keep the established
+        // Runtime border and coordinate choices keep the established
         // unprojected border test and sampling formulas. Cubes retain a typed family.
         if (texture_unit == 0 && config.texture.texture0_type != TextureType::TextureCube) {
             out += "uint uber_type = (uber_tev.texture >> 10u) & 7u;\n"
@@ -2716,7 +2716,7 @@ void FragmentModule::DefineTexUnitSampler(u32 texture_unit) {
     }
 
     if (compute_evaluator && texture_unit < 3) {
-        // CodexAstraLocal: Implicit derivatives do not exist in this compute
+        // Implicit derivatives do not exist in this compute
         // evaluator. Project each helper coordinate before differencing, as
         // textureProjGrad requires; cube gradients remain direction-space and
         // the sampler performs its ordinary face/LOD transformation. Preserve
@@ -2743,7 +2743,7 @@ return textureGrad(tex0, vec3(texcoord0, texcoord0_w),
 )";
                 return;
             case TextureType::Shadow2D:
-                // CodexAstraLocal: Typed shadow taps use production explicit
+                // Typed shadow taps use production explicit
                 // level-zero depth comparisons and PCF, with no color sampler.
                 out += "return shadowTexture(texcoord0, texcoord0_w);\n}";
                 return;
@@ -2754,7 +2754,7 @@ return textureGrad(tex0, vec3(texcoord0, texcoord0_w),
                 break;
             }
         }
-        // CodexAstraLocal: Preserve production explicit-LOD 2D sampling, with
+        // Preserve production explicit-LOD 2D sampling, with
         // actual normalized-UV quad derivatives supplied by the ordered rasterizer.
         const u32 coord = texture_unit == 2 && config.texture.texture2_use_coord1 ? 1 : texture_unit;
         out += fmt::format(
@@ -2828,7 +2828,7 @@ std::string GenerateFragmentShader(const FSConfig& config, const UserConfig& use
     return module.Generate();
 }
 
-// CodexAstraLocal: A separate entry keeps optional partial generation explicit;
+// A separate entry keeps optional partial generation explicit;
 // it owns the plan and preserves the full dynamic-state ABI for each later draw.
 std::string GenerateStaticTevFragmentShader(const FSConfig& family, const UserConfig& user,
                                           const Profile& profile, const StaticTevPlan& plan) {
@@ -2839,7 +2839,7 @@ std::string GenerateStaticTevFragmentShader(const FSConfig& family, const UserCo
 std::optional<std::string> GenerateComputeFragmentEvaluator(const FSConfig& config,
                                                            const UserConfig& user,
                                                            const Profile& profile) {
-    // CodexAstraLocal: Unsupported state is returned to the strict compute owner;
+    // Unsupported state is returned to the strict compute owner;
     // this API never constructs a graphics shader or selects a fallback path.
     if (CheckComputeFragmentSupport(config, user, profile) != ComputeFragmentSupport::Ready)
         return std::nullopt;

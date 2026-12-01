@@ -1,4 +1,4 @@
-// CodexAstraLocal: Actual leased JIT/input/FIFO/88-byte comparisons for the live
+// Actual leased JIT/input/FIFO/88-byte comparisons for the live
 // packet implementation. Only diagnostic and forced scheduling seams are modeled.
 #include <atomic>
 #include <bit>
@@ -17,7 +17,7 @@
 #include "test_parallel_vertex_observable_cases.h"
 #include "actual_writer.h"
 
-// CodexAstraLocal: Standalone execution has no logging service. Error diagnostics
+// Standalone execution has no logging service. Error diagnostics
 // become explicit fixture failures; ordinary diagnostic output needs no sink.
 namespace Common::Log {
 void Stop() {}
@@ -32,7 +32,7 @@ using Json = nlohmann::json;
 u64 checks{}, comparisons{};
 void Need(bool yes, const char* why) { ++checks; if (!yes) throw std::runtime_error(why); }
 
-// CodexAstraLocal: FP status is a fixture observation, not a shipped packet
+// FP status is a fixture observation, not a shipped packet
 // field. Fixed storage records the actual writer's flags before worker restore;
 // each normal wave has exactly sixteen independently retained output buffers.
 struct FlagRecord { const u8* output{}; Environment::Status status{}; };
@@ -53,7 +53,7 @@ Environment::Status ObservedFlags(const u8* output) {
     throw std::runtime_error("writer status observation missing");
 }
 
-// CodexAstraLocal: A removed terminal publication must fail the actual Wait
+// A removed terminal publication must fail the actual Wait
 // contract without leaving a future destructor blocked. Only this specific
 // post-drain wait deadline emits the lost-completion diagnostic and exits;
 // generic process timeouts are never accepted by the regression driver.
@@ -70,7 +70,7 @@ bool WaitTerminal(const CpuDrawPacket& packet, const char* missing) {
     return waited.get();
 }
 
-// CodexAstraLocal: A blocking entry fixture creates real pending waves, without
+// A blocking entry fixture creates real pending waves, without
 // changing the production queue or manufacturing worker activity by polling.
 std::mutex gate_mutex;
 std::condition_variable gate_cv;
@@ -78,14 +78,14 @@ bool gate_open{true};
 void Start() { std::unique_lock lock{gate_mutex}; gate_cv.wait(lock, [] { return gate_open; }); }
 void Gate(bool open) { { std::lock_guard lock{gate_mutex}; gate_open = open; } gate_cv.notify_all(); }
 
-// CodexAstraLocal: Generated from the real PICA reset branches/reconciliation;
+// Generated from the real PICA reset branches/reconciliation;
 // only owner services unrelated to these operations are replaced by the fixture.
 #include "actual_reset_owner.h"
 
-// CodexAstraLocal: The driver injects these calls only into a copied CPP. They
+// The driver injects these calls only into a copied CPP. They
 // force the otherwise rare terminal boundaries without replacing JIT execution.
 namespace PacketProbe {
-// CodexAstraLocal: Deterministic thread-resource refusal tests serial progress.
+// Deterministic thread-resource refusal tests serial progress.
 std::atomic<bool> fail_packet{}, fail_wave{}, fail_start{};
 void BeforeThreadStart() {
     if (fail_start.exchange(false))
@@ -124,7 +124,7 @@ constexpr unsigned ModeCount =
     8;
 #endif
 
-// CodexAstraLocal: These programs deliberately include selected carried values
+// These programs deliberately include selected carried values
 // and prior condition/address use. Whole draws preserve the serial invocation
 // history; no per-vertex independence certificate is used to erase that state.
 std::vector<CarryChallenge::Case> Programs() {
@@ -144,7 +144,7 @@ std::vector<CarryChallenge::Case> Programs() {
     result.insert(result.end(), sensitive.begin(), sensitive.end());
     Need(!AnalyzeParallelVertex(b.code, b.swizzles, b.entry, 0, b.output_mask,
         ParallelVertexContract::SelectedOutputValues).Supported(), "true per-vertex carry refusal");
-    // CodexAstraLocal: The selected policy excludes light shaders. Add real
+    // The selected policy excludes light shaders. Add real
     // arithmetic with a consumed quaternion output, preserving the separate
     // carried position/control witness in output0 for every qualified case.
     for (auto& c : result) {
@@ -218,7 +218,7 @@ struct Expected {
     NativeVertexCounts counts;
     Environment::Status flags;
 };
-// CodexAstraLocal: The oracle uses original live addresses, the actual bound
+// The oracle uses original live addresses, the actual bound
 // JIT/FIFO, and original scalar primitive submission plus AddTriangle conversion.
 Expected Serial(const Live& live) {
     const auto& source = live.source; NativeVertexInputPlan input;
@@ -297,7 +297,7 @@ void Normal(const std::vector<CarryChallenge::Case>& programs) {
     }
 }
 
-// CodexAstraLocal: The optional chunked writer must reproduce the old scalar
+// The optional chunked writer must reproduce the old scalar
 // result across chunk boundaries, repeated FIFO hits and released live inputs.
 // Its final flags are observed at the last writer call, not the first chunk.
 void FusedPacking(const std::vector<CarryChallenge::Case>& programs) {
@@ -329,7 +329,7 @@ void FusedPacking(const std::vector<CarryChallenge::Case>& programs) {
     }
 }
 
-// CodexAstraLocal: Inspect the fields the real save-state archive consumes,
+// Inspect the fields the real save-state archive consumes,
 // including the retained pair even when no triangle is partially assembled.
 struct AssemblySnapshot {
     std::vector<u8> bytes;
@@ -345,7 +345,7 @@ std::vector<u8> SavedAssembly(PrimitiveAssembler& assembler) {
     return saved.bytes;
 }
 
-// CodexAstraLocal: Keep A blocked across the actual redundant register writes,
+// Keep A blocked across the actual redundant register writes,
 // enqueue independent B, then check ordered bytes/counts and the saved tail.
 // A test-only pre-drain hook releases workers on a deliberately broken branch,
 // so restoring unconditional drains fails directly instead of hanging a test.
@@ -401,7 +401,7 @@ void Resets(const std::vector<CarryChallenge::Case>& programs) {
         owner.ReconcileDeferredVertices();
         Need(state.completed == 2 && state.synchronous_boundaries == 1, "reset duplicate prefix");
 
-        // CodexAstraLocal: Changed topology must adopt before Reconfigure, and
+        // Changed topology must adopt before Reconfigure, and
         // strip/fan, partial triangles and pending winding cannot use the bypass.
         auto ticket = state.executor.Capture(Live{lease, programs[0], 126, 7, true}.source,
                                              VideoCore::ActualWriter);
@@ -440,7 +440,7 @@ void Resets(const std::vector<CarryChallenge::Case>& programs) {
     Need(state.executor.GetStatistics().completed == 1, "reset failure borrower not drained");
 }
 
-// CodexAstraLocal: Credit includes unpublished and renderer-held packets;
+// Credit includes unpublished and renderer-held packets;
 // malformed/effect refusals must not be mistaken for a need to drain commands.
 void Boundaries(const std::vector<CarryChallenge::Case>& programs) {
     Shader::JitEngine engine; ShaderSetup setup; auto lease = Lease(engine, setup, programs[0]);
@@ -470,7 +470,7 @@ void Boundaries(const std::vector<CarryChallenge::Case>& programs) {
         Live refused{Lease(engine, setup, caze), caze, 96, 2, false};
         Need(!queue.Capture(refused.source, VideoCore::ActualWriter) && !queue.LastCaptureAtCapacity(), "effect graph refusal lost");
     }
-    // CodexAstraLocal: A carried read must not short-circuit later effect proof;
+    // A carried read must not short-circuit later effect proof;
     // changing only Boolean control must invalidate the retained proof decision.
     {
         using namespace CarryChallenge;
@@ -496,7 +496,7 @@ void Boundaries(const std::vector<CarryChallenge::Case>& programs) {
     Need(!WaitTerminal(*retained, "executor destructor lost pending work"), "destructor ticket failed");
 }
 
-// CodexAstraLocal: Force both an active wave and later pending wave through
+// Force both an active wave and later pending wave through
 // coordinator failure. The actual post-drain Wait has a fixture deadline, so a
 // missing publication produces its own diagnostic, not a generic process timeout.
 void Failures(const std::vector<CarryChallenge::Case>& programs) {
@@ -540,7 +540,7 @@ void Failures(const std::vector<CarryChallenge::Case>& programs) {
     PacketProbe::fail_wave = false;
 }
 
-// CodexAstraLocal: Work guards are separate from correctness/effect guards.
+// Work guards are separate from correctness/effect guards.
 // Pin both threshold edges, FIFO eviction semantics and sparse/copy inflation.
 CarryChallenge::Case WorkProgram(u32 arithmetic);
 void WorkFloor(const std::vector<CarryChallenge::Case>& programs) {
@@ -558,7 +558,7 @@ void WorkFloor(const std::vector<CarryChallenge::Case>& programs) {
                      (arithmetic == 35), "early arithmetic floor boundary");
         }
 
-        // CodexAstraLocal: IsSeed independently rejects light standalone work.
+        // IsSeed independently rejects light standalone work.
         // A real pending seed exercises the alternative group path, proving
         // Capture's arithmetic guard still rejects 34 even with enough pooled
         // work. The coordinator gate pins this opportunity without a race.
@@ -629,7 +629,7 @@ void WorkFloor(const std::vector<CarryChallenge::Case>& programs) {
     Need(!work.valid&&work.minimum_arithmetic==0,"refusal reused stale work");
 }
 
-// CodexAstraLocal: Real immutable JIT packets exercise pending-only grouping.
+// Real immutable JIT packets exercise pending-only grouping.
 // The fixture pauses coordinator entry, not production admission, so the exact
 // seeded group and the loss of that opportunity are deterministic and bounded.
 CarryChallenge::Case WorkProgram(u32 arithmetic) {
@@ -642,7 +642,7 @@ CarryChallenge::Case WorkProgram(u32 arithmetic) {
     return b.Finish();
 }
 
-// CodexAstraLocal: Actual JIT/owned-packet/88-byte output verifies the opt-in
+// Actual JIT/owned-packet/88-byte output verifies the opt-in
 // seed extension. The old policy and pending-group path remain separate.
 void CostQualifiedSeeds() {
     using namespace CpuDrawWorkPolicy;
@@ -743,7 +743,7 @@ void Groups(const std::vector<CarryChallenge::Case>& programs) {
              "weighted grain accounting");
         Need(!queue.HasPendingSeed(), "executing seed stayed pending");
         packets.clear(); Need(queue.GetStatistics().resident_packets == 0, "group credit leaked");
-        // CodexAstraLocal: Lazy startup rejects the initial empty queue before
+        // Lazy startup rejects the initial empty queue before
         // reaching the seed guard. Recheck after a real group drains with the
         // coordinator active: completed seeds cannot fund new small packets.
         Need(!queue.AllowsShaderWork(heavy_lease, 0, 93), "unseeded small admission");
@@ -780,7 +780,7 @@ void Groups(const std::vector<CarryChallenge::Case>& programs) {
         Need(queue.GetStatistics().resident_packets == 0, "lost group retained credit");
     }
     {
-        // CodexAstraLocal: Exhaust capacity reservations without executing any
+        // Exhaust capacity reservations without executing any
         // helper. No lane means synchronous publication, with no queue deadlock.
         auto& budget = Common::Uberhar::AuxiliaryBudget::Global();
         std::vector<Common::Uberhar::AuxiliaryBudget::ProgressLane> lanes;
@@ -801,13 +801,13 @@ void Groups(const std::vector<CarryChallenge::Case>& programs) {
     }
 }
 
-// CodexAstraLocal: Read the actual PICA ordered-prefix implementation using real
+// Read the actual PICA ordered-prefix implementation using real
 // packets in deliberately different readiness orders. Unpublished later work
 // represents an unavailable result; the reader must not drain or skip it.
-// CodexAstraLocal: Exercise the actual CPU-only .48 fast paths against serial
+// Exercise the actual CPU-only .48 fast paths against serial
 // output. No GPU routing/grouping policy is adapted for this comparison fixture.
 void PreparationReuse(const std::vector<CarryChallenge::Case>& programs) {
-    // CodexAstraLocal: Existing Normal() covers all FP modes. These fixtures
+    // Existing Normal() covers all FP modes. These fixtures
     // compare exact output/tail/FIFO state while isolating preparation decisions.
     const auto equal = [](const CpuDrawPacket& packet, const Expected& expected) {
         const auto bytes = packet.HardwareBytes();
@@ -848,7 +848,7 @@ void PreparationReuse(const std::vector<CarryChallenge::Case>& programs) {
         Need(queue.GetStatistics().start_requests == 1 && queue.GetStatistics().seed_submitted == 1,
              "lazy progress startup count");
     }
-    // CodexAstraLocal: An accepted token does not authorize changed Booleans,
+    // An accepted token does not authorize changed Booleans,
     // entry/code or a replacement cache slot; the fallback still shades exact data.
     {
         CpuDrawExecutor queue{4};
@@ -877,7 +877,7 @@ void PreparationReuse(const std::vector<CarryChallenge::Case>& programs) {
         Need(queue.Submit(packet), "replacement fallback publication"); queue.Drain();
         equal(*packet, Serial(restored));
     }
-    // CodexAstraLocal: Optional thread failure occurs before publication and
+    // Optional thread failure occurs before publication and
     // releases progress credit; the exact draw still completes synchronously.
     {
         CpuDrawExecutor queue{4};
@@ -892,7 +892,7 @@ void PreparationReuse(const std::vector<CarryChallenge::Case>& programs) {
              Common::Uberhar::AuxiliaryBudget::Global().GetStatistics().reservations == reservations,
              "thread-failure progress credit leaked");
     }
-    // CodexAstraLocal: Lookup/proof prices remain disabled without clock reads;
+    // Lookup/proof prices remain disabled without clock reads;
     // enabled counters describe actual work and preserve the same admission.
     for (bool diagnostics : {false, true}) {
         CpuDrawExecutor queue{4, 64, 8 * 1024 * 1024, nullptr, diagnostics};
@@ -967,7 +967,7 @@ int main(int argc, char** argv) try {
     if (selected == "all" || selected == "work") WorkFloor(programs);
     if (selected == "all" || selected == "resets" || selected == "groups") Resets(programs);
     if (selected == "all" || selected == "groups") { Groups(programs); ReadyPrefix(programs); }
-    // CodexAstraLocal: CPU-only preparation regressions join the existing output
+    // CPU-only preparation regressions join the existing output
     // fixture; full CI still covers all inherited carry/group/terminal contracts.
     if (selected == "all" || selected == "preparation") PreparationReuse(programs);
     if (selected == "all" || selected == "cost-seeds") CostQualifiedSeeds();

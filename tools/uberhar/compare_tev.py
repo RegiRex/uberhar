@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AstraEH: Execute production TEV GLSL on Mesa and compare with specialized GLSL.
+"""Execute production TEV GLSL on Mesa and compare with specialized GLSL.
 
 This isolates combiner math from sampling and lighting: all four texture
 functions return independently randomized colors. Full Vulkan fragment modules
@@ -21,21 +21,21 @@ dynamic = (cases / "dynamic-0.frag").read_text()
 
 
 def tev_body(source):
-    # AstraEH: Extract the actual combiner code, ending before the alpha-test statement.
+    # Extract the actual combiner code, ending before the alpha-test statement.
     start = source.index("vec4 combiner_buffer =")
-    # AstraEH: The generic path now interprets alpha testing after this explicit boundary.
-    marker = "// AstraEH: TEV output ends;" if "// AstraEH: TEV output ends;" in source else "if (false) discard;"
+    # The generic path now interprets alpha testing after this explicit boundary.
+    marker = "// TEV output ends;" if "// TEV output ends;" in source else "if (false) discard;"
     end = source.index(marker, start)
-    # AstraEH: Desktop GL does not expose this Vulkan frontend hint. Strip only
+    # Desktop GL does not expose this Vulkan frontend hint. Strip only
     # the hint here; the Vulkan gate verifies DontUnroll survives into SPIR-V.
     return source[start:end].replace("[[dont_unroll]] ", "") + "return combiner_output;\n"
 
 
-# AstraEH: Replace only the Vulkan uniform transport; preserve generated interpreter formulas.
+# Replace only the Vulkan uniform transport; preserve generated interpreter formulas.
 state_start = dynamic.index("layout(push_constant)")
 state_end = dynamic.index("} uber_tev;", state_start) + len("} uber_tev;")
 helpers = (dynamic[state_start:state_end] + "\n"
-           + dynamic[dynamic.index("// AstraEH: TEV interpreter helpers begin."):dynamic.index("void main()")])
+           + dynamic[dynamic.index("// TEV interpreter helpers begin."):dynamic.index("void main()")])
 helpers = helpers.replace(
     "layout(push_constant) uniform UberTev",
     "layout(std430, binding=1) readonly buffer UberTev",
@@ -48,7 +48,7 @@ layout(std430, binding=2) writeonly buffer Outputs { uvec4 outputs[]; };
 vec4 rounded_primary_color, primary_fragment_color, secondary_fragment_color;
 vec4 const_color[6];
 vec4 tev_combiner_buffer_color;
-// AstraEH: Count interpreter fetches separately from the specialized reference.
+// Count interpreter fetches separately from the specialized reference.
 uvec4 fetch_counts = uvec4(0u);
 vec4 sampleTexUnit0() { ++fetch_counts.x; return inputs[gl_GlobalInvocationID.x * 14u + 3u]; }
 vec4 sampleTexUnit1() { ++fetch_counts.y; return inputs[gl_GlobalInvocationID.x * 14u + 4u]; }
@@ -73,7 +73,7 @@ void main() {
 
 
 def expected_fetches(raw_registers):
-    """AstraEH: Independently enumerate live texture operands, ignoring dead ones."""
+    """Independently enumerate live texture operands, ignoring dead ones."""
     used = set()
     for stage, (sources, modifiers, ops, scales) in enumerate(
         struct.iter_unpack("<4I", raw_registers)
@@ -99,7 +99,7 @@ def expected_fetches(raw_registers):
 samples = 256
 rng = random.Random(0x55424552)
 values = [rng.randrange(256) / 255.0 for _ in range(samples * 14 * 4)]
-# AstraEH: Filtered texture samples are not restricted to byte values. Exercise those
+# Filtered texture samples are not restricted to byte values. Exercise those
 # too, while retaining byte-quantized primary/lighting/constant colors.
 for sample in range(samples // 2, samples):
     for texture in range(3, 7):
@@ -116,9 +116,9 @@ outputs.bind_to_storage_buffer(2)
 count = 0
 mismatches = 0
 maximum_delta = 0
-# AstraEH: Evaluate both paths on identical inputs and require exact quantized RGBA agreement.
+# Evaluate both paths on identical inputs and require exact quantized RGBA agreement.
 files = sorted(cases.glob("*.bin"), key=lambda p: int(p.stem))
-# AstraEH: A missing corpus must not turn into a successful zero-comparison gate.
+# A missing corpus must not turn into a successful zero-comparison gate.
 if [int(file.stem) for file in files] != list(range(816)):
     raise AssertionError("Expected all 816 TEV cases exactly once")
 for file in files:

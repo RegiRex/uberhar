@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Behavioral capture-reader/CPU/Mesa regressions without a ROM."""
+"""Behavioral capture-reader/CPU/Mesa regressions without a ROM."""
 from __future__ import annotations
 
 import argparse
@@ -28,7 +28,7 @@ def rejected(function, reason: str) -> None:
 
 
 def replace(capture: vc.Capture, name: str, raw: bytes) -> vc.Capture:
-    # CodexAstraLocal: Malformed-fixture surgery preserves unrelated bytes and
+    # Malformed-fixture surgery preserves unrelated bytes and
     # recalculates all section offsets, avoiding accidental failures for overlap.
     manifest = copy.deepcopy(capture.manifest)
     packet = manifest["packets"][0]
@@ -40,7 +40,7 @@ def replace(capture: vc.Capture, name: str, raw: bytes) -> vc.Capture:
     return vc.Capture(manifest, bytes(payload))
 
 
-# CodexAstraLocal: Mutate valid synthetic containers at protocol edges
+# Mutate valid synthetic containers at protocol edges
 # so malformed evidence fails before replay or selector generation.
 def structural_tests(capture: vc.Capture) -> int:
     packet = capture.manifest["packets"][0]
@@ -107,7 +107,7 @@ def structural_tests(capture: vc.Capture) -> int:
     bad = replace(capture, "vs_pica", bytes(raw))
     rejected(lambda: vc.replay_packet(bad, bad.manifest["packets"][0]), "unobserved UBO padding")
     rejected(lambda: vc.encode(capture.manifest, b"x" * vc.MAX_CAPTURE), "payload bound")
-    # CodexAstraLocal: An optional legacy-default flag is still typed protocol
+    # An optional legacy-default flag is still typed protocol
     # data; accepting 1 or "false" could silently select another generated shader.
     for value in (None, 0, 1, 1.0, "false", [], {}):
         bad = vc.Capture(copy.deepcopy(capture.manifest), capture.payload)
@@ -118,7 +118,7 @@ def structural_tests(capture: vc.Capture) -> int:
 
 
 def selector_tests(capture: vc.Capture) -> int:
-    # CodexAstraLocal: A,B,A discovery ordinals stay 0,1,2 when B is later selected;
+    # A,B,A discovery ordinals stay 0,1,2 when B is later selected;
     # B does not become the second B-matching attempt (which would never occur).
     manifest = copy.deepcopy(capture.manifest)
     packet = manifest["packets"][0]
@@ -161,7 +161,7 @@ def selector_tests(capture: vc.Capture) -> int:
     return 12
 
 
-# CodexAstraLocal: Exercise every generated case through the real worker
+# Exercise every generated case through the real worker
 # and optional Mesa transport, retaining evidence in a fresh directory.
 def run(directory: Path, binary: Path, fixture: Path, gpu: bool) -> dict:
     subprocess.run([str(fixture.resolve()), str(directory.resolve())], check=True)
@@ -222,7 +222,7 @@ def run(directory: Path, binary: Path, fixture: Path, gpu: bool) -> dict:
         results[name] = record
         checks += 1
 
-    # CodexAstraLocal: Old packets omit the policy while new packets explicitly
+    # Old packets omit the policy while new packets explicitly
     # retain it. The same guest/config must reproduce two distinct source hashes;
     # removing a true policy cannot silently replay under the legacy generator.
     old, new = (results[name]["cpu"] for name in ("dot_legacy", "dot_precise"))
@@ -257,7 +257,7 @@ def run(directory: Path, binary: Path, fixture: Path, gpu: bool) -> dict:
           "direct worker accepted non-boolean arithmetic policy")
     checks += 4
 
-    # CodexAstraLocal: Uppercase producer identities must replay identically, but
+    # Uppercase producer identities must replay identically, but
     # corrupted words/lengths/config hashes must fail before executing a shader.
     uppercase = vc.Capture(copy.deepcopy(written.manifest), written.payload)
     for group in (uppercase.manifest["packets"][0]["key"], uppercase.manifest["packets"][0]["pipeline"]):
@@ -268,7 +268,7 @@ def run(directory: Path, binary: Path, fixture: Path, gpu: bool) -> dict:
     path.write_bytes(vc.encode(uppercase.manifest, uppercase.payload))
     report = replay.replay(path, directory / "result-uppercase", binary, False)
     check(report["packets"][0]["status"] == "replayed", "uppercase hash incorrectly rejected")
-    # CodexAstraLocal: Captured upload spans are analyzed earlier than live index
+    # Captured upload spans are analyzed earlier than live index
     # copying. A later subset stays valid and retains the actual uploaded order.
     subset = vc.read(directory / "u8_widened.uvc")
     subset = replace(subset, "indices", struct.pack("<96H", *([1] * 96)))

@@ -59,7 +59,7 @@ private:
     const Instance& instance;
     vk::UniqueCommandPool cmd_pool;
     std::vector<vk::CommandBuffer> cmd_buffers;
-    // CodexAstraUlt: Failed allocation can leave resized slots without Vulkan handles.
+    // Failed allocation can leave resized slots without Vulkan handles.
     u64 allocated_command_buffers{};
 };
 
@@ -79,14 +79,14 @@ public:
     vk::DescriptorSet Commit();
 
 private:
-    // CodexAstraLocal: A fresh-pool retry carries bounded failure context to the
+    // A fresh-pool retry carries bounded failure context to the
     // owning renderer; no allocation failure may spin or publish a null set.
     void AppendDescriptorPool(std::size_t retained_attempts = 0, bool fresh_pool = false);
     [[noreturn]] void AllocationFailed(const char* operation, vk::Result result,
                                       std::size_t retained_attempts, bool fresh_pool) const;
 
 private:
-    // CodexAstraUlt: Publish allocation cardinality through the existing device owner.
+    // Publish allocation cardinality through the existing device owner.
     const Instance& instance;
     vk::Device device;
     vk::UniqueDescriptorSetLayout descriptor_set_layout;
@@ -94,7 +94,7 @@ private:
     std::vector<vk::DescriptorPoolSize> pool_sizes;
     std::vector<vk::UniqueDescriptorPool> pools;
     std::vector<vk::DescriptorSet> descriptor_sets;
-    // CodexAstraUlt: Count only successful allocations, independently of vector size.
+    // Count only successful allocations, independently of vector size.
     u64 allocated_descriptor_sets{};
 };
 

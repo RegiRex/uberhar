@@ -3,17 +3,12 @@
 // Refer to the license.txt file included.
 
 #include <chrono>
-#include <mutex> // CodexAstraUlt: Serialize worker and explicit synchronous sink access.
+#include <mutex> // Serialize worker and explicit synchronous sink access.
 #include <boost/regex.hpp>
 
 #include <fmt/format.h>
 
-#ifdef _WIN32
-#include <share.h>   // For _SH_DENYWR
-#include <windows.h> // For OutputDebugStringW
-#else
 #define _SH_DENYWR 0
-#endif
 
 #ifdef CITRA_LINUX_GCC_BACKTRACE
 #define BOOST_STACKTRACE_USE_BACKTRACE
@@ -27,9 +22,9 @@
 #include "common/file_util.h"
 #include "common/literals.h"
 #include "common/logging/backend.h"
-#include "common/logging/backend_access.h" // CodexAstraUlt: Signal-aware sink serialization.
-#include "common/logging/diagnostic_queue.h" // CodexAstraUlt: Explicit optional delivery policy.
-#include "common/logging/frame_telemetry.h" // CodexAstraLocal: Required compact timing channel.
+#include "common/logging/backend_access.h" // Signal-aware sink serialization.
+#include "common/logging/diagnostic_queue.h" // Explicit optional delivery policy.
+#include "common/logging/frame_telemetry.h" // Required compact timing channel.
 #include "common/logging/log.h"
 #include "common/logging/log_entry.h"
 #include "common/logging/text_formatter.h"
@@ -59,66 +54,6 @@ public:
     virtual void Close() = 0;
 };
 
-#ifdef HAVE_LIBRETRO
-/**
- * LibRetro backend
- */
-class LibRetroBackend : public Backend {
-public:
-    explicit LibRetroBackend() {}
-    explicit LibRetroBackend(retro_log_printf_t callback) : callback(callback) {}
-
-    ~LibRetroBackend() override = default;
-
-    void Write(const Entry& entry) override {
-        if (callback == nullptr) {
-            return;
-        }
-        retro_log_level log_level;
-
-        switch (entry.log_level) {
-        case Common::Log::Level::Trace:
-            log_level = retro_log_level::RETRO_LOG_DEBUG;
-            break;
-        case Common::Log::Level::Debug:
-            log_level = retro_log_level::RETRO_LOG_DEBUG;
-            break;
-        case Common::Log::Level::Info:
-            log_level = retro_log_level::RETRO_LOG_INFO;
-            break;
-        case Common::Log::Level::Warning:
-            log_level = retro_log_level::RETRO_LOG_WARN;
-            break;
-        case Common::Log::Level::Error:
-            log_level = retro_log_level::RETRO_LOG_ERROR;
-            break;
-        case Common::Log::Level::Critical:
-            log_level = retro_log_level::RETRO_LOG_ERROR;
-            break;
-        default:
-            log_level = retro_log_level::RETRO_LOG_DUMMY;
-        }
-
-        auto str = FormatLogMessage(entry).append(1, '\n');
-        callback(log_level, str.c_str());
-    }
-
-    void Flush() override {}
-
-    void Close() override {}
-
-    void EnableForStacktrace() override {}
-
-    // CodexAstraUlt: Libretro's callback is its only sink; an intentionally absent
-    // file backend cannot determine whether omission records were delivered.
-    bool Available() const {
-        return callback != nullptr;
-    }
-
-private:
-    retro_log_printf_t callback = nullptr;
-};
-#endif
 
 /**
  * Backend that writes to stderr and with color
@@ -161,7 +96,7 @@ private:
 class FileBackend final : public Backend {
 public:
     explicit FileBackend(const std::string& filename, bool rotate = true) {
-        // AstraPro: Keep two prior process logs using the same filesystem path
+        // Keep two prior process logs using the same filesystem path
         // adapter as the existing writer, including Android document providers.
         struct Files {
             bool Exists(const std::string& path) { return FileUtil::Exists(path); }
@@ -172,16 +107,16 @@ public:
                 return FileUtil::Rename(from, to);
             }
         } files;
-        // AstraEH: Recovery failure suppresses rotation; append preserves the original evidence.
+        // Recovery failure suppresses rotation; append preserves the original evidence.
         const auto rotation =
             rotate ? Retention::Rotate(files, filename) : Retention::Result::NoData;
         if (rotation == Retention::Result::Failed) {
-            // AstraPro Log Line: Startup logging is not initialized yet; never
+            // Log line: Startup logging is not initialized yet; never
             // recurse through LOG_WARNING here. Keep the source file by appending.
             std::fputs("Uberhar: log rotation incomplete; preserving current log in append mode\n",
                        stderr);
         }
-        // AstraPro: Append is also safe after a successful rename (new file).
+        // Append is also safe after a successful rename (new file).
         // A provider/permission failure must never lead to truncating crash data.
         // _SH_DENYWR allows readers on Windows and is 0 on other platforms.
         file = std::make_unique<FileUtil::IOFile>(filename, "a", _SH_DENYWR);
@@ -210,7 +145,7 @@ public:
         // Prevent logs from exceeding a set maximum size in the event that log entries are spammed.
         const auto write_limit = 100_MiB;
         const bool write_limit_exceeded = bytes_written > write_limit;
-        // AstraPro: No per-line flush in the hot path; retain existing error and
+        // No per-line flush in the hot path; retain existing error and
         // size-limit flushing and add bounded progress for abnormal process exits.
         const bool periodic_flush = flush_policy.Due(entry.timestamp);
         if (entry.log_level >= Level::Error || write_limit_exceeded || periodic_flush) {
@@ -225,7 +160,7 @@ public:
     }
 
     void Flush() override {
-        // AstraEH: Idle timer wakeups cost no file operation when there are no new bytes.
+        // Idle timer wakeups cost no file operation when there are no new bytes.
         if (dirty) {
             if (!file->Flush())
                 healthy.store(false, std::memory_order_relaxed);
@@ -266,9 +201,6 @@ public:
     ~DebuggerBackend() override = default;
 
     void Write(const Entry& entry) override {
-#ifdef _WIN32
-        ::OutputDebugStringW(UTF8ToUTF16W(FormatLogMessage(entry).append(1, '\n')).c_str());
-#endif
     }
 
     void Flush() override {}
@@ -322,20 +254,6 @@ public:
         }
         return *instance;
     }
-#ifdef HAVE_LIBRETRO
-    static void Initialize(retro_log_printf_t callback) {
-        if (instance) {
-            LOG_WARNING(Log, "Reinitializing logging backend");
-            return;
-        }
-        initialization_in_progress_suppress_logging = true;
-        Filter filter;
-        filter.ParseFilterString(Settings::values.log_filter.GetValue());
-        instance = std::unique_ptr<Impl, decltype(&Deleter)>(new Impl(callback, filter), Deleter);
-        initialization_in_progress_suppress_logging = false;
-        logging_initialized = true;
-    }
-#endif
     static void Initialize(std::string_view log_file, bool rotate) {
         if (instance) {
             LOG_WARNING(Log, "Reinitializing logging backend");
@@ -371,7 +289,7 @@ public:
         instance->StopBackendThread();
     }
 
-    // AstraEH: Execute flushes on the logger thread, after all earlier queued messages.
+    // Execute flushes on the logger thread, after all earlier queued messages.
     // A shared promise remains alive even if an export times out before it is processed.
     static bool Flush() {
         if (!logging_initialized || !instance) {
@@ -380,7 +298,7 @@ public:
         Entry barrier{};
         barrier.flush_request = std::make_shared<std::promise<void>>();
         auto done = barrier.flush_request->get_future();
-        // CodexAstraUlt-2: Both queue locks are attempted without waiting, so a stalled
+        // Both queue locks are attempted without waiting, so a stalled
         // producer cannot block crash handling before the five-second barrier timeout.
         if (!instance->message_queue.TryEmplace(std::move(barrier))) {
             return false;
@@ -427,7 +345,7 @@ public:
             !boost::regex_search(FormatLogMessage(new_entry), regex_filter)) {
             return;
         }
-        // CodexAstraUlt: Optional progress records cannot stall a rendering producer
+        // Optional progress records cannot stall a rendering producer
         // behind slow sinks. Reliable messages keep existing FIFO/synchronous behavior.
         SubmitEntry(message_queue, std::move(new_entry), delivery,
                     Settings::values.instant_debug_log.GetValue(), diagnostic_omissions,
@@ -458,10 +376,6 @@ public:
     }
 
 private:
-#ifdef HAVE_LIBRETRO
-    Impl(retro_log_printf_t callback, const Filter& filter_)
-        : filter{filter_}, file_backend{""}, libretro_backend{callback} {}
-#endif
     Impl(const std::string& file_backend_filename, const Filter& filter_, bool rotate)
         : filter{filter_}, file_backend{file_backend_filename, rotate},
           telemetry_prefix{fmt::format("{}.frames-{}-", file_backend_filename,
@@ -530,18 +444,14 @@ private:
 #endif
     }
 
-    // CodexAstraUlt: Report optional omissions directly from the existing log worker,
+    // Report optional omissions directly from the existing log worker,
     // never through a producer or an extra thread. An unavailable primary sink retains
     // its pending count; acknowledgement excludes any new omissions during this write.
     void ReportDiagnosticOmissions(bool force) {
-        // CodexAstraUlt: Check the actual primary sink on each platform; a null
+        // Check the actual primary sink on each platform; a null
         // libretro callback retains counts just like an unavailable ordinary file.
         const auto sink_available = [this] {
-#ifdef HAVE_LIBRETRO
-            return libretro_backend.Available();
-#else
             return file_backend.Healthy();
-#endif
         };
         if (!diagnostic_omissions.Pending() || !sink_available()) {
             return;
@@ -550,7 +460,7 @@ private:
         if (!count) {
             return;
         }
-        // CodexAstraUlt Log Line: At most one per five seconds plus explicit flush/stop;
+        // Log line: At most one per five seconds plus explicit flush/stop;
         // only opted-in diagnostics were omitted, not lifecycle/error records or draws.
         const auto report = CreateEntry(
             Class::Log, Level::Warning, TrimSourcePath(__FILE__), __LINE__, __func__,
@@ -569,10 +479,10 @@ private:
             Common::SetCurrentThreadName("citra:Log");
             Entry entry;
             const auto write_logs = [this, &entry]() {
-                // CodexAstraUlt: A flush/export includes pending omission evidence
+                // A flush/export includes pending omission evidence
                 // before its barrier acknowledges; ordinary records keep the cadence.
                 ReportDiagnosticOmissions(static_cast<bool>(entry.flush_request));
-                // AstraEH: Barriers are control messages, never formatted as log lines.
+                // Barriers are control messages, never formatted as log lines.
                 if (entry.flush_request) {
                     DrainFrameTelemetry();
                     ForEachBackend([](Backend& backend) { backend.Flush(); });
@@ -583,13 +493,13 @@ private:
             };
             while (!stop_token.stop_requested()) {
                 DrainFrameTelemetry();
-                // AstraEH: A cancelled PopWait leaves its output untouched; clear the
+                // A cancelled PopWait leaves its output untouched; clear the
                 // previous entry so shutdown cannot acknowledge a flush barrier twice.
                 entry = {};
                 if (!message_queue.PopWaitFor(entry, stop_token, std::chrono::seconds{1})) {
-                    // CodexAstraUlt: Reuse the existing quiet-tail wakeup for summaries.
+                    // Reuse the existing quiet-tail wakeup for summaries.
                     ReportDiagnosticOmissions(false);
-                    // CodexAstraUlt: Optional records remain queued in synchronous debug
+                    // Optional records remain queued in synchronous debug
                     // mode, so its producers and this idle flush share the sink lock.
                     BackendAccessGuard lock{backend_mutex};
                     file_backend.Flush();
@@ -607,9 +517,9 @@ private:
             while (max_logs_to_write-- && message_queue.TryPop(entry)) {
                 write_logs();
             }
-            // CodexAstraUlt: Final accounting precedes the existing backend flush/close.
+            // Final accounting precedes the existing backend flush/close.
             ReportDiagnosticOmissions(true);
-            // CodexAstraLocal: Drain this finite queue independently of the ordinary
+            // Drain this finite queue independently of the ordinary
             // logger's 100-entry shutdown quota; final records are flushed by the sink.
             DrainFrameTelemetry();
         });
@@ -617,7 +527,7 @@ private:
 
     void DrainFrameTelemetry() {
         frame_telemetry.Drain([this](const FrameTelemetry::Record& record) {
-            // CodexAstraLocal TEST-ONLY LOG: Size-rotated compact evidence is retained
+            // TEST-ONLY LOG: Size-rotated compact evidence is retained
             // without a runtime cutoff or overwriting earlier chunks. Remove with
             // frame telemetry; never route it through optional log admission.
             if (telemetry_prefix.empty()) return false;
@@ -671,19 +581,15 @@ private:
     }
 
     void ForEachBackend(auto lambda) {
-        // CodexAstraUlt: Protect sink state from explicit synchronous producers and
+        // Protect sink state from explicit synchronous producers and
         // the async worker. Never enqueue or wait for queue capacity under this lock.
         BackendAccessGuard lock{backend_mutex};
-#ifdef HAVE_LIBRETRO
-        lambda(static_cast<Backend&>(libretro_backend));
-#else
         lambda(static_cast<Backend&>(debugger_backend));
         lambda(static_cast<Backend&>(color_console_backend));
         lambda(static_cast<Backend&>(file_backend));
 #ifdef ANDROID
         lambda(static_cast<Backend&>(lc_backend));
 #endif // ANDROID
-#endif // HAVE_LIBRETRO
     }
 
     static void Deleter(Impl* ptr) {
@@ -694,7 +600,7 @@ private:
     [[noreturn]] static void HandleSignal(int sig) {
         signal(SIGABRT, SIG_DFL);
         signal(SIGSEGV, SIG_DFL);
-        // CodexAstraUlt: A thread faulting while acquiring/holding the sink lock
+        // A thread faulting while acquiring/holding the sink lock
         // cannot park for a helper that joins/locks the same backend. Abort on the
         // original thread without any IO; this exceptional path loses the custom
         // text backtrace but leaves OS/core collection possible, never guaranteed.
@@ -742,13 +648,10 @@ private:
 #ifdef ANDROID
     LogcatBackend lc_backend{};
 #endif
-#ifdef HAVE_LIBRETRO
-    LibRetroBackend libretro_backend;
-#endif
 
     MPSCQueue<Entry> message_queue{};
-    DiagnosticDropCounter diagnostic_omissions; // CodexAstraUlt: Fixed-size optional-loss evidence.
-    std::mutex backend_mutex; // CodexAstraUlt: Optional producers never acquire this mutex.
+    DiagnosticDropCounter diagnostic_omissions; // Fixed-size optional-loss evidence.
+    std::mutex backend_mutex; // Optional producers never acquire this mutex.
     std::chrono::steady_clock::time_point time_origin{std::chrono::steady_clock::now()};
     std::jthread backend_thread;
 
@@ -761,12 +664,6 @@ private:
 };
 } // namespace
 
-#ifdef HAVE_LIBRETRO
-void LibRetroStart(retro_log_printf_t callback) {
-    Impl::Initialize(callback);
-    Impl::Start();
-}
-#endif
 
 void Initialize(std::string_view log_file, bool rotate) {
     Impl::Initialize(log_file.empty() ? LOG_FILE : log_file, rotate);
@@ -787,7 +684,7 @@ void Start() {
     Impl::Start();
 }
 
-// AstraEH: Public export barrier; the logging instance owns its queue and file handles.
+// Public export barrier; the logging instance owns its queue and file handles.
 bool Flush() {
     return Impl::Flush();
 }
@@ -817,13 +714,13 @@ void SetColorConsoleBackendEnabled(bool enabled) {
 void FmtLogMessageImpl(Class log_class, Level log_level, const char* filename,
                        unsigned int line_num, const char* function, fmt::string_view format,
                        const fmt::format_args& args) {
-    // CodexAstraUlt: Retain the original reliable ABI used by existing callers and
+    // Retain the original reliable ABI used by existing callers and
     // host probe stubs; the delivery extension does not replace their entry point.
     FmtLogMessageWithDeliveryImpl(log_class, log_level, filename, line_num, function, format, args,
                                   Delivery::Reliable);
 }
 
-// CodexAstraUlt: Filtering and record formatting remain shared by both deliveries.
+// Filtering and record formatting remain shared by both deliveries.
 void FmtLogMessageWithDeliveryImpl(Class log_class, Level log_level, const char* filename,
                                    unsigned int line_num, const char* function,
                                    fmt::string_view format, const fmt::format_args& args,

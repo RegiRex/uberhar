@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Finite production-extraction pass metadata/order fixture.
+"""Finite production-extraction pass metadata/order fixture.
 
 Recording endpoints model queued binding/draw, timestamp availability and GPU tick
 retirement. No Vulkan driver, device performance or whole-frame output is tested.
@@ -37,7 +37,7 @@ def main():
         source = args.source_root / 'src/video_core/renderer_vulkan'
         cpp = read(source / 'vk_render_manager.cpp')
         header = read(source / 'vk_render_manager.h')
-        # CodexAstraLocal: Track the production type used by the extracted fields
+        # Track the production type used by the extracted fields
         # so its changes invalidate evidence just like the owning header does.
         read(source / 'uberhar_pass_union.h')
         pipeline = read(source / 'vk_pipeline_cache.h')
@@ -74,10 +74,10 @@ def main():
             (output / (name + '.compile.stderr')).write_bytes(built.stderr)
             row = {'name': name, 'compile_exit': built.returncode, 'command': command}
             proof['variants'].append(row)
-            # CodexAstraLocal: A failed compile is always a failed gate, including
+            # A failed compile is always a failed gate, including
             # negative controls; only the expected runtime assertion is success.
             if built.returncode:
-                # CodexAstraLocal: Keep compiler diagnostics in the job log as
+                # Keep compiler diagnostics in the job log as
                 # well as the artifact so the failing dependency is immediately visible.
                 print(built.stdout.decode(errors='replace'), end='')
                 print(built.stderr.decode(errors='replace'), end='')

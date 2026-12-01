@@ -5,7 +5,7 @@
 #include "common/logging/log.h"
 #include "common/settings.h"
 #include "video_core/gpu.h"
-#include "video_core/shader_recovery_error.h" // CodexAstraLocal: Contained strict-backend failure.
+#include "video_core/shader_recovery_error.h" // Contained strict-backend failure.
 #ifdef ENABLE_OPENGL
 #include "video_core/renderer_opengl/renderer_opengl.h"
 #endif
@@ -27,20 +27,20 @@ std::unique_ptr<RendererBase> CreateRenderer(Frontend::EmuWindow& emu_window,
                                              Frontend::EmuWindow* secondary_window,
                                              Pica::PicaCore& pica, Core::System& system) {
     const auto graphics_api = Settings::GetWorkingGraphicsAPI();
-    // CodexAstraLocal: Retired profiles are migrated before this factory. Keep
+    // Retired profiles are migrated before this factory. Keep
     // the reusable internal Software backend, without a standalone UI model.
-    // CodexAstraLocal: Only supported renderers reach factory selection after profile migration.
+    // Only supported renderers reach factory selection after profile migration.
     switch (graphics_api) {
-// CodexAstraLocal: Retain the desktop/reference core, but compile no Android selection route.
+// Retain the desktop/reference core, but compile no Android selection route.
 #if defined(ENABLE_SOFTWARE_RENDERER) && !defined(ANDROID)
     case Settings::GraphicsAPI::Software:
-        // CodexAstraLocal: Keep the reusable desktop/reference CPU renderer isolated
+        // Keep the reusable desktop/reference CPU renderer isolated
         // from guest GPU rasterization; Android cannot select this constructor.
         return std::make_unique<SwRenderer::RendererSoftware>(system, pica, emu_window,
                                                              secondary_window);
 #else
     case Settings::GraphicsAPI::Software:
-        // CodexAstraLocal: A disabled build cannot silently change CPU graphics.
+        // A disabled build cannot silently change CPU graphics.
         throw ShaderRecoveryError{"CPU Software renderer is unavailable in this build"};
 #endif
 #ifdef ENABLE_VULKAN

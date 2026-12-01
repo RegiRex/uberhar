@@ -8,7 +8,7 @@ import java.io.InputStream
 import org.junit.Assert.*
 import org.junit.Test
 
-// CodexAstraUlt: Pure JVM coverage of bounds and unknown-value semantics; no simulated
+// Pure JVM coverage of bounds and unknown-value semantics; no simulated
 // Android RSS/driver result is used as evidence of device memory consumption.
 class UberharProcessMemoryTest {
     @Test fun kernelUnitsAndRealZero() {
@@ -24,7 +24,7 @@ class UberharProcessMemoryTest {
         assertEquals(0L, sample.swapKiB)
     }
 
-    // CodexAstraUlt: Invalid/missing counters are not converted into zero or a capacity
+    // Invalid/missing counters are not converted into zero or a capacity
     // claim. A duplicate remains unknown even when a third value looks valid.
     @Test fun invalidAndDuplicateFieldsStayUnknown() {
         for (raw in listOf("-1 kB", "42 B", "42", "1.5 kB", "999999999999999999999 kB"))
@@ -37,7 +37,7 @@ class UberharProcessMemoryTest {
         assertEquals(9L, sample.fileKiB)
     }
 
-    // CodexAstraUlt: An endless source, short reads and denied proc access all have
+    // An endless source, short reads and denied proc access all have
     // bounded work; the overflow sentinel never becomes a partial valid sample.
     @Test fun boundedReadsAndUnavailableProc() {
         var bytesRead = 0
@@ -62,7 +62,7 @@ class UberharProcessMemoryTest {
         assertEquals("invalid_read", UberharProcessMemory.read(stalled).source)
     }
 
-    // CodexAstraUlt: Accept a complete exactly-at-limit status file, reject one byte
+    // Accept a complete exactly-at-limit status file, reject one byte
     // more, and retain zero as a valid counter independent of system page size.
     @Test fun exactBoundary() {
         val prefix = "VmRSS: 0 kB\n"

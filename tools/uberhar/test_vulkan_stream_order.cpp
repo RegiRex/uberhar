@@ -1,4 +1,4 @@
-// CodexAstraLocal: Execute extracted stream/scheduler/pass and CPU draw seams
+// Execute extracted stream/scheduler/pass and CPU draw seams
 // with recording endpoints. No Vulkan driver, device, shader or pixel executes.
 #include <algorithm>
 #include <array>
@@ -24,18 +24,18 @@
 #include <utility>
 #include <vector>
 #include "video_core/renderer_vulkan/uberhar_pass_union.h"
-// CodexAstraUlt-2: New owner counters execute without altering recorded commands.
+// New owner counters execute without altering recorded commands.
 #include "video_core/renderer_vulkan/uberhar_pass_counters.h"
 #include "video_core/uberhar_owned_vertex_upload.h"
-#include "common/uberhar_sampled_duration.h" // CodexAstraLocal: Real sparse timer, no changed ordering.
+#include "common/uberhar_sampled_duration.h" // Real sparse timer, no changed ordering.
 
 using u8 = std::uint8_t;
 using u16 = std::uint16_t;
 using u32 = std::uint32_t;
 using u64 = std::uint64_t;
 using s32 = std::int32_t;
-using s64 = std::int64_t; // CodexAstraLocal: Production contained-area bounds use widened signed sums.
-// CodexAstraLocal: Match both existing fixture failures and the production
+using s64 = std::int64_t; // Production contained-area bounds use widened signed sums.
+// Match both existing fixture failures and the production
 // scheduler's typed conversion signature without executing a Vulkan driver.
 namespace VideoCore {
 struct ShaderRecoveryError : std::runtime_error {
@@ -43,7 +43,7 @@ struct ShaderRecoveryError : std::runtime_error {
     explicit ShaderRecoveryError(const char* message) : std::runtime_error(message) {}
 };
 }
-// CodexAstraLocal: Extract the real texture-type values for the new storage-read
+// Extract the real texture-type values for the new storage-read
 // pass guard; the recording fixture keeps all texture inputs at ordinary 2D.
 namespace Pica {
 struct PipelineRegs { enum class UseGS { No, Yes }; enum class TriangleTopology { List, Strip }; };
@@ -80,7 +80,7 @@ struct Rectangle {
 };
 } // namespace Common
 
-// CodexAstraLocal: Command-buffer state is independent for each allocation;
+// Command-buffer state is independent for each allocation;
 // unique payload expectations detect overwrites as well as missing draw setup.
 struct Observation {
     bool begun{}, ended{}, pass{}, pipeline{}, vertices{};
@@ -106,10 +106,10 @@ struct Driver {
     }
 };
 
-// CodexAstraLocal: These types only satisfy the extracted command signatures.
+// These types only satisfy the extracted command signatures.
 // Their checks are not a substitute for Vulkan validation or memory visibility.
 namespace vk {
-// CodexAstraLocal: The extracted wait/submit bodies name this error even on
+// The extracted wait/submit bodies name this error even on
 // their healthy path. No modeled command raises a Vulkan error in this gate.
 struct SystemError : std::runtime_error {
     using std::runtime_error::runtime_error;
@@ -230,7 +230,7 @@ struct CommandBuffer {
         d->vertex_offset = offset;
         d->Event(id, "bind-vertices");
     }
-    // CodexAstraLocal: Indexed byte reconstruction has its own actual uploader
+    // Indexed byte reconstruction has its own actual uploader
     // fixture. This ordering population keeps that control OFF explicitly.
     void bindIndexBuffer(Buffer, u64, IndexType) { Require(false, "unexpected indexed branch"); }
     void drawIndexed(u32, u32, u32, s32, u32) { Require(false, "unexpected indexed draw"); }
@@ -264,8 +264,8 @@ struct Instance {
     void RecordRawStreamFree(u64) const {}
 };
 
-// CodexAstraLocal: Retain production stream-order checks without retired packet adapters.
-// CodexAstraLocal: Submission and completion are explicit deterministic events.
+// Retain production stream-order checks without retired packet adapters.
+// Submission and completion are explicit deterministic events.
 // Real scheduler method bodies run, while queue draining and OS waiting do not.
 struct Master {
     u64 current = 1, gpu{}, submitted{};
@@ -303,12 +303,12 @@ struct Chunk {
     bool Empty() const { return commands.empty(); }
     void Discard() { commands.clear(); }
     void MarkSubmit() { submit = true; }
-    // CodexAstraLocal: Queue timestamp does not enqueue GPU commands.
+    // Queue timestamp does not enqueue GPU commands.
     void MarkQueued(bool) {}
 };
 class Scheduler {
 public:
-    // CodexAstraLocal: Preserve complete extracted submission/wait bodies while
+    // Preserve complete extracted submission/wait bodies while
     // modeling only their diagnostic counters, never suppressing an actual wait.
     bool diagnostics_enabled{};
     Common::Uberhar::SampledDuration submission_wait, gpu_wait;
@@ -373,19 +373,19 @@ struct Framebuffer {
 constexpr u32 MinDrawsToFlush = 20;
 class RenderManager {
 public:
-    // CodexAstraLocal: Diagnostic fields must not change fixture construction.
+    // Diagnostic fields must not change fixture construction.
     RenderManager(const Instance& instance_, Scheduler& scheduler_)
         : instance{instance_}, scheduler{scheduler_} {}
-    // CodexAstraLocal: Optional timing adds no synthetic barrier/pass/flush in
+    // Optional timing adds no synthetic barrier/pass/flush in
     // this ordering fixture; real Vulkan query validity has separate checks.
     bool diagnostics_enabled{};
-    // CodexAstraUlt-2: This is the timestamp-OFF/counter-ON production combination.
+    // This is the timestamp-OFF/counter-ON production combination.
     bool counter_enabled{true};
     PassCounters pass_counters;
     PassCounters::Kind counter_managed_kind{PassCounters::Kind::Framebuffer};
 #include "pass-counter-hooks.inc"
     u64 diagnostic_reuses{}, diagnostic_flushes{};
-    // CodexAstraLocal: This order fixture disables sampling; keep its new
+    // This order fixture disables sampling; keep its new
     // observer/reason endpoints inert instead of omitting production calls.
     u64 diagnostic_feedback_requests{};
     std::array<u64, static_cast<std::size_t>(PassEndReason::Count)> diagnostic_end_reasons{};
@@ -401,7 +401,7 @@ public:
     std::array<vk::Image, 2> images{};
     std::array<vk::ImageAspectFlags, 2> aspects{};
     bool shadow_rendering{};
-    // CodexAstraLocal: Keep containment OFF in the pre-existing stream-order
+    // Keep containment OFF in the pre-existing stream-order
     // oracle. Its actual guards remain compiled; test_work_reduction covers ON.
     bool containment_eligible{}, reuse_contained_pass{};
     u64 contained_pass_reuses{}, containment_refusals{}, containment_submission_boundaries{};
@@ -440,7 +440,7 @@ public:
     std::optional<std::size_t> invalidation_mark;
     u64 wait_bound{};
     u64 mapping_generation{};
-    // CodexAstraLocal: Actual Map now has an opt-in cached-range fence;
+    // Actual Map now has an opt-in cached-range fence;
     // this geometry-only fixture leaves it unmarked, preserving its old scope.
     u64 last_draw_use_tick{};
     std::shared_ptr<Allocation> allocation;
@@ -457,7 +457,7 @@ public:
     u64 Handle() const { return buffer; }
 };
 #include "production.inc"
-// CodexAstraLocal: Controlled backing bytes replace only device allocation;
+// Controlled backing bytes replace only device allocation;
 // source-derived leases and final watches are shared by all modeled commands.
 StreamBuffer::StreamBuffer(const Instance& i,Scheduler& s,u32 bytes)
     :instance(i),scheduler(s),data(bytes),mapped(data.data()),stream_buffer_size(bytes) {
@@ -466,7 +466,7 @@ StreamBuffer::StreamBuffer(const Instance& i,Scheduler& s,u32 bytes)
 }
 
 
-// CodexAstraLocal: Selection/token bookkeeping is a counter model; only the
+// Selection/token bookkeeping is a counter model; only the
 // selected pipeline/descriptor recording statements are production extracts.
 struct SelectedPipeline { u64 Handle() const { return 3; } };
 struct PipelineCache {
@@ -501,7 +501,7 @@ struct PipelineCache {
     }
 };
 
-// CodexAstraLocal: Synthetic records witness byte preservation only, not the
+// Synthetic records witness byte preservation only, not the
 // actual HardwareVertex arithmetic/ABI already covered by other gates.
 struct HardwareVertex { std::array<u8, 88> bytes; };
 static_assert(sizeof(HardwareVertex) == 88);
@@ -518,7 +518,7 @@ struct Raster {
     StreamBuffer& stream_buffer;
     PipelineCache pipeline_cache;
     std::vector<HardwareVertex> vertex_batch;
-    // CodexAstraLocal: These independent optimization controls remain OFF in
+    // These independent optimization controls remain OFF in
     // the inherited36-case ordering oracle; their complete production branches
     // still compile. Dedicated indexed/owned fixtures exercise ON byte lifetime.
     bool indexed_cpu_output_enabled{}, worker_cpu_upload_enabled{};
@@ -533,7 +533,7 @@ struct Raster {
     Framebuffer framebuffer;
     Common::Rectangle<u32> draw_rect{0, 32, 32, 0};
     u32 pipeline_info{}, software_layout{};
-    // CodexAstraLocal: Diagnostic guest-target endpoints are inert in this
+    // Diagnostic guest-target endpoints are inert in this
     // unsampled fixture; preserve the production post-enqueue call unchanged.
     struct DiagnosticTarget {
         u32 GetColorBufferPhysicalAddress() const { return 0x1000; }
@@ -543,7 +543,7 @@ struct Raster {
         struct { DiagnosticTarget framebuffer; } framebuffer;
         struct { Pica::PipelineRegs::UseGS use_gs{Pica::PipelineRegs::UseGS::No};
             TriangleTopology triangle_topology{TriangleTopology::List}; } pipeline;
-        // CodexAstraLocal: Explicit ordinary-texture/no-shadow inputs let the
+        // Explicit ordinary-texture/no-shadow inputs let the
         // unchanged production setup compute its real pass hazard argument.
         struct { struct { struct {
             auto Value() const { return Pica::TexturingRegs::TextureConfig::Texture2D; }
@@ -551,12 +551,12 @@ struct Raster {
         struct { struct { bool enable_shadow{}; } config0; } lighting;
     } regs;
     struct { void* ready{}; } cpu_bridge;
-    // CodexAstraLocal: Witness the real CPU-tail hook at its final tick. The
+    // Witness the real CPU-tail hook at its final tick. The
     // separate cached-buffer gate executes the three actual ring stamps/reads.
     u64 cached_use_tick{};
     void MarkCachedShaderBuffersUsed() { cached_use_tick = scheduler.CurrentTick(); }
 
-    // CodexAstraLocal: The original sample call sites execute below, while
+    // The original sample call sites execute below, while
     // this owner only records their ticks and does not allocate a GPU query.
     struct ComputeQueries {
         Scheduler& scheduler;
@@ -576,7 +576,7 @@ struct Raster {
     }
     void Draw(u32 count, bool sampled, int mutant, bool use_deferred=false) {
         Payload(count);
-        // CodexAstraLocal: Ordinary fixtures retain original vector upload;
+        // Ordinary fixtures retain original vector upload;
         // deferred fixtures own immutable bytes before any ring/setup operation.
         std::shared_ptr<Packet> deferred;
         if(use_deferred) {
@@ -603,7 +603,7 @@ struct Raster {
 #include "setup.inc"
 #include "candidate-tail.inc"
         }
-        // CodexAstraLocal: Query pairing is modeled tick accounting, not query
+        // Query pairing is modeled tick accounting, not query
         // execution. The storage watch must nevertheless name the final draw tick.
 #include "end-sample.inc"
         scheduler.driver.draw_ticks.push_back(scheduler.CurrentTick());
@@ -616,16 +616,16 @@ struct Raster {
 };
 } // namespace Vulkan
 
-// CodexAstraLocal: Preserve every draw in six wrap/pass situations with both
+// Preserve every draw in six wrap/pass situations with both
 // sampled and optional-owner states; two source-derived defects must fail.
 int main(int argc, char** argv) {
     try {
         using namespace Vulkan;
         const int mutant = argc > 1 ? std::stoi(argv[1]) : 0;
-        // CodexAstraLocal: Execute each intended defect on both independent routes.
+        // Execute each intended defect on both independent routes.
         const int route = argc > 2 ? std::stoi(argv[2]) : 0;
         unsigned cases{}, legacy_checks{};
-        // CodexAstraLocal: Keep all prior ordinary sample/owner combinations;
+        // Keep all prior ordinary sample/owner combinations;
         // permanent-state deferred admission has no GPU sample query.
         for (bool worker : {false,true}) for (bool deferred : {false,true}) for (bool sampled : {false,true}) {
             if (worker && (deferred || mutant)) continue;
@@ -689,7 +689,7 @@ int main(int argc, char** argv) {
                               << " bytes=exact draws=3 selects=3 watch_tick=" << driver.draw_ticks.back()
                               << " last_cb=" << driver.draws.back().cb
                               << " vertex_count=" << driver.draws.back().vertices << '\n';
-                    // CodexAstraLocal: Retain the finite queue trace as evidence
+                    // Retain the finite queue trace as evidence
                     // of command ordering; it is not runtime diagnostic output.
                     for (const auto& event : driver.events) std::cout << " EVENT " << event << '\n';
                     ++cases;
@@ -697,7 +697,7 @@ int main(int argc, char** argv) {
                 }
             }
         }
-        // CodexAstraLocal: Keep the complete inherited ordering population while
+        // Keep the complete inherited ordering population while
         // adding actual owned-upload branches with final tick/ring-wrap witnesses.
         if (!mutant && !route) Require(legacy_checks == 1252, "original36 checks preserved");
         std::cout << "PASS cases=" << cases << " checks=" << checks

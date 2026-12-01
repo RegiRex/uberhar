@@ -1,6 +1,5 @@
 # Private vertex capture and offline replay
 
-<!-- CodexAstraLocal: Document the finite, opt-in diagnostic and its operational limits without presenting it as a Dark Moon graphics fix. -->
 The 0.1.25 candidate's capture is disabled unless the exact title has a valid
 `config/uberhar_vertex_capture.json` sidecar. It observes optional-ready Combo
 draws. It does not alter draw admission, shader math, or Native execution. Its
@@ -14,7 +13,6 @@ title-cache deletion. Warm runs cannot qualify first-run performance.
 
 ## Discover, then select using the same APK
 
-<!-- CodexAstraLocal: Use stable identities plus a global per-swap ordinal, never a process-local pipeline pointer or a filtered occurrence counter. -->
 Create an ignored, private working directory and prepare a discovery sidecar:
 
 ```sh
@@ -53,7 +51,6 @@ ghost corruption separately.
 
 ## Replay and interpret
 
-<!-- CodexAstraLocal: Keep immutable recorded inputs and actual bound uniforms distinct from current/intended state and counterfactual controls. -->
 Use the matching APK source checkout and the existing ModernGL environment:
 
 ```sh
@@ -100,7 +97,6 @@ diagnostic summaries may describe results without including those payloads.
 
 ## Regression gates
 
-<!-- CodexAstraLocal: Synthetic fixtures make the diagnostic independently testable without distributing game content. -->
 ```sh
 python3 tools/uberhar/test_vertex_capture_replay.py
 build/uberhar-render-env/bin/python tools/uberhar/test_vertex_capture_replay.py \
@@ -113,7 +109,6 @@ u8 index widening, signed/unsigned/scaled/fixed/padded inputs, stale bound
 uniforms, strict parser limits and the discovery ordinal contract. These are
 host correctness checks, not device performance measurements.
 
-<!-- CodexAstraLocal: Preserve old shader identity while making the new optional arithmetic contract explicit in private captures and replay interpretation. -->
 From 0.1.26, packet `extra.precise_jit_dot` records whether Combo generated
 precise JIT-ordered DP4/DPH additions. It is a strict JSON boolean; an absent
 field in a 0.1.25 artifact means the legacy generator. The reader does not

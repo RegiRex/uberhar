@@ -1,4 +1,4 @@
-# Uberhar branch build: compiles a working branch into an ARM64 APK that installs
+# FableAi: Uberhar branch build: compiles a working branch into an ARM64 APK that installs
 # next to the main Uberhar app, and offers it as a direct download from the run page.
 #
 # It differs from the release workflow (uberhar-alpha.yml) on purpose:
@@ -35,6 +35,12 @@ env:
   KEYSTORE: /home/runner/.android/uberhar-branch.keystore
 
 jobs:
+  # FableAi: The same host checks the release build requires (shader generation,
+  # renderer logic, settings registration). They run production source on Linux,
+  # so a branch APK is only worth installing when this job is green too.
+  host-checks:
+    uses: ./.github/workflows/uberhar-shaders.yml
+
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 150

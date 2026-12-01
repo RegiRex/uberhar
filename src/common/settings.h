@@ -25,9 +25,9 @@ enum class GraphicsAPI {
     Vulkan = 2,
 };
 
-// AstraEH: Values match Android's mutually exclusive test switches; zero preserves custom settings.
-// CodexAstraUlt: Append the fragment-isolation preset; persisted IDs 0–3 retain their meanings.
-// CodexAstraLocal: Keep original persisted IDs; retired values migrate in the profile loader.
+// Values match Android's mutually exclusive test switches; zero preserves custom settings.
+// Append the fragment-isolation preset; persisted IDs 0–3 retain their meanings.
+// Keep original persisted IDs; retired values migrate in the profile loader.
 enum class UberharTestMode : u32 {
     Custom = 0,
     Native = 1,
@@ -536,7 +536,7 @@ struct Values {
 #endif
         GraphicsAPI::Software, GraphicsAPI::Vulkan, Keys::graphics_api};
     // clang-format on
-    // CodexAstraLocal: 0=automatic, 1/2=total CPU raster participants including
+    // 0=automatic, 1/2=total CPU raster participants including
     // the caller. The renderer clamps this restart-only budget to allowed CPUs.
     SwitchableSetting<u32, true> software_renderer_workers{0, 0, 2,
                                                           Keys::software_renderer_workers};
@@ -548,29 +548,32 @@ struct Values {
     SwitchableSetting<bool> spirv_shader_gen{true, Keys::spirv_shader_gen};
     SwitchableSetting<bool> disable_spirv_optimizer{true, Keys::disable_spirv_optimizer};
     SwitchableSetting<bool> async_shader_compilation{false, Keys::async_shader_compilation};
-    // AstraEH: Vulkan-only experiments; false preserves upstream rendering by default.
+    // Vulkan-only experiments; false preserves upstream rendering by default.
     SwitchableSetting<bool> uberhar_hybrid_tev{false, Keys::uberhar_hybrid_tev};
     SwitchableSetting<bool> uberhar_force_tev{false, Keys::uberhar_force_tev};
-    // AstraEH: Effective only inside hybrid mode; independently disable for A/B tests.
+    // Effective only inside hybrid mode; independently disable for A/B tests.
     SwitchableSetting<bool> uberhar_cpu_vertex_bridge{true, Keys::uberhar_cpu_vertex_bridge};
-    // CodexAstraLocal: Session-frozen Combo placement comparison, independent
+    // Session-frozen Combo placement comparison, independent
     // of fragment specialization. Default retains the existing ready GPU route.
     SwitchableSetting<bool> uberhar_cpu_vertex_only{false, Keys::uberhar_cpu_vertex_only};
-    // CodexAstraLocal: Independent, session-frozen controls isolate fragment,
+    // Independent, session-frozen controls isolate fragment,
     // assembly and texture scheduling without changing mode or dropping draws.
     SwitchableSetting<bool> uberhar_native_full_fragments{true, Keys::uberhar_native_full_fragments};
-    // CodexAstraLocal: Test the existing asynchronous pass-end submission policy on Turnip.
+    // Test the existing asynchronous pass-end submission policy on Turnip.
     SwitchableSetting<bool> turnip_pass_end_flush{false, Keys::turnip_pass_end_flush};
-    // CodexAstraLocal: Optional generic shader optimization trades first-use compile cost for GPU cost.
+    // Optional generic shader optimization trades first-use compile cost for GPU cost.
     SwitchableSetting<bool> uberhar_optimize_generic_shaders{false, Keys::uberhar_optimize_generic_shaders};
-    // CodexAstraLocal: Independent launch-owned controls retain an exact baseline for each
+    // Independent launch-owned controls retain an exact baseline for each
     // .57 mechanism; observer/census controls never change ordinary error or frame logging.
     SwitchableSetting<bool> uberhar_changed_state_only{true, Keys::uberhar_changed_state_only};
     SwitchableSetting<bool> uberhar_reuse_contained_pass{true, Keys::uberhar_reuse_contained_pass};
     SwitchableSetting<bool> uberhar_typed_primitive_append{true, Keys::uberhar_typed_primitive_append};
     SwitchableSetting<bool> uberhar_include_scissor{true, Keys::uberhar_include_scissor};
     SwitchableSetting<bool> uberhar_adaptive_cpu_workers{true, Keys::uberhar_adaptive_cpu_workers};
-    SwitchableSetting<bool> uberhar_gpu_observer{true, Keys::uberhar_gpu_observer};
+    // FableAi: Off by default. The observer adds GPU timestamp queries and per-pass
+    // attribution work to Native/Combo; it is a measurement tool, so a normal play
+    // session should not pay for it unless the user turns it on.
+    SwitchableSetting<bool> uberhar_gpu_observer{false, Keys::uberhar_gpu_observer};
     SwitchableSetting<bool> uberhar_frame_workload_census{false, Keys::uberhar_frame_workload_census};
     SwitchableSetting<bool> uberhar_prepare_displayed_eye_only{true, Keys::uberhar_prepare_displayed_eye_only};
     SwitchableSetting<bool> uberhar_early_right_eye{false, Keys::uberhar_early_right_eye};
@@ -580,16 +583,16 @@ struct Values {
     SwitchableSetting<bool> uberhar_cpu_clip_reject{false, Keys::uberhar_cpu_clip_reject};
     SwitchableSetting<bool> uberhar_full_pipeline_bank_16{false, Keys::uberhar_full_pipeline_bank_16};
     SwitchableSetting<bool> uberhar_prune_spirv{false, Keys::uberhar_prune_spirv};
-    // CodexAstraLocal: Independent .58 experiments preserve baseline behavior when OFF.
+    // Independent .58 experiments preserve baseline behavior when OFF.
     SwitchableSetting<bool> uberhar_indexed_cpu_output{false, Keys::uberhar_indexed_cpu_output};
     SwitchableSetting<bool> uberhar_mono_guest_3d{false, Keys::uberhar_mono_guest_3d};
     SwitchableSetting<bool> uberhar_cpu_prefix_overlap{true, Keys::uberhar_cpu_prefix_overlap};
     SwitchableSetting<bool> uberhar_parallel_texture_decode{true, Keys::uberhar_parallel_texture_decode};
-    // CodexAstraLocal: Optional process-frozen execution census, off by default;
+    // Optional process-frozen execution census, off by default;
     // the real worker admission/reservation contract remains active either way.
     SwitchableSetting<bool> uberhar_cpu_execution_census{false, Keys::uberhar_cpu_execution_census};
 
-    // AstraEH: Profiles are applied after loading custom values, never written back over them.
+    // Profiles are applied after loading custom values, never written back over them.
     SwitchableSetting<UberharTestMode> uberhar_test_mode{UberharTestMode::Custom,
                                                          Keys::uberhar_test_mode};
     SwitchableSetting<bool> async_presentation{true, Keys::async_presentation};
@@ -714,7 +717,7 @@ struct Values {
     Setting<bool> use_gdbstub{false, Keys::use_gdbstub};
     Setting<u16> gdbstub_port{24689, Keys::gdbstub_port};
     Setting<bool> instant_debug_log{false, Keys::instant_debug_log};
-    // AstraEH: Optional, file-only OS crash evidence; never required for normal logging.
+    // Optional, file-only OS crash evidence; never required for normal logging.
     Setting<bool> android_crash_reports{true, Keys::android_crash_reports};
     Setting<bool> enable_rpc_server{false, Keys::enable_rpc_server};
     Setting<bool> toggle_unique_data_console_type{false, Keys::toggle_unique_data_console_type};
@@ -748,7 +751,7 @@ void SetConfiguringGlobal(bool is_global);
 
 float Volume();
 
-// CodexAstraLocal: Shared page and HID must expose the same effective guest input.
+// Shared page and HID must expose the same effective guest input.
 float GetEffectiveGuest3DSlider();
 
 void LogSettings();

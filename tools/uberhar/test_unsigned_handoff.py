@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraUlt-2: Execute unsigned/signed workflow routes without keys or network."""
+"""Execute unsigned/signed workflow routes without keys or network."""
 
 import hashlib
 import json
@@ -24,7 +24,7 @@ PASSWORD = 'synthetic-secret-do-not-log'
 
 
 def step_body(name):
-    # CodexAstraUlt-2: Execute the actual production shell, including its inline
+    # Execute the actual production shell, including its inline
     # unsigned ZIP inspection, instead of restating those decisions in the test.
     source = WORKFLOW.read_text()
     step = re.search(r'(?m)^      - name: ' + re.escape(name) + r'\s*$', source)
@@ -37,7 +37,7 @@ def step_body(name):
     return textwrap.dedent(body.group(1))
 
 
-# CodexAstraUlt-2: Platform binaries only record their calls and return specified
+# Platform binaries only record their calls and return specified
 # synthetic outcomes; real ZIP/checksum/archive commands continue to execute.
 FAKE_PLATFORM = r'''#!/usr/bin/env python3
 import json, os, sys
@@ -118,7 +118,7 @@ class HandoffTest(unittest.TestCase):
         return result
 
     def fixture_apk(self, signature=None):
-        # CodexAstraUlt-2: These are synthetic ZIPs, never installable APKs.
+        # These are synthetic ZIPs, never installable APKs.
         # Invalid signer controls exercise the actual unsigned-content rejection.
         apk = self.root / 'fixture.apk'
         with zipfile.ZipFile(apk, 'w') as archive:
@@ -148,7 +148,7 @@ class HandoffTest(unittest.TestCase):
 
     def prepare_validation(self, signature=None):
         self.fixture_apk(signature)
-        # CodexAstraUlt-2: Native/manifest validators are unchanged and tested
+        # Native/manifest validators are unchanged and tested
         # elsewhere; their stubs make this fixture inspect workflow routing only.
         (self.tools / 'validate_apk.py').write_text("""
 import hashlib, shutil
@@ -284,7 +284,7 @@ PY
         self.run_step('Validate package and record provenance')
 
     def test_unsigned_mode_rejects_ambiguous_end_marker_comment(self):
-        # CodexAstraUlt-2: Python's ZIP parser (also used by the existing native
+        # Python's ZIP parser (also used by the existing native
         # validator) rejects this ambiguous layout; do not relax that boundary.
         self.prepare_validation('ambiguous-comment')
         self.env.update(UBERHAR_OFFLINE_SIGNING='true', HANDOFF_SIGNATURE_MODE='unsigned')
@@ -316,7 +316,7 @@ PY
         self.assertTrue((self.root / 'artifacts/signature.txt').is_file())
 
     def test_workflow_wiring_and_gradle_opt_in(self):
-        # CodexAstraUlt-2: Structural controls complement shell execution: only
+        # Structural controls complement shell execution: only
         # manual main can request mode; standard artifact lookup/publisher reject it.
         source = WORKFLOW.read_text()
         self.assertIn('offline_signing:\n', source)

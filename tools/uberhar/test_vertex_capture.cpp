@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// CodexAstraLocal: Drive production Session APIs and independently inspect their
+// Drive production Session APIs and independently inspect their
 // binary artifacts. Only filesystem/provider and mapped-buffer plumbing is modeled.
 #include <algorithm>
 #include <array>
@@ -54,7 +54,7 @@ Json Config(std::string id, bool discover = true, u32 width = 4, u32 per_swap = 
         {"selector",{{"attempt_ordinal",0},{"color_addresses",Json::array()}}}};
 }
 
-// CodexAstraLocal: Read the protocol independently of its producer's Writer;
+// Read the protocol independently of its producer's Writer;
 // exact lengths and section bounds must hold even for canceled/partial evidence.
 struct Result {
     Json manifest;
@@ -95,7 +95,7 @@ std::span<const u8> Section(const Result& r, u32 index, const char* name) {
             section.at("size").get<std::size_t>()};
 }
 
-// CodexAstraLocal: Real register/hash/layout types with deliberately different
+// Real register/hash/layout types with deliberately different
 // live PICA intentions and bound UBO contents expose accidental reconstruction.
 struct Fixture {
     Pica::RegsInternal regs{};
@@ -123,7 +123,7 @@ struct Fixture {
         layout.attributes[0].location.Assign(0);
         layout.attributes[0].type.Assign(Pica::PipelineRegs::VertexAttributeFormat::FLOAT);
         layout.attributes[0].size.Assign(4);
-        // CodexAstraLocal: Match the actual uploader's sixteen locations and
+        // Match the actual uploader's sixteen locations and
         // shared fixed binding so the independent replay reader accepts this layout.
         layout.bindings[1].binding.Assign(1);
         layout.bindings[1].fixed.Assign(1);
@@ -169,7 +169,7 @@ struct Fixture {
     }
 };
 
-// CodexAstraLocal: Optional configuration failures must remain local to
+// Optional configuration failures must remain local to
 // diagnostics, including malformed JSON types, nesting, filesystem exceptions.
 void TestConfiguration() {
     Check(!Session::Load(Title,Run,0),"missing file enabled capture");
@@ -201,7 +201,7 @@ void TestConfiguration() {
     std::ofstream{std::filesystem::path(FileUtil::root)/"config/uberhar_vertex_capture.json"}
         << std::string(MaxConfigBytes+1,' ');
     Check(!Session::Load(Title,Run,0),"oversized config accepted");
-    // CodexAstraLocal: Duplicate keys must fail even when each value is valid;
+    // Duplicate keys must fail even when each value is valid;
     // different parsers otherwise disagree about the chosen diagnostic request.
     const auto text=Config("duplicate").dump();
     std::ofstream{std::filesystem::path(FileUtil::root)/"config/uberhar_vertex_capture.json"}
@@ -209,11 +209,11 @@ void TestConfiguration() {
     Check(!Session::Load(Title,Run,0),"duplicate configuration key accepted");
 }
 
-// CodexAstraLocal: Mutate all originals after Commit; only actual uploaded
+// Mutate all originals after Commit; only actual uploaded
 // semantic bytes may survive, while ABI and uploaded-stride padding stay absent.
 void TestImmutableAndSubmission() {
     Fixture f;
-    // CodexAstraLocal: Arithmetic policy is part of the immutable bound snapshot,
+    // Arithmetic policy is part of the immutable bound snapshot,
     // not a later live renderer setting used when the packet is serialized.
     f.bound.extra.precise_jit_dot = true;
     WriteConfig(f.Configuration("immutable"));
@@ -272,7 +272,7 @@ void TestImmutableAndSubmission() {
     }
 }
 
-// CodexAstraLocal: A failed selected attempt keeps its ordinal; the next draw
+// A failed selected attempt keeps its ordinal; the next draw
 // cannot silently replace it. Uncapturable inputs and output errors stay bounded.
 void TestFailureAndLimits() {
     Fixture f;
@@ -309,7 +309,7 @@ void TestFailureAndLimits() {
     FileUtil::fail_directory=false;
     Check(!std::filesystem::exists(Artifact("provider-failure")),"failed provider created output");
 
-    // CodexAstraLocal: An identity change closes immediately between swaps;
+    // An identity change closes immediately between swaps;
     // neither later gameplay edges nor watermarks may resume the old session.
     for(bool change_run:{false,true}) {
         const auto id=change_run?"new-run":"new-title";
@@ -326,7 +326,7 @@ void TestFailureAndLimits() {
     }
 }
 
-// CodexAstraLocal: Fill the public maximum discovery bank with maximal scalar
+// Fill the public maximum discovery bank with maximal scalar
 // widths. A valid capped capture must still serialize usable prefix evidence.
 void TestDiscoveryCapacity() {
     Fixture f; WriteConfig(Config("discovery-max",true,4,2));
@@ -354,7 +354,7 @@ void TestDiscoveryCapacity() {
                 result.manifest_bytes,MaxManifestBytes);
 }
 
-// CodexAstraLocal: Exercise all eight packet slots with the largest public
+// Exercise all eight packet slots with the largest public
 // layout/profile metadata, then saturate raw payload allocation independently.
 void TestPacketCapacity() {
     Fixture f;
@@ -424,7 +424,7 @@ void TestPacketCapacity() {
     Check(saturated.manifest["summary"]["capped"].get<u64>()>0,
           "aggregate censorship not reported");
 }
-} // CodexAstraLocal: independent production-session fixtures.
+} // independent production-session fixtures.
 
 int main(int argc,char** argv) {
     try {

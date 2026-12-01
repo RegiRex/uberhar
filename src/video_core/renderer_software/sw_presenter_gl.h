@@ -8,13 +8,13 @@
 #include "video_core/renderer_software/sw_frame.h"
 
 namespace SwRenderer {
-// CodexAstraLocal: Presentation consumes already-rasterized owned pixels. These
+// Presentation consumes already-rasterized owned pixels. These
 // shareable GL objects never contain guest PICA state or execute guest shaders.
 class SoftwarePresenter {
 public:
     SoftwarePresenter();
     ~SoftwarePresenter();
-    // CodexAstraLocal: Failed teardown binding leaves GL reclamation to the
+    // Failed teardown binding leaves GL reclamation to the
     // shared EGL group's destruction; never delete in an unrelated context.
     void Abandon() noexcept;
     SoftwarePresenter(const SoftwarePresenter&) = delete;

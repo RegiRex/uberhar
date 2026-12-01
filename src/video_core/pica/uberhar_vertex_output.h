@@ -16,7 +16,7 @@
 
 namespace Pica {
 
-// AstraEH: Prepare the two register mappings once per no-GS draw. Compose the packed
+// Prepare the two register mappings once per no-GS draw. Compose the packed
 // VS output mask with rasterizer semantics so a miss need not create/copy a 256-byte
 // AttributeBuffer. Unmapped semantics remain one, duplicate destinations use the
 // last write, and overflow semantics 24..31 remain outside OutputVertex.
@@ -46,7 +46,7 @@ public:
                     sources[destinations[comp]] = static_cast<u8>(reg * 4 + comp);
             }
         }
-        // CodexAstraLocal: Resolve aliases first, then recognize exact semantic
+        // Resolve aliases first, then recognize exact semantic
         // fields. The opt-in direct recipe writes all 96 bytes, including both
         // padding words, without a temporary fill/overwrite/copy buffer.
         if (fast_conversion) {
@@ -65,7 +65,7 @@ public:
             if (fast_recipe)
                 return;
         }
-        // CodexAstraLocal: Group only four final contiguous components from one
+        // Group only four final contiguous components from one
         // output register. Resolve duplicate semantics above before grouping;
         // unmapped, partial and irregular destinations retain scalar transport.
         for (u32 dest = 0; dest < sources.size();) {
@@ -89,14 +89,14 @@ public:
 
     bool FastRecipe() const { return fast_recipe; }
 
-    // AstraEH: Preserve ascending-attribute overwrite order and untouched registers.
+    // Preserve ascending-attribute overwrite order and untouched registers.
     void LoadInput(ShaderUnit& unit, const AttributeBuffer& input) const {
         for (u32 attr = 0; attr < input_count; ++attr)
             unit.input[input_registers[attr]] = input[attr];
     }
 
     OutputVertex Convert(const ShaderUnit& unit) const {
-        // CodexAstraLocal: Whole-register copying requires packed scalar order
+        // Whole-register copying requires packed scalar order
         // and trivial object representation; a future layout change must fail build.
         using Register = Common::Vec4<f24>;
         static_assert(std::is_trivially_copyable_v<f24> &&
@@ -112,7 +112,7 @@ public:
         } else {
             std::array<f24, 24> slots;
             slots.fill(f24::One());
-            // CodexAstraLocal: Copy complete register object bytes, preserving f24
+            // Copy complete register object bytes, preserving f24
             // storage bits and both output banks. Color conversion remains below.
             for (u32 i = 0; i < quad_count; ++i) {
                 const auto [dest, source] = quads[i];
@@ -125,7 +125,7 @@ public:
             }
             std::memcpy(&vertex, slots.data(), sizeof(vertex));
         }
-        // AstraEH: Match inherited pre-interpolation abs/saturation, including NaN -> 1.
+        // Match inherited pre-interpolation abs/saturation, including NaN -> 1.
         for (u32 i = 0; i < 4; ++i) {
             const float c = std::fabs(vertex.color[i].ToFloat32());
             vertex.color[i] = f24::FromFloat32(c < 1.0f ? c : 1.0f);
@@ -134,7 +134,7 @@ public:
     }
 
 private:
-    // CodexAstraLocal: Fixed-size copies expose scalar/vector moves to the
+    // Fixed-size copies expose scalar/vector moves to the
     // compiler. Copying representation bytes preserves exceptional floats and
     // permits contiguous lanes across register boundaries without aliasing.
     static constexpr std::array<u8, 10> FieldOffsets{0, 4, 8, 12, 14, 16, 17, 18, 21, 22};
@@ -168,21 +168,21 @@ private:
     };
     std::array<u8, 16> input_registers{};
     std::array<Copy, 24> copies{};
-    // CodexAstraLocal: Store only final grouped mappings; scalar copies
+    // Store only final grouped mappings; scalar copies
     // retain every destination that could not safely form a full register.
     std::array<Copy, 6> quads{};
     u32 input_count{}, copy_count{}, quad_count{};
     bool supported{};
 };
 
-// AstraEH: Use the existing draw timestamp to admit one sample per 50 ms. Never
+// Use the existing draw timestamp to admit one sample per 50 ms. Never
 // catch up after a pause or exhaust a lifetime quota before later laps/scenes.
 class NativeVertexSampleBudget {
 public:
     using Clock = std::chrono::steady_clock;
     static constexpr auto Period = std::chrono::milliseconds{50};
 
-    // CodexAstraLocal: Deferred admission leaves each due ordinary diagnostic
+    // Deferred admission leaves each due ordinary diagnostic
     // draw on its original synchronous path without consuming the sample here.
     bool Due(Clock::time_point now, u32 vertices) const {
         return vertices != 0 && now >= next;
@@ -199,7 +199,7 @@ private:
     Clock::time_point next{};
 };
 
-// AstraEH: Sparse CPU samples are raw, non-extrapolated durations, not GPU timings.
+// Sparse CPU samples are raw, non-extrapolated durations, not GPU timings.
 // One selected input partitions a sampled draw; full draw totals expose setup cost.
 struct NativeVertexSamples {
     using Clock = std::chrono::steady_clock;
@@ -216,7 +216,7 @@ struct NativeVertexCounts {
     u64 invocations{}, hits{};
 };
 
-// AstraEH: Cache the final 96-byte vertex, preserving the original 64-slot FIFO.
+// Cache the final 96-byte vertex, preserving the original 64-slot FIFO.
 // A hit bypasses both VS transport and semantic conversion, but still submits every
 // vertex in order to the persistent primitive assembler. No across-draw caching,
 // heap allocation, geometry-shader substitution or partial-primitive reset occurs.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraUlt: Compare GPU vertex component padding with production CPU inputs.
+"""Compare GPU vertex component padding with production CPU inputs.
 
 Compile the actual native loader, interpreter, GLSL generator and extracted
 Vulkan extra-config selection. Only device format capabilities are modeled.
@@ -21,7 +21,7 @@ def extract_function(source: str, signature: str) -> str:
     return source[start:source.index("\n}\n", start) + 3]
 
 
-# CodexAstraUlt: Keep real PICA decoding, shader execution and code generation;
+# Keep real PICA decoding, shader execution and code generation;
 # substitute just the queried device capabilities and unused settings include.
 HEADER = r'''
 #include <array>
@@ -67,7 +67,7 @@ struct TestDevice {
 struct PipelineCache {
     TestDevice instance;
     struct { bool enable_accurate_mul = true; } profile;
-    // CodexAstraLocal: The extracted production selector also scopes precise
+    // The extracted production selector also scopes precise
     // DP4/DPH generation to immutable GPU eligibility and an enabled CPU JIT.
     // An optional CPU-fragment worker does not grant this GPU capability.
     void* ready_vertex_worker{};
@@ -130,7 +130,7 @@ int main(int argc, char** argv) {
 
     u32 cases = 0;
     for (Format format : {Format::BYTE, Format::UBYTE, Format::SHORT, Format::FLOAT}) {
-        // CodexAstraUlt: Native xyz and xyzw are positive controls. Only the
+        // Native xyz and xyzw are positive controls. Only the
         // unsupported xyz path fetches an unrelated fourth lane and replaces it.
         for (u32 elements : {3U, 4U}) {
             for (bool emulated : {false, true}) {
@@ -174,11 +174,11 @@ int main(int argc, char** argv) {
                     Vulkan::PipelineCache cache;
                     cache.instance.traits = {converted, emulated};
                     const auto extra = cache.CalcExtraConfig(config);
-                    // CodexAstraLocal: Exercise the exact extracted selector's
+                    // Exercise the exact extracted selector's
                     // two immutable gates without changing the padding fixture.
                     for (bool ready : {false, true}) for (bool jit : {false, true})
                     for (bool worker : {false, true}) {
-                        // CodexAstraLocal: Keep worker presence independent so
+                        // Keep worker presence independent so
                         // Native's CPU-only compiler cannot change dot generation.
                         cache.ready_vertex_worker = worker ? &cache : nullptr;
                         cache.allow_ready_gpu_vertices = ready;
@@ -191,7 +191,7 @@ int main(int argc, char** argv) {
                     cache.shader_jit_enabled = false;
                     const auto generated = GLSL::GenerateVertexShader(setup, config, extra);
                     Check(!generated.empty(), "shader generation failed");
-                    // CodexAstraUlt: Without a graphics context this gate still
+                    // Without a graphics context this gate still
                     // rejects the old emitted w=0. --render checks its execution.
                     const bool pads_one = generated.find("vs_in_reg0.w = 1;") != std::string::npos;
                     Check(pads_one == emulated, "GPU padding must assign one only for emulated xyz");
@@ -233,7 +233,7 @@ int main(int argc, char** argv) {
 
 
 def render(cases_dir: Path) -> None:
-    # CodexAstraUlt: Execute the generated vertex stage unchanged on host Mesa.
+    # Execute the generated vertex stage unchanged on host Mesa.
     # Four fetched lanes model Vulkan's format expansion; this is not a Vulkan
     # vertex-fetch test. CPU expectations come from the compiled production path.
     import moderngl
@@ -291,7 +291,7 @@ def main() -> None:
     stubs = cases_dir / "stubs"
     (stubs / "common").mkdir(parents=True, exist_ok=True)
     (stubs / "common/settings.h").write_text(
-        "// CodexAstraUlt: shader_gen.cpp does not use its settings include.\n#pragma once\n")
+        "// shader_gen.cpp does not use its settings include.\n#pragma once\n")
     cache = Path("src/video_core/renderer_vulkan/vk_pipeline_cache.cpp").read_text()
     functions = "\n".join(extract_function(cache, signature) for signature in (
         "AttribLoadFlags MakeAttribLoadFlag(", "ExtraVSConfig PipelineCache::CalcExtraConfig("))

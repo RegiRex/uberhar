@@ -395,10 +395,10 @@ bool BlitHelper::BlitDepthStencil(Surface& source, Surface& dest,
         BindBlitState(cmdbuf, layout, blit, dest);
         cmdbuf.draw(3, 1, 0, 0);
     });
-    // CodexAstraUlt-2 TEST-ONLY LOG: Utility graphics are real queued draws;
+    // TEST-ONLY LOG: Utility graphics are real queued draws;
     // remove after pass qualification without changing rendering work.
     renderpass_cache.RecordPassDraw(PassCounters::Kind::Utility);
-    // AstraEH: This graphics utility wrote a foreign fragment push-constant range.
+    // This graphics utility wrote a foreign fragment push-constant range.
     scheduler.MakeDirty(StateFlags::Pipeline | StateFlags::FragmentConstants);
     return true;
 }
@@ -412,7 +412,7 @@ bool BlitHelper::ConvertDS24S8ToRGBA8(Surface& source, Surface& dest,
                                  vk::ImageLayout::eDepthStencilReadOnlyOptimal);
     update_queue.AddStorageImage(descriptor_set, 2, dest.ImageView());
 
-    // CodexAstraUlt-2 TEST-ONLY LOG: Attribute the existing utility compute
+    // TEST-ONLY LOG: Attribute the existing utility compute
     // boundary separately from transfers; remove after pass qualification.
     renderpass_cache.EndRendering(PassEndReason::Compute);
     scheduler.Record([this, descriptor_set, copy, src_image = source.Image(),
@@ -513,7 +513,7 @@ bool BlitHelper::ConvertDS24S8ToRGBA8(Surface& source, Surface& dest,
                                    vk::PipelineStageFlagBits::eTransfer,
                                vk::DependencyFlagBits::eByRegion, {}, {}, post_barriers);
     });
-    // CodexAstraUlt-2 TEST-ONLY LOG: Include the queued reinterpretation
+    // TEST-ONLY LOG: Include the queued reinterpretation
     // dispatch in compute transitions; remove after pass qualification.
     renderpass_cache.RecordComputeDispatch(PassCounters::ComputeKind::Utility);
     return true;
@@ -529,7 +529,7 @@ bool BlitHelper::DepthToBuffer(Surface& source, vk::Buffer buffer,
     update_queue.AddBuffer(descriptor_set, 2, buffer, copy.buffer_offset, copy.buffer_size,
                            vk::DescriptorType::eStorageBuffer);
 
-    // CodexAstraUlt-2 TEST-ONLY LOG: Preserve this compute boundary and report
+    // TEST-ONLY LOG: Preserve this compute boundary and report
     // its purpose; remove the tag after pass qualification.
     renderpass_cache.EndRendering(PassEndReason::Compute);
     scheduler.Record([this, descriptor_set, copy, src_image = source.Image(),
@@ -593,7 +593,7 @@ bool BlitHelper::DepthToBuffer(Surface& source, vk::Buffer buffer,
                                    vk::PipelineStageFlagBits::eTransfer,
                                vk::DependencyFlagBits::eByRegion, {}, {}, post_barrier);
     });
-    // CodexAstraUlt-2 TEST-ONLY LOG: Depth extraction also queues compute work;
+    // TEST-ONLY LOG: Depth extraction also queues compute work;
     // remove after pass qualification, retaining all existing barriers.
     renderpass_cache.RecordComputeDispatch(PassCounters::ComputeKind::Utility);
     return true;
@@ -827,10 +827,10 @@ void BlitHelper::FilterPass(Surface& surface, vk::Pipeline pipeline, vk::Pipelin
         cmdbuf.setScissor(0, scissor);
         cmdbuf.draw(3, 1, 0, 0);
     });
-    // CodexAstraUlt-2 TEST-ONLY LOG: Count the queued filter draw separately
+    // TEST-ONLY LOG: Count the queued filter draw separately
     // from guest graphics; remove after pass qualification.
     renderpass_cache.RecordPassDraw(PassCounters::Kind::Utility);
-    // AstraEH: This graphics utility wrote a foreign fragment push-constant range.
+    // This graphics utility wrote a foreign fragment push-constant range.
     scheduler.MakeDirty(StateFlags::Pipeline | StateFlags::FragmentConstants);
 }
 
@@ -916,10 +916,10 @@ void BlitHelper::FilterPassThreeTextures(Surface& surface, vk::Pipeline pipeline
         cmdbuf.setScissor(0, scissor);
         cmdbuf.draw(3, 1, 0, 0);
     });
-    // CodexAstraUlt-2 TEST-ONLY LOG: Include this three-texture utility draw;
+    // TEST-ONLY LOG: Include this three-texture utility draw;
     // remove after pass qualification, retaining fragment-state invalidation.
     renderpass_cache.RecordPassDraw(PassCounters::Kind::Utility);
-    // AstraEH: This graphics utility wrote a foreign fragment push-constant range.
+    // This graphics utility wrote a foreign fragment push-constant range.
     scheduler.MakeDirty(StateFlags::Pipeline | StateFlags::FragmentConstants);
 }
 

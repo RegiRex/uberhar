@@ -53,19 +53,12 @@ struct RequestPacket {
 };
 static_assert(sizeof(RequestPacket) == 0x28);
 
-#ifdef _MSC_VER
-#pragma warning(push)
-#pragma warning(disable : 4200)
-#endif
 struct Buffer {
     u32 bufferID;
     u32 bufferSize;
 
     char data[];
 };
-#ifdef _MSC_VER
-#pragma warning(pop)
-#endif
 
 struct ResponseMethod {
     enum class ArticResult : u32 {

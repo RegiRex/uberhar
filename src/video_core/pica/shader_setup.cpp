@@ -20,9 +20,7 @@
 #include <arm_neon.h>
 #endif
 
-#if defined(_MSC_VER)
-#define DISABLE_VECTORIZE __pragma(loop(no_vector))
-#elif defined(__clang__)
+#if defined(__clang__)
 #define DISABLE_VECTORIZE _Pragma("clang loop vectorize(disable)")
 #elif defined(__GNUC__) && (__GNUC__ >= 14)
 #define DISABLE_VECTORIZE _Pragma("GCC novector")
@@ -34,7 +32,7 @@ namespace Pica {
 
 ShaderSetup::ShaderSetup() = default;
 
-// CodexAstraLocal: OpenGL cache preparation copies setups. Keep that supported
+// OpenGL cache preparation copies setups. Keep that supported
 // without importing another object's compiled pointer or local revision history.
 ShaderSetup::ShaderSetup(const ShaderSetup& other) : ShaderSetup() {
     *this = other;
@@ -43,7 +41,7 @@ ShaderSetup::ShaderSetup(const ShaderSetup& other) : ShaderSetup() {
 ShaderSetup& ShaderSetup::operator=(const ShaderSetup& other) {
     if (this == &other)
         return *this;
-    // CodexAstraLocal: Copy guest fields and their derived hash metadata exactly.
+    // Copy guest fields and their derived hash metadata exactly.
     // Host artifact/proof identity belongs to this destination: clear its binding
     // and advance its own epoch even when two source histories used equal epochs.
     uniforms = other.uniforms;
@@ -164,13 +162,7 @@ u64 ShaderSetup::GetSwizzleDataHash() {
 // Returns the index of the highest most significant bit set.
 // 0001 -> 0, 0010 -> 1, 1000 -> 3...
 inline u32 HighestSetBitIndex(u32 mask) {
-#if defined(_MSC_VER)
-    unsigned long index;
-    _BitScanReverse(&index, mask);
-    return static_cast<u32>(index);
-#else
     return 31u - static_cast<u32>(__builtin_clz(mask));
-#endif
 }
 
 // Process 32 bit words in groups of 4. If any of the words changed,

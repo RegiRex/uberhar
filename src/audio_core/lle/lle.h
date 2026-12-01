@@ -24,7 +24,7 @@ public:
                     bool multithread);
     ~DspLle() override;
 
-    // CodexAstraLocal: Query the constructed engine, since live audio settings
+    // Query the constructed engine, since live audio settings
     // need not describe whether its Teakra worker can write shared guest memory.
     bool MayWriteMemoryConcurrently() const override;
 

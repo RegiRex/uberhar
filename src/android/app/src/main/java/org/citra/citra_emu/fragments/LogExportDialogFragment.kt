@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version
-// AstraEH: Explicit session selection plus save/share actions with recoverable picker state.
+// Explicit session selection plus save/share actions with recoverable picker state.
 package org.citra.citra_emu.fragments
 
 import android.app.Dialog
@@ -34,7 +34,7 @@ import org.citra.citra_emu.utils.LogExportNames
 import org.citra.citra_emu.utils.LogExporter
 
 class LogExportDialogFragment : DialogFragment() {
-    // AstraEH: File-only crash evidence has no in-app browser or popup.
+    // File-only crash evidence has no in-app browser or popup.
     private var choices = emptyList<LogExporter.Choice>()
     private var selected = 0
     private var style = LogExportNames.Style.INITIALS
@@ -48,7 +48,7 @@ class LogExportDialogFragment : DialogFragment() {
     private lateinit var progress: ProgressBar
     private lateinit var storageStatus: TextView
 
-    // AstraEH: CreateDocument lets the user choose Downloads or another provider without
+    // CreateDocument lets the user choose Downloads or another provider without
     // adding storage permissions. Keep the staged path across rotation/process recreation.
     private val saveDocument =
         registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
@@ -97,7 +97,7 @@ class LogExportDialogFragment : DialogFragment() {
         outState.putString("log_snapshot", pendingSnapshot)
     }
 
-    // AstraEH: Normal logs show current/previous/older; crash files stay outside this UI.
+    // Normal logs show current/previous/older; crash files stay outside this UI.
     // A scrollable native dialog works on both Thor displays and larger accessibility text.
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val ctx = requireContext()
@@ -237,7 +237,7 @@ class LogExportDialogFragment : DialogFragment() {
         }
     }
 
-    // AstraEH: Disable repeated exports while staging/copying. Share grants temporary read
+    // Disable repeated exports while staging/copying. Share grants temporary read
     // access only to the chosen snapshot, and both actions preserve the original log bytes.
     private fun export(download: Boolean) {
         if (busy) return

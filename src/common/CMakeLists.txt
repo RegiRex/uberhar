@@ -11,7 +11,7 @@ add_library(citra_common STATIC EXCLUDE_FROM_ALL
     archives.h
     assert.h
     atomic_ops.h
-    async_handle.h # AstraEH: Event-driven completion for hybrid pipeline selection.
+    async_handle.h # Event-driven completion for hybrid pipeline selection.
     detached_tasks.cpp
     detached_tasks.h
     bit_field.h
@@ -45,8 +45,8 @@ add_library(citra_common STATIC EXCLUDE_FROM_ALL
     literals.h
     logging/backend.cpp
     logging/backend.h
-    logging/frame_telemetry.h # CodexAstraLocal: Compact same-worker interval evidence.
-    logging/uberhar_log_retention.h # AstraPro: Crash-history rotation and bounded flush policy.
+    logging/frame_telemetry.h # Compact same-worker interval evidence.
+    logging/uberhar_log_retention.h # Crash-history rotation and bounded flush policy.
     logging/filter.cpp
     logging/filter.h
     logging/formatter.h
@@ -100,9 +100,9 @@ add_library(citra_common STATIC EXCLUDE_FROM_ALL
     threadsafe_queue.h
     timer.cpp
     timer.h
-    uberhar_parallel_work.h # CodexAstraLocal: Joined, affinity-sized CPU shader workers.
-    uberhar_frame_telemetry.h # CodexAstraLocal: Bounded one-second sections and exact extremes.
-    uberhar_cpu_work_budget.h # CodexAstraLocal: Shared auxiliary admission and measured pool participation.
+    uberhar_parallel_work.h # Joined, affinity-sized CPU shader workers.
+    uberhar_frame_telemetry.h # Bounded one-second sections and exact extremes.
+    uberhar_cpu_work_budget.h # Shared auxiliary admission and measured pool participation.
     unique_function.h
     vector_math.h
     web_util.cpp
@@ -117,7 +117,7 @@ add_library(citra_common STATIC EXCLUDE_FROM_ALL
 
 target_include_directories(citra_common PUBLIC ${CMAKE_BINARY_DIR}/src)
 
-if (UNIX AND NOT APPLE)
+if (UNIX)
   target_sources(citra_common PRIVATE
     linux/gamemode.cpp
     linux/gamemode.h
@@ -126,37 +126,16 @@ if (UNIX AND NOT APPLE)
   target_link_libraries(citra_common PRIVATE gamemode)
 endif()
 
-if (APPLE AND NOT ENABLE_LIBRETRO)
-  target_sources(citra_common PUBLIC
-    apple_authorization.h
-    apple_authorization.cpp
-    apple_utils.cpp
-    apple_utils.h
-    apple_utils.mm
-  )
-endif()
-
-# Android storage is only used for non-libretro Android builds
-if (ANDROID AND NOT ENABLE_LIBRETRO)
+if (ANDROID)
   target_sources(citra_common PRIVATE
     android_utils.cpp
     android_utils.h
   )
 endif()
 
-if (MSVC)
-  target_compile_options(citra_common PRIVATE
-    /W4
-
-    /we4242 # 'identifier': conversion from 'type1' to 'type2', possible loss of data
-    /we4254 # 'operator': conversion from 'type1:field_bits' to 'type2:field_bits', possible loss of data
-    /we4800 # Implicit conversion from 'type' to bool. Possible information loss
-  )
-else()
-  target_compile_options(citra_common PRIVATE
-    $<$<CXX_COMPILER_ID:Clang>:-fsized-deallocation>
-  )
-endif()
+target_compile_options(citra_common PRIVATE
+  $<$<CXX_COMPILER_ID:Clang>:-fsized-deallocation>
+)
 
 create_target_directory_groups(citra_common)
 

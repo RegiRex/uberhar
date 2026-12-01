@@ -15,10 +15,6 @@
 #define MICROPROFILE_CONTEXT_SWITCH_TRACE 0
 #define MICROPROFILE_PER_THREAD_BUFFER_SIZE (2048 << 13) // 16 MB
 
-#ifdef _WIN32
-// This isn't defined by the standard library in MSVC2015
-typedef void* HANDLE;
-#endif
 
 #include <microprofile.h>
 

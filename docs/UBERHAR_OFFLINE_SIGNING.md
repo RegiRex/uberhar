@@ -1,4 +1,3 @@
-<!-- CodexAstraUlt-2: Preserve all publication gates when CI cannot read the owner's permanent signing key. -->
 # Unsigned build handoff and local signing
 
 The normal release workflow uses encrypted Actions signing secrets. When the
@@ -18,7 +17,6 @@ run in this mode; a successful handoff is not a published or installable release
 
 ## Local completion requirements
 
-<!-- CodexAstraUlt-2: Signing is a separate required gate, never inferred from unsigned CI success. -->
 Before signing, verify the Actions run is the expected manual main run, with the
 exact source SHA/attempt and successful Android and shader jobs. Verify artifact
 identity/digest and the unsigned manifest/checksum. Preserve the input artifact.

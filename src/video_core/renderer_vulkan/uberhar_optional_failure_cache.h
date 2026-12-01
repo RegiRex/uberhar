@@ -6,7 +6,7 @@
 #include <optional>
 
 namespace Vulkan {
-// CodexAstraLocal: Failed compiler metadata does not occupy a live module slot.
+// Failed compiler metadata does not occupy a live module slot.
 // Exact equality prevents a hash collision from rejecting unrelated programs.
 // The shared work budget/circuit bounds retries even when this fixed cache evicts.
 template<class Key, std::size_t Capacity> class OptionalFailureCache {

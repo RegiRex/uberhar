@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Uberhar contributors
 # Licensed under GPLv2 or any later version; see license.txt.
-"""CodexAstraLocal: Finite explicit-serial passive memory observations, not bandwidth."""
+"""Finite explicit-serial passive memory observations, not bandwidth."""
 import argparse
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -15,7 +15,7 @@ import shlex
 import time
 
 
-# CodexAstraLocal: Fixed paths and caps prevent caller-supplied remote commands;
+# Fixed paths and caps prevent caller-supplied remote commands;
 # cap+1 reads expose truncation, and uptime brackets the non-atomic file reads.
 FILES = (("uptime_before", "/proc/uptime", 128),
          ("pressure", "/proc/pressure/memory", 2048),
@@ -34,10 +34,10 @@ MAX_REPLY = 65536
 U64_MAX = (1 << 64) - 1
 
 
-# CodexAstraLocal: Importing the existing client is inert. No adb subprocess,
+# Importing the existing client is inert. No adb subprocess,
 # daemon lifecycle, alternate transport, profile tool or policy write is used.
 def load_probe(repo=None):
-    # CodexAstraLocal: Co-located files also work outside a checkout. An explicit
+    # Co-located files also work outside a checkout. An explicit
     # repository selects only that client; no alternate transport is discovered.
     path = (Path(repo) / "tools/uberhar/device_testing/device_probe.py" if repo
             else Path(__file__).resolve().with_name("device_probe.py"))
@@ -55,7 +55,7 @@ def uint(text):
     return int(text)
 
 
-# CodexAstraLocal: Original source units remain explicit. PSI is stall pressure;
+# Original source units remain explicit. PSI is stall pressure;
 # vmstat increments and memory occupancy never become transferred byte counts.
 def parse_uptime(text):
     fields = text.split()
@@ -133,7 +133,7 @@ def parse_meminfo(text):
     return result
 
 
-# CodexAstraLocal: Preserve exact order/return codes and reject truncated framing.
+# Preserve exact order/return codes and reject truncated framing.
 # The reused text client decodes replies, so hashes are of the retained reply,
 # not a claim to preserve arbitrary non-UTF8 wire bytes.
 def parse_reply(reply):
@@ -171,7 +171,7 @@ def parse_reply(reply):
 
 
 def device_script():
-    # CodexAstraLocal: Only these fixed proc files are read; nonzero head status
+    # Only these fixed proc files are read; nonzero head status
     # and cap+1 payloads remain evidence. No remote temporary files are created.
     script = """memory_read() {
   printf 'F\\000%s\\000%s\\000' "$1" "$2"
@@ -185,7 +185,7 @@ def device_script():
     return script + f"printf 'Z\\000{len(FILES)}\\000'\n"
 
 
-# CodexAstraLocal: Adjacent complete samples provide conservative uptime
+# Adjacent complete samples provide conservative uptime
 # enclosures; reset/decreasing/missing counters remain null, never negative rate.
 def interval(previous, current):
     result = {"valid_time": False, "pressure_stall_us": {}, "vmstat_increments": {}}
@@ -224,7 +224,7 @@ def interval(previous, current):
 
 
 def unavailable_counters():
-    # CodexAstraLocal: Absent real validated readers cannot be replaced by
+    # Absent real validated readers cannot be replaced by
     # occupancy, PSI, clocks, votes or a theoretical bandwidth denominator.
     return {"ddr_bytes": None, "ddr_bytes_per_second": None, "bandwidth_percent": None,
             "cpu_cache_events": None, "cpu_memory_stall_events": None,
@@ -232,7 +232,7 @@ def unavailable_counters():
 
 
 class Clock:
-    # CodexAstraLocal: Clock injection permits finite scheduler tests without
+    # Clock injection permits finite scheduler tests without
     # sleeping, sockets, device commands or a real ADB server.
     monotonic = staticmethod(time.monotonic)
     sleep = staticmethod(time.sleep)
@@ -247,7 +247,7 @@ def collect(serial, output, samples=5, period=5.0, timeout=2, delay=0.0,
     probe, probe_path = load_probe(repo)
     if not probe.SERIAL.fullmatch(serial):
         raise ValueError("invalid_explicit_serial")
-    # CodexAstraLocal: Cover one complete opening with at most 61 five-second
+    # Cover one complete opening with at most 61 five-second
     # observations; retain a finite 300-second span and all per-query limits.
     if (type(samples) is not int or not 2 <= samples <= 61 or type(timeout) is not int
             or not 1 <= timeout <= 3 or not math.isfinite(period) or not 5 <= period <= 30
@@ -261,7 +261,7 @@ def collect(serial, output, samples=5, period=5.0, timeout=2, delay=0.0,
     script = device_script()
     service = f"shell:timeout {timeout} sh -c " + shlex.quote(script)
     (output / "read-only.sh").write_text(script)
-    report = {"author": "CodexAstraLocal", "schema": 1, "serial": serial,
+    report = {"author": "Uberhar", "schema": 1, "serial": serial,
               "scope": "device_global_passive_memory_pressure_not_app_or_bandwidth",
               "client_sha256": hashlib.sha256(probe_path.read_bytes()).hexdigest(),
               "helper_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
@@ -273,7 +273,7 @@ def collect(serial, output, samples=5, period=5.0, timeout=2, delay=0.0,
     began = clock.monotonic()
     deadline = began + delay + (samples - 1) * period + timeout + 1.5
     try:
-        # CodexAstraLocal: Only the explicitly named online transport is used.
+        # Only the explicitly named online transport is used.
         # Listing queries the existing loopback server and never starts it.
         listed = [line.split() for line in client.devices().splitlines() if line.strip()]
         selected = [row for row in listed if row[0] == serial]
@@ -332,7 +332,7 @@ def collect(serial, output, samples=5, period=5.0, timeout=2, delay=0.0,
         report["status"] = ("passive_observed" if usable and report["qualified_sources"]
                             else "partial_or_unavailable")
     except probe.ProbeError as exc:
-        # CodexAstraLocal: A failed query ends collection; no retry, alternate
+        # A failed query ends collection; no retry, alternate
         # tool, server restart or policy modification hides the capability limit.
         report["reason"] = exc.code
     except (ValueError, OSError, TimeoutError) as exc:
@@ -346,7 +346,7 @@ def collect(serial, output, samples=5, period=5.0, timeout=2, delay=0.0,
 
 
 def main():
-    # CodexAstraLocal: Explicit CLI invocation is the only device entry point;
+    # Explicit CLI invocation is the only device entry point;
     # local tests inject an inert client and never invoke this CLI.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--serial", required=True)

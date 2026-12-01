@@ -6,7 +6,7 @@
 #include "video_core/shader/generator/glsl_fs_shader_gen.h"
 
 namespace Vulkan::StaticTevPolicy {
-// CodexAstraLocal: Bound partial specialization globally within one title, not
+// Bound partial specialization globally within one title, not
 // per generic family. Failed/allocation work is never refunded; time renews
 // credit. Modules remain stable until compiler/dependent-pipeline use is released.
 inline constexpr std::size_t MaxModules = 8;
@@ -23,7 +23,7 @@ struct Key {
     u32 interface_abi = CpuInterface;
     u32 policy = GeneratorPolicy;
 
-    // CodexAstraLocal: Hashes only locate an entry. The full canonical family,
+    // Hashes only locate an entry. The full canonical family,
     // profile, exact prepared plan and CPU generator contract admit execution.
     bool operator==(const Key& other) const noexcept {
         return family == other.family && profile == other.profile && plan == other.plan &&

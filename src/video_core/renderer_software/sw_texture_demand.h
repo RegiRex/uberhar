@@ -7,13 +7,13 @@
 
 namespace SwRenderer {
 
-// CodexAstraLocal: Share actual operation arity between preparation and pixel
+// Share actual operation arity between preparation and pixel
 // execution. Unused operand fields must not request sampling or source work.
 inline u32 TevOperandCount(Pica::TexturingRegs::TevStageConfig::Operation op) {
     return Pica::TevLiveness::OperandCount(op);
 }
 
-// CodexAstraLocal: These values have paths to the final RGBA in the real pixel
+// These values have paths to the final RGBA in the real pixel
 // loop. Dead intermediates must not force texture reads or invalid UV errors.
 struct FragmentDemand {
     u32 textures{};
@@ -30,7 +30,7 @@ inline FragmentDemand GetFragmentDemand(const Pica::TevLiveness::Plan& plan,
     demand.primary_color = plan.Uses(Source::PrimaryColor);
     demand.lighting = plan.Uses(Source::PrimaryFragmentColor) ||
                       plan.Uses(Source::SecondaryFragmentColor);
-    // CodexAstraLocal: Enabled lighting without a TEV consumer cannot affect
+    // Enabled lighting without a TEV consumer cannot affect
     // output. Its bump/shadow samplers likewise have no consumed coordinates.
     demand.lighting &= !lighting.disable;
     if (demand.lighting) {

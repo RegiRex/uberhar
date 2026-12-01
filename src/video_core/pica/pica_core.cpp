@@ -2,44 +2,44 @@
 // Licensed under GPLv2 or any later version
 // Refer to the license.txt file included.
 
-#include <cstring> // CodexAstraUlt: Classify periodic delivery without allocating strings.
-#include <limits> // AstraPro: Checked index address arithmetic.
-#include <chrono> // AstraEH: Bounded virtual-PICA stage timing.
-#include <system_error> // CodexAstraLocal: Optional coordinator startup resource refusal.
-#include <optional> // CodexAstraLocal: Reuse preparation only within the current draw.
-#include <sstream> // CodexAstraLocal: Reuse bounded native shader serialization only on first fault.
-#include <json.hpp> // CodexAstraLocal: Self-describing producer evidence, never per-draw transport.
+#include <cstring> // Classify periodic delivery without allocating strings.
+#include <limits> // Checked index address arithmetic.
+#include <chrono> // Bounded virtual-PICA stage timing.
+#include <system_error> // Optional coordinator startup resource refusal.
+#include <optional> // Reuse preparation only within the current draw.
+#include <sstream> // Reuse bounded native shader serialization only on first fault.
+#include <json.hpp> // Self-describing producer evidence, never per-draw transport.
 #include "common/arch.h"
 #include "common/archives.h"
-#include "common/file_util.h" // CodexAstraLocal: Exclusive first-candidate sidecar retention.
+#include "common/file_util.h" // Exclusive first-candidate sidecar retention.
 #include "common/microprofile.h"
-#include "common/scm_rev.h" // CodexAstraLocal: Bind producer evidence to actual executable source.
+#include "common/scm_rev.h" // Bind producer evidence to actual executable source.
 #include "common/scope_exit.h"
 #include "common/settings.h"
-#include "common/thread.h" // CodexAstraLocal: Identify real CPU vertex workers in activity samples.
-#include "common/uberhar_test_profile.h" // CodexAstraUlt: Shared Combo admission policy.
+#include "common/thread.h" // Identify real CPU vertex workers in activity samples.
+#include "common/uberhar_test_profile.h" // Shared Combo admission policy.
 #include "core/core.h"
 #include "core/memory.h"
-#include "core/loader/loader.h" // CodexAstraLocal: Bind the opt-in sidecar to this title.
+#include "core/loader/loader.h" // Bind the opt-in sidecar to this title.
 #include "video_core/debug_utils/debug_utils.h"
 #include "video_core/pica/pica_core.h"
-#include "video_core/pica/uberhar_vertex_cache.h" // AstraEH: Exact FIFO with indexed lookup.
+#include "video_core/pica/uberhar_vertex_cache.h" // Exact FIFO with indexed lookup.
 #include "video_core/pica/vertex_loader.h"
-#include "video_core/pica/uberhar_parallel_vertex.h" // CodexAstraLocal: Prove invocation independence.
-#include "video_core/pica/uberhar_vertex_parallel_batch.h" // CodexAstraLocal: Ordered parallel FIFO misses.
-#include "video_core/pica/uberhar_vertex_append.h" // CodexAstraLocal: Reversible ordered CPU prefix.
-#include "video_core/pica/uberhar_index_bounds.h" // AstraPro: Exact bounded retry.
-#include "video_core/pica/uberhar_vertex_timing_batch.h" // CodexAstraLocal: Separate diagnostic loop.
-#include "video_core/renderer_vulkan/uberhar_gpu_vertex_policy.h" // AstraPro: Pure admission.
+#include "video_core/pica/uberhar_parallel_vertex.h" // Prove invocation independence.
+#include "video_core/pica/uberhar_vertex_parallel_batch.h" // Ordered parallel FIFO misses.
+#include "video_core/pica/uberhar_vertex_append.h" // Reversible ordered CPU prefix.
+#include "video_core/pica/uberhar_index_bounds.h" // Exact bounded retry.
+#include "video_core/pica/uberhar_vertex_timing_batch.h" // Separate diagnostic loop.
+#include "video_core/renderer_vulkan/uberhar_gpu_vertex_policy.h" // Pure admission.
 #include "video_core/rasterizer_interface.h"
 #include "video_core/shader/shader.h"
-#include "video_core/pica/uberhar_cpu_draw_queue.h" // CodexAstraLocal: Bounded independent CPU draws.
-#include "video_core/shader_recovery_error.h" // CodexAstraLocal: Shared terminal completion channel.
-#include "video_core/renderer_software/sw_texture_demand.h" // CodexAstraLocal: Actual Software operand demand.
+#include "video_core/pica/uberhar_cpu_draw_queue.h" // Bounded independent CPU draws.
+#include "video_core/shader_recovery_error.h" // Shared terminal completion channel.
+#include "video_core/renderer_software/sw_texture_demand.h" // Actual Software operand demand.
 
 namespace Pica {
 
-// CodexAstraLocal: A refused asynchronous attempt can lend its loader layout and
+// A refused asynchronous attempt can lend its loader layout and
 // completed shader/geometry setup to this draw's synchronous path. No guest
 // pointers or mutable data survive the draw; reconciliation only publishes the
 // preceding primitive tail and cannot invalidate this register-derived setup.
@@ -47,26 +47,26 @@ struct PicaCore::PreparedVertexDraw {
     std::optional<VertexLoader> loader;
     bool semantics_validated{};
     bool batch_setup_ready{};
-    // CodexAstraLocal TEST-ONLY LOG: Sparse whole refused-path timing and reuse
+    // TEST-ONLY LOG: Sparse whole refused-path timing and reuse
     // counts qualify preparation savings; remove after hardware qualification.
     bool sample_refused_path{};
 };
 
-// CodexAstraLocal: Capacity is fixed in bytes/packets, while actual worker count
+// Capacity is fixed in bytes/packets, while actual worker count
 // follows the process's logical CPUs. Reserving owner bookkeeping before dispatch
 // prevents an allocation failure from orphaning a published task.
 struct PicaCore::DeferredVertexState {
     static constexpr std::size_t PacketLimit = 64;
     CpuDrawExecutor executor;
     std::vector<std::shared_ptr<CpuDrawPacket>> pending;
-    std::size_t reconciled{}; // CodexAstraLocal: Terminal retries never recount a completed prefix.
+    std::size_t reconciled{}; // Terminal retries never recount a completed prefix.
     u64 submitted{};
     u64 completed{}, inputs{}, invocations{}, hits{}, capacity_drains{}, synchronous_boundaries{};
     u64 capture_submit_ns{}, capture_submit_max_ns{};
-    // CodexAstraLocal TEST-ONLY LOG: Remove these diagnostic counters after the
+    // TEST-ONLY LOG: Remove these diagnostic counters after the
     // redundant-reset experiment is qualified; they do not schedule any work.
     u64 deferred_topology_resets{}, deferred_primitive_resets{};
-    // CodexAstraLocal TEST-ONLY LOG: Track actual preparation reuse and ordered
+    // TEST-ONLY LOG: Track actual preparation reuse and ordered
     // ready-prefix retirement at the existing reporting cadence; remove once
     // grouped scheduling and preparation savings are hardware-qualified.
     u64 preparation_attempts{}, preparation_reuses{}, refused_path_samples{}, refused_path_ns{};
@@ -74,7 +74,7 @@ struct PicaCore::DeferredVertexState {
     explicit DeferredVertexState(unsigned processors, bool cost_seeds)
         : executor{processors, PacketLimit, 8 * 1024 * 1024,
                    +[] { Common::SetCurrentThreadName("PICA draw pool"); }, true, cost_seeds} {
-        // CodexAstraLocal TEST-ONLY LOG: Sparse preparation costs use the existing
+        // TEST-ONLY LOG: Sparse preparation costs use the existing
         // report cadence; remove after this isolated CPU comparison is qualified.
         pending.reserve(PacketLimit);
     }
@@ -130,7 +130,7 @@ union CommandHeader {
 };
 static_assert(sizeof(CommandHeader) == sizeof(u32), "CommandHeader has incorrect size!");
 
-// CodexAstraLocal: Keep proof storage bounded and separate from guest state.
+// Keep proof storage bounded and separate from guest state.
 // Ordinary draws reuse their current code identity without hashing or comparing
 // shader arrays. On a source revision, hashes only shortlist candidates: exact
 // bytes establish identity, so collisions cannot authorize unsafe parallel work.
@@ -138,7 +138,7 @@ struct PicaCore::ParallelVertexState {
     struct Key {
         u32 entry{}, outputs{};
         u16 booleans{};
-        // CodexAstraLocal: Identical source may have different proofs when the
+        // Identical source may have different proofs when the
         // caller's observable-state contract changes without a code revision.
         ParallelVertexContract contract{ParallelVertexContract::FullArithmeticReads};
         bool operator==(const Key&) const = default;
@@ -166,28 +166,28 @@ struct PicaCore::ParallelVertexState {
     u32 cursor{};
     u64 proof_hits{}, proof_builds{}, code_compares{}, checks{}, parallel_batches{};
     u64 small{}, observer{}, context_missing{}, input_bounds{}, single_core{}, allocation_failures{};
-    u64 float_traps{}; // CodexAstraLocal: Preserve owner-thread exception delivery.
-    u64 concurrent_memory{}; // CodexAstraLocal: Retain serial live-memory observers.
-    // CodexAstraLocal: Distinguish sinks that can change later input bytes during
+    u64 float_traps{}; // Preserve owner-thread exception delivery.
+    u64 concurrent_memory{}; // Retain serial live-memory observers.
+    // Distinguish sinks that can change later input bytes during
     // ordered submission from independent background guest-memory writers.
     u64 submission_writes{};
     u64 owner_invocations{}, worker_invocations{}, chunks{};
-    // CodexAstraLocal TEST-ONLY LOG: Remove after exact memo reuse qualification.
+    // TEST-ONLY LOG: Remove after exact memo reuse qualification.
     u64 memo_checks{}, memo_hits{}, memo_collisions{};
-    // CodexAstraLocal TEST-ONLY LOG: Remove prefix evidence after target overlap
+    // TEST-ONLY LOG: Remove prefix evidence after target overlap
     // qualification; counts are completed append work, not extra shader work.
     u64 prefix_chunks{}, prefix_inputs{}, prefix_ns{};
-    // CodexAstraLocal TEST-ONLY LOG: Actual range-sink coverage, remove after qualification.
+    // TEST-ONLY LOG: Actual range-sink coverage, remove after qualification.
     u64 typed_append_ranges{}, typed_append_inputs{};
-    // CodexAstraLocal: One in 257 completed admitted draws measures phase wall
+    // One in 257 completed admitted draws measures phase wall
     // time. The prime stride avoids always sampling the same power-of-two slot;
     // these are sampled costs, never scaled into an asserted whole-run budget.
     u64 sampled_draws{}, sampled_inputs{}, sampled_invocations{}, sampled_chunks{};
     u64 plan_ns{}, pool_ns{}, owner_process_ns{}, join_ns{}, submit_ns{};
-    // CodexAstraLocal: Attribute useful work to the explicitly narrower A64
+    // Attribute useful work to the explicitly narrower A64
     // contract; total-minus-observable remains the original contract population.
     u64 observable_batches{}, observable_owner_invocations{}, observable_worker_invocations{};
-    // CodexAstraLocal: Weight serial refusals by actual completed FIFO misses,
+    // Weight serial refusals by actual completed FIFO misses,
     // not submitted indices or draw frequency; no per-vertex observer is needed.
     u64 serial_small_invocations{}, serial_carry_invocations{}, serial_other_invocations{};
     unsigned peak_threads{};
@@ -242,7 +242,7 @@ struct PicaCore::ParallelVertexState {
 };
 
 u32 PicaCore::SoftwareProducerMask() const {
-    // CodexAstraLocal TEST-ONLY LOG: Reuse the pixel consumer's six-stage demand,
+    // TEST-ONLY LOG: Reuse the pixel consumer's six-stage demand,
     // including its stage0 alpha behavior, then remove physically unused units.
     // Draw setup/armed GS invocation and publication pay this work; remove
     // after FEA producer reconstruction.
@@ -277,7 +277,7 @@ u32 PicaCore::SoftwareProducerMask() const {
 }
 
 u32 PicaCore::SoftwareInvalidSemantics(u32 mask, const OutputVertex& output) {
-    // CodexAstraLocal TEST-ONLY LOG: Integer bit inspection leaves signaling NaNs
+    // TEST-ONLY LOG: Integer bit inspection leaves signaling NaNs
     // and FP status untouched. Padding/unused lanes are never inspected.
     u32 invalid{};
     while (mask) {
@@ -295,7 +295,7 @@ PicaCore::SoftwareProducerSnapshot PicaCore::MakeSoftwareProducerSnapshot(
     const ShaderUnit& unit, u32 index, u32 vertex, const char* route,
     bool fresh_unit, bool post_shader, u64 title,
     const SoftwareGeometryEntry* geometry_entry, const AttributeBuffer* geometry_slot) const {
-    // CodexAstraLocal TEST-ONLY LOG: Existing save serializers retain exact input,
+    // TEST-ONLY LOG: Existing save serializers retain exact input,
     // both output banks, post-unit carry, source/uniforms and semantic mapping.
     // They do not serialize generated pointers. No guest memory is reread.
     const auto fp = Common::Uberhar::ParallelFloatEnvironment::Capture();
@@ -303,11 +303,11 @@ PicaCore::SoftwareProducerSnapshot PicaCore::MakeSoftwareProducerSnapshot(
     {
         oarchive archive{stream};
         archive << regs.internal.reg_array << setup << unit << output;
-        // CodexAstraLocal TEST-ONLY LOG: Schema 2 appends the actual GS entry,
+        // TEST-ONLY LOG: Schema 2 appends the actual GS entry,
         // including both carried output banks. Entry is captured before Run;
         // the current setup remains unchanged until this EMIT callback returns.
         if (geometry_entry) {
-            // CodexAstraLocal: Unwritten slot attributes are evidence bytes,
+            // Unwritten slot attributes are evidence bytes,
             // not floating-point values that this observer may interpret.
             std::array<u8, sizeof(AttributeBuffer)> raw_slot;
             std::memcpy(raw_slot.data(), geometry_slot, raw_slot.size());
@@ -338,10 +338,10 @@ PicaCore::SoftwareProducerSnapshot PicaCore::MakeSoftwareProducerSnapshot(
         proof.status == ParallelVertexStatus::OutputCarry;
     snapshot.replay_qualified = post_shader && no_gs &&
         (proof.Supported() || (fresh_unit && validated_carry));
-    // CodexAstraLocal: The extern revision has unknown array extent here; own
+    // The extern revision has unknown array extent here; own
     // its text before JSON's compatible-type deduction rather than deducing char[].
     nlohmann::json metadata{
-        {"schema", snapshot.schema}, {"author", "CodexAstraLocal"}, {"build", std::string{Common::g_scm_rev}},
+        {"schema", snapshot.schema}, {"author", "Uberhar"}, {"build", std::string{Common::g_scm_rev}},
         {"title", fmt::format("{:016X}", title)}, {"route", route},
         {"engine", shader_engine->EngineName()}, {"submitted_index", index}, {"vertex_id", vertex},
         {"semantic_mask", mask}, {"nonfinite_mask", invalid}, {"fresh_unit", fresh_unit},
@@ -360,7 +360,7 @@ PicaCore::SoftwareProducerSnapshot PicaCore::MakeSoftwareProducerSnapshot(
         {"initial_state", snapshot.replay_qualified ? "zero unit plus captured actual input registers" : "unavailable: do not replace pre-carry with captured post-state"},
         {"payload_bytes", snapshot.payload.size()}};
     if (geometry_entry) {
-        // CodexAstraLocal TEST-ONLY LOG: Newly emitted values now have exact
+        // TEST-ONLY LOG: Newly emitted values now have exact
         // invocation/entry ownership. Do not turn this into full GS/frame replay:
         // prior primitive buffers, execution bounds and upstream VS provenance
         // are not in the archive; mid-JIT condition/address fields may be stale.
@@ -408,7 +408,7 @@ void PicaCore::ObserveSoftwareProducer(u32 mask, const OutputVertex& output, Sha
     if (!mask || software_producer_attempted) return;
     const u32 invalid = SoftwareInvalidSemantics(mask, output);
     if (!invalid) return;
-    // CodexAstraLocal TEST-ONLY LOG: One bounded attempt, without stopping or
+    // TEST-ONLY LOG: One bounded attempt, without stopping or
     // repairing the draw. Preserve FP state and all diagnostic failures. Remove
     // after this capsule yields a fixed/reproduced producer regression.
     software_producer_attempted = true;
@@ -431,7 +431,7 @@ void PicaCore::ObserveSoftwareProducer(u32 mask, const OutputVertex& output, Sha
 
 void PicaCore::WriteSoftwareProducerSnapshot(const SoftwareProducerSnapshot& snapshot,
     const char* route, u32 mask, u32 invalid, u32 index, u32 vertex) const {
-    // CodexAstraLocal TEST-ONLY LOG: Common exclusive writer consumes an
+    // TEST-ONLY LOG: Common exclusive writer consumes an
     // immutable snapshot. In the GS path, retention waits for publication
     // but never rereads the later publisher's shader/entry as its producer.
     const u64 title = snapshot.title;
@@ -441,7 +441,6 @@ void PicaCore::WriteSoftwareProducerSnapshot(const SoftwareProducerSnapshot& sna
     bool written = false;
     // Match the existing capture's exclusive raw-filesystem contract. A
     // provider that strips 'x' must not overwrite an earlier incident.
-#if !defined(_WIN32) && !defined(HAVE_LIBRETRO_VFS)
 #if defined(ANDROID)
     const bool raw_filesystem = AndroidUtils::CanUseRawFS();
 #else
@@ -460,7 +459,6 @@ void PicaCore::WriteSoftwareProducerSnapshot(const SoftwareProducerSnapshot& sna
         written &= file.Flush();
         written &= file.Close();
     }
-#endif
     LOG_ERROR(Render_Software,
         "Software producer candidate: schema={} written={} title={:016X} route={} engine={} "
         "index={} vertex={} semantic_mask={:#x} nonfinite_mask={:#x} replay_qualified={} path={}",
@@ -469,7 +467,7 @@ void PicaCore::WriteSoftwareProducerSnapshot(const SoftwareProducerSnapshot& sna
 }
 
 void PicaCore::BeginSoftwareGeometry(SoftwareGeometryEntry& entry, bool begin) noexcept {
-    // CodexAstraLocal TEST-ONLY LOG: About 1 KiB of value state per armed GS
+    // TEST-ONLY LOG: About 1 KiB of value state per armed GS
     // invocation buys exact carry ownership; no hashing, archive or file I/O is
     // done for finite demanded output. Stop after the first retained candidate. Remove
     // after the FEA producer is reconstructed and fixed.
@@ -491,7 +489,7 @@ std::optional<PicaCore::SoftwareProducerSnapshot> PicaCore::SoftwareGeometryCand
     if (!entry.semantic_mask || software_producer_attempted || slot >= entry.pending.size())
         return std::nullopt;
     const auto output = OutputVertex{regs.internal.rasterizer, buffer};
-    // CodexAstraLocal TEST-ONLY LOG: Unused NaNs must not repeatedly serialize
+    // TEST-ONLY LOG: Unused NaNs must not repeatedly serialize
     // shaders. Capture only current-demand candidates, with at most three
     // immutable slots, each cleared on any overwrite. A later demand/mapping
     // change uses the explicit untracked fallback below, never false ownership.
@@ -514,7 +512,7 @@ std::optional<PicaCore::SoftwareProducerSnapshot> PicaCore::SoftwareGeometryCand
         return std::nullopt;
     }
     auto& pending = entry.pending[slot];
-    // CodexAstraLocal TEST-ONLY LOG: A detectably changed or untracked slot must
+    // TEST-ONLY LOG: A detectably changed or untracked slot must
     // not inherit pending ownership. Identical-byte savestate replacement is
     // outside this diagnostic's stated no-savestate-load scope. Preserve a
     // clearly unqualified observation instead of inventing an earlier producer.
@@ -538,7 +536,7 @@ std::optional<PicaCore::SoftwareProducerSnapshot> PicaCore::SoftwareGeometryCand
     metadata["publication"] = {{"invocation", entry.invocation}, {"emit_ordinal", entry.emit},
         {"slot", slot}, {"vs_output_total", regs.internal.rasterizer.vs_output_total.Value()},
         {"vs_output_attributes", mapping}};
-    // CodexAstraLocal TEST-ONLY LOG: A later draw can publish an older slot
+    // TEST-ONLY LOG: A later draw can publish an older slot
     // under different TEV/mapping/cull state. Keep that actual consumer state
     // separately; the first archive must remain the original producer's state.
     metadata["publication_archive_offset"] = result.payload.size();
@@ -560,7 +558,7 @@ std::optional<PicaCore::SoftwareProducerSnapshot> PicaCore::SoftwareGeometryCand
 void PicaCore::ObserveSoftwareGeometry(SoftwareGeometryEntry& entry,
                                       const AttributeBuffer& buffer, u32 slot, bool publishing) noexcept {
     if (!entry.semantic_mask || software_producer_attempted) return;
-    // CodexAstraLocal TEST-ONLY LOG: Semantic conversion may touch FP flags even
+    // TEST-ONLY LOG: Semantic conversion may touch FP flags even
     // on an unused color lane. Restore the entire observer boundary, including
     // conversion, so this earlier EMIT observation cannot change guest output.
     const auto fp = Common::Uberhar::ParallelFloatEnvironment::Capture();
@@ -576,7 +574,7 @@ void PicaCore::ObserveSoftwareGeometry(SoftwareGeometryEntry& entry,
             candidate->schema == 2 ? "geometry_new_emit" : "geometry_published_untracked_slot",
             mask, SoftwareInvalidSemantics(mask, output), std::numeric_limits<u32>::max(), slot);
     } catch (...) {
-        // CodexAstraLocal TEST-ONLY LOG: One failed diagnostic attempt also
+        // TEST-ONLY LOG: One failed diagnostic attempt also
         // closes the budget; repeated NaNs cannot create an allocation/log storm.
         software_producer_attempted = true;
         entry.pending = {};
@@ -589,11 +587,11 @@ PicaCore::PicaCore(Memory::MemorySystem& memory_, std::shared_ptr<DebugContext> 
     : memory{memory_}, debug_context{std::move(debug_context_)},
       geometry_pipeline{regs.internal, gs_unit, gs_setup},
       shader_engine{CreateEngine(Settings::values.use_shader_jit.GetValue())},
-      // CodexAstraLocal: A placement comparison suppresses only Combo's guest
+      // A placement comparison suppresses only Combo's guest
       // GPU vertices. Fragment/compute capabilities and worker ownership remain.
       cpu_vertex_only{Settings::UsesReadyGpuVertices(Settings::values.uberhar_test_mode.GetValue()) &&
                       Settings::values.uberhar_cpu_vertex_only.GetValue()},
-      // CodexAstraLocal: Existing overlap preserves its vertex inputs; .58's
+      // Existing overlap preserves its vertex inputs; .58's
       // extra costly-small admission additionally requires the adaptive toggle.
       cpu_prefix_overlap{Settings::values.uberhar_cpu_prefix_overlap.GetValue()},
       cost_qualified_cpu_seeds{cpu_prefix_overlap &&
@@ -601,25 +599,25 @@ PicaCore::PicaCore(Memory::MemorySystem& memory_, std::shared_ptr<DebugContext> 
       fast_vertex_conversion{
           Settings::IsUberharTestProfile(Settings::values.uberhar_test_mode.GetValue()) &&
           Settings::values.uberhar_fast_vertex_conversion.GetValue()},
-      // CodexAstraLocal TEST-ONLY LOG: Internal backend capability keeps producer
+      // TEST-ONLY LOG: Internal backend capability keeps producer
       // observation out of Native/Combo after retiring the Software model label.
       // Remove after the internal Software reference is qualified.
       software_producer_diagnostics{
           Settings::GetWorkingGraphicsAPI() == Settings::GraphicsAPI::Software} {
-    // CodexAstraLocal: Freeze work-reduction controls for this guest session;
+    // Freeze work-reduction controls for this guest session;
     // workers never observe partially changed UI policy during a draw.
     changed_state_only = Settings::IsUberharTestProfile(Settings::values.uberhar_test_mode.GetValue()) &&
                          Settings::values.uberhar_changed_state_only.GetValue();
     typed_primitive_append = Settings::values.uberhar_typed_primitive_append.GetValue();
     if (Settings::values.uberhar_frame_workload_census.GetValue()) {
-        // CodexAstraLocal TEST-ONLY LOG: Optional census allocation failure must
+        // TEST-ONLY LOG: Optional census allocation failure must
         // leave rendering available. Remove this witness with the census trial.
         frame_census.reset(new (std::nothrow) VideoCore::FrameWorkloadCensus{true});
         LOG_INFO(Render, "Uberhar frame census: requested=true effective={} allocation_failed={}",
                  frame_census && frame_census->Enabled(),
                  !frame_census || frame_census->AllocationFailed());
     }
-    // CodexAstraLocal Log Line: One immutable route label binds performance
+    // Log line: One immutable route label binds performance
     // comparisons to actual placement, without per-draw logging or live toggles.
     LOG_INFO(Render, "Uberhar: combo_cpu_vertices_only={} cpu_prefix_overlap={}",
              cpu_vertex_only, cpu_prefix_overlap);
@@ -638,7 +636,7 @@ PicaCore::PicaCore(Memory::MemorySystem& memory_, std::shared_ptr<DebugContext> 
     gs_unit.SetVertexHandlers(submit_vertex, [this]() { primitive_assembler.SetWinding(); });
     geometry_pipeline.SetVertexHandler(submit_vertex);
     if (software_producer_diagnostics) {
-        // CodexAstraLocal TEST-ONLY LOG: Optional callbacks own one entry slot
+        // TEST-ONLY LOG: Optional callbacks own one entry slot
         // outside JIT/savestate layouts. Allocation failure disables evidence,
         // never rendering. Remove once the FEA producer is fixed/reproduced.
         try {
@@ -658,7 +656,7 @@ PicaCore::PicaCore(Memory::MemorySystem& memory_, std::shared_ptr<DebugContext> 
 
     primitive_assembler.Reconfigure(PipelineRegs::TriangleTopology::List);
 
-    // CodexAstraLocal: Native/Custom never read this sidecar or construct clocks.
+    // Native/Custom never read this sidecar or construct clocks.
     // PerfStats starts later, so actual run/thread identity binds at the first draw.
     if (Settings::UsesReadyGpuVertices(Settings::values.uberhar_test_mode.GetValue())) {
         try {
@@ -667,17 +665,17 @@ PicaCore::PicaCore(Memory::MemorySystem& memory_, std::shared_ptr<DebugContext> 
                 Loader::ResultStatus::Success)
                 vertex_timing = VertexTiming::Session::Load(title, shader_engine->EngineName());
         } catch (...) {
-            // CodexAstraLocal: Optional title lookup/provider failure cannot
+            // Optional title lookup/provider failure cannot
             // introduce a new failure of ordinary emulation initialization.
         }
     }
 }
 
 PicaCore::~PicaCore() {
-    // CodexAstraLocal: Join published work before any shader/guest owner dies.
+    // Join published work before any shader/guest owner dies.
     // A previously reported terminal error must not escape this destructor.
     try { ReconcileDeferredVertices(); } catch (const VideoCore::ShaderRecoveryError&) {}
-    // CodexAstraLocal TEST-ONLY LOG: Release the owned diagnostic entry before
+    // TEST-ONLY LOG: Release the owned diagnostic entry before
     // its PICA owner dies, independent of the inherited emitter-handler lifetime.
     gs_unit.emitter.handlers->invocation_observer = {};
     gs_unit.emitter.handlers->emit_observer = {};
@@ -685,14 +683,14 @@ PicaCore::~PicaCore() {
         ReportVirtualVertices("totals", std::chrono::steady_clock::now());
 }
 
-// AstraEH: Windowed CPU work identifies sustained geometry cost despite unequal run lengths.
+// Windowed CPU work identifies sustained geometry cost despite unequal run lengths.
 // Human absence is not inferred: a game can continue rendering while its player steps away.
 void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock::time_point now) {
-    // CodexAstraUlt: Only repeated progress is optional; every final report stays reliable.
+    // Only repeated progress is optional; every final report stays reliable.
     const auto delivery = std::strcmp(kind, "progress") == 0
                               ? Common::Log::Delivery::Diagnostic
                               : Common::Log::Delivery::Reliable;
-    // CodexAstraLocal TEST-ONLY LOG: Existing five-second/final cadence observes
+    // TEST-ONLY LOG: Existing five-second/final cadence observes
     // the shared helper budget without treating sleeping thread count as CPU
     // load. Active/peak are unavailable when execution_census=false; denials
     // remain authoritative cumulative observations. Remove after shared-budget
@@ -707,7 +705,7 @@ void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock
     if (deferred_vertices) {
         const auto& deferred = *deferred_vertices;
         const auto statistics = deferred.executor.GetStatistics();
-        // CodexAstraLocal TEST-ONLY LOG: Remove reset counters after the queue
+        // TEST-ONLY LOG: Remove reset counters after the queue
         // experiment is qualified. Reuse bounded progress/final reports.
         // Owner capture/submit wall is not total CPU work or GPU execution time.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
@@ -746,7 +744,7 @@ void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock
             deferred.preparation_reuses, deferred.refused_path_samples,
             deferred.refused_path_ns / 1e6, deferred.ready_prefix_packets,
             deferred.fallback_boundaries);
-        // CodexAstraLocal TEST-ONLY LOG: Attribute actual CPU preparation reuse,
+        // TEST-ONLY LOG: Attribute actual CPU preparation reuse,
         // startup/refusal and sampled wall; remove after CPU-only .48 qualification.
         // These costs overlap broader capture timing and are not measured savings.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
@@ -764,9 +762,9 @@ void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock
             statistics.eligibility_samples, statistics.eligibility_ns / 1e6,
             statistics.proof_samples, statistics.proof_ns / 1e6);
     }
-    // AstraPro: Existing five-second/final reporting gate. Periodic
+    // Existing five-second/final reporting gate. Periodic
     // samples can alias recurring draw patterns; never extrapolate a GPU budget.
-    // CodexAstraUlt Log Line: Replace AstraPro's blocking progress enqueue; totals stay reliable.
+    // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
              "Uberhar GPU host attempts {}: schema=1 success_samples={} fallback_samples={} "
              "success_ms={:.3f} fallback_ms={:.3f} sample_max_ms={:.3f} period_attempts=1024 "
@@ -779,8 +777,8 @@ void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock
         virtual_window_start == std::chrono::steady_clock::time_point{}
             ? 0.0
             : std::chrono::duration<double, std::milli>(now - virtual_window_start).count();
-    // AstraEH: At most once per five seconds plus shutdown; never per vertex.
-    // CodexAstraUlt Log Line: Replace AstraEH's blocking progress enqueue; totals stay reliable.
+    // At most once per five seconds plus shutdown; never per vertex.
+    // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
              "Uberhar virtual vertices {}: batches={} input_vertices={} stage_wall_ms={:.3f} "
              "stage_max_wall_ms={:.3f} engine={} shader_invocations={} cache_hits={} "
@@ -791,8 +789,8 @@ void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock
              virtual_vertex_hits, window_ms, (virtual_vertex_ns - virtual_last_ns) / 1e6,
              virtual_vertex_inputs - virtual_last_inputs,
              virtual_vertex_invocations - virtual_last_invocations);
-    // AstraEH: Same five-second cadence/shutdown as the existing vertex summary.
-    // CodexAstraUlt Log Line: Replace AstraEH's blocking progress enqueue; totals stay reliable.
+    // Same five-second cadence/shutdown as the existing vertex summary.
+    // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
              "Uberhar native vertices {}: schema=2 batches={} inputs={} conversions={} "
              "conversion_reuses={} mapping_fallbacks={} geometry_fallbacks={} debug_fallbacks={} "
@@ -809,9 +807,9 @@ void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock
              native_samples.batch_inputs, native_samples.batch_invocations,
              native_samples.setup_ns / 1e6, native_samples.vertex_ns / 1e6,
              native_samples.draw_ns / 1e6, native_samples.draw_max_ns / 1e6);
-    // AstraEH: Reuse the existing five-second/shutdown cadence; no per-vertex logs.
-    // CodexAstraUlt Log Line: Replace AstraEH's blocking progress enqueue; totals stay reliable.
-    // CodexAstraLocal Log Line: The five actual-invocation buckets partition
+    // Reuse the existing five-second/shutdown cadence; no per-vertex logs.
+    // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
+    // Log line: The five actual-invocation buckets partition
     // fused_vertices within this PICA owner; optional progress loss is not zero
     // coverage. Tags 0/1/2/3/4 mean generic/5-attribute/11-attribute/2-attribute/
     // 4-attribute complete recipes, not actor or elapsed-time attribution.
@@ -827,12 +825,12 @@ void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock
              native_input_recipe_invocations[0], native_input_recipe_invocations[1],
              native_input_recipe_invocations[2], native_input_recipe_invocations[3],
              native_input_recipe_invocations[4]);
-    // CodexAstraLocal Log Line: Reuse the existing report cadence. Count actual
+    // Log line: Reuse the existing report cadence. Count actual
     // completed worker invocations and refusals, not created threads as useful
     // work. Sparse vertex observers remain serial and cannot time worker kernels.
     if (parallel_vertices) {
         const auto& parallel = *parallel_vertices;
-        // CodexAstraLocal: Close refusal accounting without per-draw formatting;
+        // Close refusal accounting without per-draw formatting;
         // detailed carry reasons remain separate from other unsupported contracts.
         u64 other_refusals = 0;
         for (std::size_t i = 0; i < parallel.admissions.size(); ++i) {
@@ -844,7 +842,7 @@ void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock
                 status != ParallelVertexStatus::OutputCarry)
                 other_refusals += parallel.admissions[i];
         }
-        // CodexAstraLocal TEST-ONLY LOG: Read only on this pool's owner thread.
+        // TEST-ONLY LOG: Read only on this pool's owner thread.
         // The counters show whether adaptation actually found comparable work;
         // remove after tuning, without changing the scheduling mechanism.
         const auto scheduling = parallel.batch.Scheduling();
@@ -853,7 +851,7 @@ void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock
             "trials={} accepted={} reverted={} unstable_skipped={} scope=sampled_pool_work_not_frames",
             kind, scheduling.desired, scheduling.samples, scheduling.rejected,
             scheduling.trials, scheduling.accepted, scheduling.reverted, scheduling.unstable_skipped);
-        // CodexAstraLocal TEST-ONLY LOG: Cohort retention and refusal reasons
+        // TEST-ONLY LOG: Cohort retention and refusal reasons
         // distinguish useful adaptive decisions from merely occupied workers.
         // Remove after adaptive decisions and typed-append costs are qualified.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
@@ -868,7 +866,7 @@ void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock
             scheduling.reject_reasons[6], scheduling.qualification_samples,
             scheduling.cooldown_skipped, scheduling.trial_expired, scheduling.backoffs,
             parallel.typed_append_ranges, parallel.typed_append_inputs);
-        // CodexAstraLocal TEST-ONLY LOG: Inclusive planning cost is in the existing
+        // TEST-ONLY LOG: Inclusive planning cost is in the existing
         // phase report; this separates eliminated JIT work from ordinary FIFO hits.
         // Remove after the chunk-local memo has been qualified on real games.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
@@ -911,16 +909,16 @@ void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock
             parallel.batch.WaitTransport());
     }
 
-    // AstraPro: Existing five-second/final cadence; no per-index clocks.
-    // CodexAstraUlt Log Line: Replace AstraPro's blocking progress enqueue; totals stay reliable.
+    // Existing five-second/final cadence; no per-index clocks.
+    // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
              "Uberhar index bounds {}: schema=1 retries={} scanned_indices={} rescued_batches={} "
              "rescued_vertices={} escaped_vertices={} scan_cap=262144 memory_reuse=within_batch_only",
              kind, native_index_retries, native_scanned_indices, native_index_rescues,
              native_rescued_vertices, native_index_escapes);
-    // AstraPro: Existing cadence/final; GPU inputs are submitted indices,
+    // Existing cadence/final; GPU inputs are submitted indices,
     // not a count of actual driver shader invocations or measured GPU time.
-    // CodexAstraUlt Log Line: Replace AstraPro's blocking progress enqueue; totals stay reliable.
+    // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
              "Uberhar PICA routes {}: schema=2 cpu_batches={} gpu_batches={} gpu_inputs={} "
              "gpu_attempts={} auto_topologies=[{},{},{},{},{}] gpu_invocations=unknown "
@@ -930,9 +928,9 @@ void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock
              ready_gpu_vertex_attempts, ready_gpu_topologies[0], ready_gpu_topologies[1],
              ready_gpu_topologies[2], ready_gpu_topologies[3], ready_gpu_topologies[4],
              virtual_vertex_batches, deferred_vertices ? deferred_vertices->completed : 0);
-    // AstraPro: Same 4096-batch/five-second cadence, plus final totals.
+    // Same 4096-batch/five-second cadence, plus final totals.
     // Draw-weighted admission is not vertex, pixel or GPU-time coverage.
-    // CodexAstraUlt Log Line: Replace AstraPro's blocking progress enqueue; totals stay reliable.
+    // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
              "Uberhar GPU admission {}: schema=1 scope=pica_title eligible_list={} "
              "eligible_shader_list={} disabled={} debugger={} geometry={} assembly={} "
@@ -944,9 +942,9 @@ void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock
              ready_gpu_admissions[9], ready_gpu_admissions[10], ready_gpu_selected_topologies[0],
              ready_gpu_selected_topologies[1], ready_gpu_selected_topologies[2],
              ready_gpu_selected_topologies[3], ready_gpu_selected_topologies[4]);
-    // AstraPro: Same five-second/final gate; hits are preparation reuse,
+    // Same five-second/final gate; hits are preparation reuse,
     // not vertex-cache hits or a measured speedup. No game data is retained.
-    // CodexAstraUlt Log Line: Replace AstraPro's blocking progress enqueue; totals stay reliable.
+    // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
              "Uberhar native plan {}: schema=1 hits={} builds={} capacity=1 "
              "scope=pica_lifetime reuse=register_semantics_only fast_conversion={} "
@@ -998,7 +996,7 @@ void PicaCore::InitializeRegs() {
 }
 
 void PicaCore::BindRasterizer(VideoCore::RasterizerInterface* rasterizer) {
-    // CodexAstraLocal: No queued CPU result belongs to a newly rebound sink.
+    // No queued CPU result belongs to a newly rebound sink.
     ReconcileDeferredVertices();
     this->rasterizer = rasterizer;
 }
@@ -1183,7 +1181,7 @@ void PicaCore::ProcessCmdList(PAddr list, u32 size, bool ignore_list) [[hot]] {
                     for (u32 i = 0; i < run; ++i) {
                         const u32 id = ids[i];
                         const u32 write_mask = ExpandBitsToBytes[masks[i]];
-                        // CodexAstraLocal: Preserve ordered masked writes and
+                        // Preserve ordered masked writes and
                         // timing, avoiding invalidation only for pure no-ops.
                         const u32 old = regs.internal.reg_array[id];
                         const u32 updated = (old & ~write_mask) | (values[i] & write_mask);
@@ -1248,7 +1246,7 @@ void PicaCore::ProcessCmdList(PAddr list, u32 size, bool ignore_list) [[hot]] {
             }
         }
     }
-    // CodexAstraLocal: Return to guest scheduling only after completed CPU draw
+    // Return to guest scheduling only after completed CPU draw
     // state and errors are reconciled. Vulkan retains its normal asynchronous work.
     ReconcileDeferredVertices();
 }
@@ -1466,7 +1464,7 @@ void PicaCore::HandleSpecialReg(u32 id, u32 value, bool& stop_requested) {
         // TODO(PabloMK7): This logic is not fully accurate, but close enough:
         // https://problemkaputt.de/gbatek-3ds-gpu-internal-registers-finalize-interrupt-registers.htm
         if (any_byte_match(regs.internal.reg_array[id], regs.internal.irq_compare)) [[likely]] {
-            // CodexAstraLocal: P3D completion cannot precede pending CPU results.
+            // P3D completion cannot precede pending CPU results.
             ReconcileDeferredVertices();
             signal_interrupt(Service::GSP::InterruptId::P3D,
                              delay_generator.CalculateAndResetDelay());
@@ -1477,7 +1475,7 @@ void PicaCore::HandleSpecialReg(u32 id, u32 value, bool& stop_requested) {
         break;
 
     case PICA_REG_INDEX(pipeline.triangle_topology):
-        // CodexAstraLocal: The register is already written; compare the incoming
+        // The register is already written; compare the incoming
         // value with the assembler's old topology. Keep complete packets queued
         // only across a logical no-op; every actual topology change still joins.
         if (!primitive_assembler.CanResetDeferredTriangles(regs.internal.pipeline.triangle_topology)) {
@@ -1489,7 +1487,7 @@ void PicaCore::HandleSpecialReg(u32 id, u32 value, bool& stop_requested) {
         break;
 
     case PICA_REG_INDEX(pipeline.restart_primitive):
-        // CodexAstraLocal: Reset retains buffer[], and pending complete packets
+        // Reset retains buffer[], and pending complete packets
         // retain its latest pair. Real observers still reconcile before reading.
         if (!primitive_assembler.CanResetDeferredTriangles(primitive_assembler.GetTopology())) {
             ReconcileDeferredVertices();
@@ -1769,7 +1767,7 @@ void PicaCore::WriteInternalRegBatch(u32 id, const u32* values, u32 count, u32 m
     const u32 write_mask = ExpandBitsToBytes[mask];
     // Only write the last value to the register array.
     // Batch handlers should take this in mind.
-    // CodexAstraLocal: Repeated port/trigger writes retain their handlers even
+    // Repeated port/trigger writes retain their handlers even
     // when the final register value matches; only pure-state dirtiness is elided.
     const u32 old = regs.internal.reg_array[id];
     const u32 updated = (old & ~write_mask) | (values[count - 1] & write_mask);
@@ -1835,7 +1833,7 @@ void PicaCore::WriteInternalRegSequential(u32 id, const u32* __restrict values, 
             // Verified in MSVC that vectorization is happening.
             u32* __restrict batch_dst = dst + offset;
             const u32* __restrict batch_src = values + offset;
-            // CodexAstraLocal: A reduction preserves vectorizable masked copies;
+            // A reduction preserves vectorizable masked copies;
             // skip the whole dirty range only when every pure value is unchanged.
             u32 changed = 0;
             for (u32 i = 0; i < batch_count; ++i) {
@@ -1891,7 +1889,7 @@ void PicaCore::WriteInternalReg(u32 id, u32 value, u32 mask, bool& stop_requeste
         HandleSpecialReg(id, value, stop_requested);
     }
 
-    // CodexAstraLocal: Special handlers, debug events and delay accounting above
+    // Special handlers, debug events and delay accounting above
     // always execute. Version only immutable fragment-register preparation.
     const bool changed = old_value != regs.internal.reg_array[id];
     if (!changed_state_only || changed ||
@@ -1944,9 +1942,9 @@ void PicaCore::SubmitImmediate(u32 value) {
 }
 
 void PicaCore::DrawImmediate() {
-    // CodexAstraLocal: Immediate assembly consumes the same persistent state.
+    // Immediate assembly consumes the same persistent state.
     ReconcileDeferredVertices();
-    // CodexAstraLocal: Retired Calculated dispatch cannot bypass the existing CPU
+    // Retired Calculated dispatch cannot bypass the existing CPU
     // shader and persistent primitive assembly path.
     // Compile the vertex shader.
     shader_engine->SetupBatch(vs_setup, regs.internal.vs.main_offset);
@@ -1966,7 +1964,7 @@ void PicaCore::DrawImmediate() {
     shader_unit.WriteOutput(regs.internal.vs, output);
     if (const u32 mask = SoftwareProducerMask(); mask &&
         regs.internal.pipeline.use_gs == PipelineRegs::UseGS::No) {
-        // CodexAstraLocal TEST-ONLY LOG: Immediate invocations really start from
+        // TEST-ONLY LOG: Immediate invocations really start from
         // a fresh unit; observe the same semantic conversion before submission.
         ObserveSoftwareProducer(mask, OutputVertex{regs.internal.rasterizer, output},
             vs_setup, shader_unit, 0, 0, "immediate_cpu", true, true);
@@ -1992,7 +1990,7 @@ void PicaCore::DrawImmediate() {
     }
 }
 
-// AstraPro: Both entry points use the real assembler state. A topology mismatch,
+// Both entry points use the real assembler state. A topology mismatch,
 // retained partial primitive or pending Shader winding always preserves CPU execution.
 Vulkan::ReadyVertexPolicy::Admission PicaCore::GetReadyGpuVertexAdmission() const {
     return Vulkan::ReadyVertexPolicy::Classify(
@@ -2004,10 +2002,10 @@ Vulkan::ReadyVertexPolicy::Admission PicaCore::GetReadyGpuVertexAdmission() cons
         primitive_assembler.GetTopology() == regs.internal.pipeline.triangle_topology);
 }
 
-// AstraPro: Count completed CPU and GPU batches, not CPU batches alone. This
+// Count completed CPU and GPU batches, not CPU batches alone. This
 // reads the clock at most once per 4096 completed batches; no per-draw clock call.
 void PicaCore::ReportVirtualVerticesIfDue() {
-    // CodexAstraLocal: Deferred submissions retain the original bounded report
+    // Deferred submissions retain the original bounded report
     // cadence even when they replace most synchronous CPU batches.
     if (((virtual_vertex_batches + ready_gpu_vertex_batches +
           (deferred_vertices ? deferred_vertices->submitted : 0)) & 4095) != 0)
@@ -2051,19 +2049,19 @@ void PicaCore::DrawArrays(bool is_indexed) {
     delay_generator.AddVertices(regs.internal.pipeline.num_vertices,
                                 regs.internal.pipeline.triangle_topology);
 
-    // CodexAstraLocal: Retired Calculated whole-draw dispatch is removed; Native
+    // Retired Calculated whole-draw dispatch is removed; Native
     // and Combo retain their established ordered vertex preparation below.
 
-    // AstraPro: Combo can promote complete no-GS lists to already-ready GPU
+    // Combo can promote complete no-GS lists to already-ready GPU
     // vertices. A false return still executes the full CPU batch below. Never
     // pass debugger work, partial assembly, strip/fan tails or excessive uploads.
-    // CodexAstraUlt: Replace AstraPro's Automatic-only gate with the same vertex policy for
+    // Replace the earlier Automatic-only gate with the same vertex policy for
     // both Combo presets; the diagnostic preset changes fragments, never vertex eligibility.
     const bool ready_gpu_mode =
         Settings::UsesReadyGpuVertices(Settings::values.uberhar_test_mode.GetValue()) &&
-        !cpu_vertex_only; // CodexAstraLocal: Reuse full CPU execution before GPU mutation.
+        !cpu_vertex_only; // Reuse full CPU execution before GPU mutation.
     if (ready_gpu_mode) {
-        // AstraPro: Explain zero coverage without guessing which topologies a game uses.
+        // Explain zero coverage without guessing which topologies a game uses.
         const u32 topology =
             std::min<u32>(static_cast<u32>(primitive_assembler.GetTopology()), 4);
         ++ready_gpu_topologies[topology];
@@ -2073,7 +2071,7 @@ void PicaCore::DrawArrays(bool is_indexed) {
         ++ready_gpu_admissions[static_cast<u32>(admission)];
         if (Vulkan::ReadyVertexPolicy::IsEligible(admission)) {
             ++ready_gpu_vertex_attempts;
-            // AstraPro: Attribute recurring host preparation separately from CPU
+            // Attribute recurring host preparation separately from CPU
             // vertex execution. No per-draw timing and no inference of GPU time.
             const bool sample_attempt = (ready_gpu_vertex_attempts & 1023U) == 0;
             const auto attempt_start = sample_attempt ? std::chrono::steady_clock::now()
@@ -2097,29 +2095,29 @@ void PicaCore::DrawArrays(bool is_indexed) {
     }
 
     // Attempt to use hardware vertex shaders if possible.
-    // CodexAstraLocal: A later mutable hardware-shader toggle cannot bypass the
+    // A later mutable hardware-shader toggle cannot bypass the
     // session's CPU placement through the ordinary acceleration path either.
     if (accelerate_draw && !cpu_vertex_only && rasterizer->AccelerateDrawBatch(is_indexed)) {
         return;
     }
 
-    // AstraEH: Custom mode pays no clock-read cost for the virtual-PICA experiment.
+    // Custom mode pays no clock-read cost for the virtual-PICA experiment.
     const bool virtual_test =
         Settings::values.uberhar_test_mode.GetValue() != Settings::UberharTestMode::Custom;
     const auto virtual_start =
         virtual_test ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
-    // AstraEH: Only an admitted no-GS batch enables the sparse post-vertex draw measurement.
+    // Only an admitted no-GS batch enables the sparse post-vertex draw measurement.
     native_batch_sampled = false;
 
-    // CodexAstraLocal: Only an independently published owned packet bypasses the
+    // Only an independently published owned packet bypasses the
     // ordinary LoadVertices/DrawTriangles pair. Every refusal remains one serial
     // draw after earlier deferred assembler state has been reconciled.
-    // CodexAstraLocal: Preserve successful preparation even when an optional
+    // Preserve successful preparation even when an optional
     // capture policy refuses; repeating layout and shader setup adds owner work.
     PreparedVertexDraw preparation;
     if (TryDeferredVertices(is_indexed, virtual_start, preparation))
         return;
-    // CodexAstraLocal TEST-ONLY LOG: Classify the refusal-to-synchronous barrier
+    // TEST-ONLY LOG: Classify the refusal-to-synchronous barrier
     // without a per-draw clock read; remove after grouping coverage is qualified.
     if (deferred_vertices && !deferred_vertices->pending.empty())
         ++deferred_vertices->fallback_boundaries;
@@ -2127,7 +2125,7 @@ void PicaCore::DrawArrays(bool is_indexed) {
     if (preparation.batch_setup_ready)
         ++deferred_vertices->preparation_reuses;
 
-    // AstraEH: A bridge replaces a draw that already met the hardware path's
+    // A bridge replaces a draw that already met the hardware path's
     // empty-assembler/no-GS contract. Isolate strip/fan expansion to preserve that
     // path's existing state semantics and allow the next ready GPU draw to resume.
     // This does not fix upstream's documented cross-draw strip/fan limitation.
@@ -2144,7 +2142,7 @@ void PicaCore::DrawArrays(bool is_indexed) {
         const auto now = std::chrono::steady_clock::now();
         const u64 elapsed =
             std::chrono::duration_cast<std::chrono::nanoseconds>(now - virtual_start).count();
-        // CodexAstraLocal TEST-ONLY LOG: Includes attempt, reconciliation and
+        // TEST-ONLY LOG: Includes attempt, reconciliation and
         // synchronous vertex work, so savings cannot be inferred from the
         // successful-capture-only timer. Remove after preparation qualification.
         if (preparation.sample_refused_path) {
@@ -2163,7 +2161,7 @@ void PicaCore::DrawArrays(bool is_indexed) {
 
     // Draw emitted triangles.
     if (native_batch_sampled) {
-        // AstraEH: Includes CPU renderer preparation and any waits reached by DrawTriangles;
+        // Includes CPU renderer preparation and any waits reached by DrawTriangles;
         // this is not GPU execution time. Ordinary draws retain the untimed call below.
         const auto start = std::chrono::steady_clock::now();
         rasterizer->DrawTriangles();
@@ -2174,7 +2172,7 @@ void PicaCore::DrawArrays(bool is_indexed) {
         rasterizer->DrawTriangles();
     }
 
-    // AstraEH: Report only after the sampled draw is complete, so all sample denominators
+    // Report only after the sampled draw is complete, so all sample denominators
     // match. Reuse the existing 4096-batch/five-second gate; no extra per-draw clock read.
     if (virtual_test)
         ReportVirtualVerticesIfDue();
@@ -2184,7 +2182,7 @@ void PicaCore::DrawArrays(bool is_indexed) {
     }
 }
 
-// CodexAstraLocal: Only the owner publishes PICA state. Each packet is complete
+// Only the owner publishes PICA state. Each packet is complete
 // List/Shader work, so adopting its final buffered pair reproduces SubmitOrdered without
 // re-emitting triangles. Keep asynchronous counts separate from synchronous stage
 // timings rather than claiming the off-thread arithmetic cost disappeared.
@@ -2198,7 +2196,7 @@ void PicaCore::ReconcileDeferredVertices(bool wait) {
     }
     for (; state.reconciled < state.pending.size(); ++state.reconciled) {
         const auto& packet = state.pending[state.reconciled];
-        // CodexAstraLocal: Never publish a later tail before an unfinished
+        // Never publish a later tail before an unfinished
         // predecessor. Nonblocking collection observes errors through the same
         // typed result path; synchronous boundaries still wait for all work.
         CpuDrawPacket::Completion result;
@@ -2215,7 +2213,7 @@ void PicaCore::ReconcileDeferredVertices(bool wait) {
         if (!wait)
             ++state.ready_prefix_packets;
     }
-    // CodexAstraLocal: Remove only committed entries. This releases their owner
+    // Remove only committed entries. This releases their owner
     // references without waiting for a later packet or disturbing renderer leases.
     state.pending.erase(state.pending.begin(), state.pending.begin() + state.reconciled);
     state.reconciled = 0;
@@ -2226,7 +2224,7 @@ bool PicaCore::TryDeferredVertices(bool is_indexed,
                                    PreparedVertexDraw& preparation) {
     const auto mode = Settings::values.uberhar_test_mode.GetValue();
     const auto& pipeline = regs.internal.pipeline;
-    // CodexAstraLocal: Independent whole draws retain the original >=96-miss
+    // Independent whole draws retain the original >=96-miss
     // policy with the control OFF. Opt-in expensive >=48-miss seeds must meet
     // the same total work floor; all other smaller draws require a real group.
     // The executor rechecks that group under Submit's lock, so a vanished
@@ -2252,13 +2250,13 @@ bool PicaCore::TryDeferredVertices(bool is_indexed,
         Core::System::GetInstance().HasConcurrentGuestMemoryWriters() ||
         !Common::Uberhar::ParallelFloatEnvironment::AllowsParallel())
         return false;
-    // CodexAstraLocal: Pure tiny streams retain their original cheap serial
+    // Pure tiny streams retain their original cheap serial
     // route. The hint only rejects early; exact cost/seed ownership is rechecked
     // before capture and under Submit's lock, since a seed can start meanwhile.
     if (!CpuDrawWorkPolicy::PotentialSeed(pipeline.num_vertices, cost_qualified_cpu_seeds) &&
         (!deferred_vertices || !deferred_vertices->executor.HasPendingSeed()))
         return false;
-    // CodexAstraLocal: Avoid an affinity syscall for every small draw. The pool
+    // Avoid an affinity syscall for every small draw. The pool
     // uses the title's initial process allowance; OS scheduling handles core/SMT
     // placement without a Thor-specific count or affinity modification.
     if (!deferred_processors)
@@ -2268,24 +2266,24 @@ bool PicaCore::TryDeferredVertices(bool is_indexed,
     const auto writer = rasterizer->PrepareDeferredVertices(pipeline.num_vertices);
     if (!writer)
         return false;
-    bool published_current = false; // CodexAstraLocal: Only this draw determines replay safety.
+    bool published_current = false; // Only this draw determines replay safety.
     try {
         if (!deferred_vertices) {
             try {
                 deferred_vertices = std::make_unique<DeferredVertexState>(deferred_processors,
                                                                          cost_qualified_cpu_seeds);
             } catch (const std::system_error&) {
-                // CodexAstraLocal: No task exists during thread startup failure;
+                // No task exists during thread startup failure;
                 // disable the optional route and retain ordinary synchronous work.
                 deferred_allocation_failed = true;
                 return false;
             }
         }
         auto& state = *deferred_vertices;
-        // CodexAstraLocal TEST-ONLY LOG: Reuse the already-read batch timestamp;
+        // TEST-ONLY LOG: Reuse the already-read batch timestamp;
         // sample at most one refused path in 1024 attempted captures.
         preparation.sample_refused_path = (++state.preparation_attempts & 1023U) == 0;
-        // CodexAstraLocal: .48's renderer eligibility check still ran above. Only
+        // .48's renderer eligibility check still ran above. Only
         // an exact current CPU JIT binding may avoid redundant loader/setup work;
         // stale code/entry or unknown policy preserves the original preparation.
         const auto early_lease = shader_engine->LeaseForDraw(vs_setup);
@@ -2301,7 +2299,7 @@ bool PicaCore::TryDeferredVertices(bool is_indexed,
             ReconcileDeferredVertices();
             rasterizer->DrainDeferredCommands();
         }
-        // CodexAstraLocal: Preserve the original invalid index/base early return
+        // Preserve the original invalid index/base early return
         // by declining before capture, including its non-indexed address check.
         const PAddr base = pipeline.vertex_attributes.GetPhysicalBaseAddress();
         const u64 index_address = u64(base) + pipeline.index_array.offset;
@@ -2313,7 +2311,7 @@ bool PicaCore::TryDeferredVertices(bool is_indexed,
         const u32 width = pipeline.index_array.format ? 2 : 1;
         if (is_indexed && u64(pipeline.num_vertices) * width > indices.GetSize())
             return false;
-        // CodexAstraLocal: Layout is immutable for this draw. Keep it on refusal
+        // Layout is immutable for this draw. Keep it on refusal
         // instead of constructing the same twelve-loader mapping twice.
         preparation.loader.emplace(memory, pipeline);
         const auto& loader = *preparation.loader;
@@ -2323,7 +2321,7 @@ bool PicaCore::TryDeferredVertices(bool is_indexed,
         regs.internal.rasterizer.ValidateSemantics();
         preparation.semantics_validated = true;
         shader_engine->SetupBatch(vs_setup, regs.internal.vs.main_offset);
-        // CodexAstraLocal: Preserve the original no-GS geometry backend reset
+        // Preserve the original no-GS geometry backend reset
         // and its serialized state before choosing the asynchronous CPU route.
         geometry_pipeline.Reconfigure();
         geometry_pipeline.Setup(shader_engine.get());
@@ -2331,10 +2329,10 @@ bool PicaCore::TryDeferredVertices(bool is_indexed,
         auto lease = shader_engine->LeaseForDraw(vs_setup);
         if (!lease)
             return false;
-        // CodexAstraLocal: Consult the immutable shader policy before copying
+        // Consult the immutable shader policy before copying
         // uniforms/defaults or mapping attributes. Capture still validates actual
         // FIFO misses and byte ownership; a refusal reuses this draw's setup.
-        // CodexAstraLocal: Setup may change the lease. Reuse a positive precheck
+        // Setup may change the lease. Reuse a positive precheck
         // only for the exact same code owner/entry/Boolean state; Capture still
         // enforces .48 FIFO work, copy credit, and final pending-group checks.
         const auto booleans = ParallelVertexBooleanUniforms(vs_setup.uniforms);
@@ -2357,7 +2355,7 @@ bool PicaCore::TryDeferredVertices(bool is_indexed,
         source.count = pipeline.num_vertices;
         source.base_vertex = pipeline.vertex_offset;
         source.indexed = is_indexed;
-        // CodexAstraLocal: Memory references last only through bounded raw-byte
+        // Memory references last only through bounded raw-byte
         // capture. No worker can later observe a guest write or cache readback.
         std::array<MemoryRef, 16> refs;
         for (u32 attribute = 0; attribute < requested; ++attribute) {
@@ -2377,7 +2375,7 @@ bool PicaCore::TryDeferredVertices(bool is_indexed,
         }
         auto packet = state.executor.Capture(source, writer);
         if (!packet) {
-            // CodexAstraLocal: A refused packet was never published. Drain old
+            // A refused packet was never published. Drain old
             // command captures only for real capacity pressure; unsupported
             // shader/input shapes must not add an unnecessary Vulkan-worker wait.
             if (state.executor.LastCaptureAtCapacity()) {
@@ -2388,7 +2386,7 @@ bool PicaCore::TryDeferredVertices(bool is_indexed,
             return false;
         }
         if (!state.executor.Submit(packet))
-            return false; // CodexAstraLocal: No work was published on refusal.
+            return false; // No work was published on refusal.
         published_current = true;
         state.pending.push_back(packet); // Reserved fixed capacity before Submit.
         if (!rasterizer->DrawDeferredVertices(packet))
@@ -2403,7 +2401,7 @@ bool PicaCore::TryDeferredVertices(bool is_indexed,
         ReportVirtualVerticesIfDue();
         return true;
     } catch (const std::bad_alloc&) {
-        // CodexAstraLocal: Only pre-publication allocation failures may recover
+        // Only pre-publication allocation failures may recover
         // by shading serially; published failures must stay terminal, not replay.
         deferred_allocation_failed = true;
         if (published_current)
@@ -2414,7 +2412,7 @@ bool PicaCore::TryDeferredVertices(bool is_indexed,
 
 void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_point batch_start,
                             PreparedVertexDraw* draw_preparation) {
-    // CodexAstraLocal: Reuse the existing batch wall timestamp; a terminal or
+    // Reuse the existing batch wall timestamp; a terminal or
     // absent owner performs no new clock or phase reads on the ordinary path.
     if (vertex_timing && vertex_timing->Polling()) {
         if (Settings::UsesReadyGpuVertices(Settings::values.uberhar_test_mode.GetValue())) {
@@ -2428,7 +2426,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
     // Read and validate vertex information from the loaders
     const auto& pipeline = regs.internal.pipeline;
     const PAddr base_address = pipeline.vertex_attributes.GetPhysicalBaseAddress();
-    // CodexAstraLocal: Use same-attempt setup only; callers without an admitted
+    // Use same-attempt setup only; callers without an admitted
     // preparation retain the original loader/validation/index-check ordering.
     PreparedVertexDraw local_preparation;
     auto& preparation = draw_preparation ? *draw_preparation : local_preparation;
@@ -2444,7 +2442,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
     if (index_address_8 == nullptr) {
         // Mario & Luigi: Superstar Saga sets an invalid base address
         // for the vertex attributes. Return early if that is the case.
-        // CodexAstraLocal: Retain this preexisting invalid-input return in
+        // Retain this preexisting invalid-input return in
         // diagnostic coverage; it never creates a timed chunk.
         if (vertex_timing) vertex_timing->Unsupported();
         return;
@@ -2454,7 +2452,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
 
     // Compile the vertex shader for this batch.
     ShaderUnit shader_unit;
-    // CodexAstraLocal: A completed refused-attempt setup has not executed any
+    // A completed refused-attempt setup has not executed any
     // guest shader. Reuse it without resetting geometry a second time; all
     // other paths retain shader setup followed by geometry reconfiguration.
     if (!preparation.batch_setup_ready) {
@@ -2463,22 +2461,22 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
         geometry_pipeline.Setup(shader_engine.get());
     }
     ASSERT(!geometry_pipeline.NeedIndexInput() || is_indexed);
-    // CodexAstraLocal TEST-ONLY LOG: Choose Software observation once per draw;
+    // TEST-ONLY LOG: Choose Software observation once per draw;
     // other modes retain their uninstrumented per-invocation loops.
     const u32 software_semantic_mask = SoftwareProducerMask();
 
-    // CodexAstraLocal: Preserve the internal Software backend's prepared-input
+    // Preserve the internal Software backend's prepared-input
     // path after model retirement; GPU Custom, debugger and guest geometry keep
     // their original path without broadening any deferred renderer capability.
     const bool virtual_test = software_producer_diagnostics ||
         Settings::values.uberhar_test_mode.GetValue() != Settings::UberharTestMode::Custom;
     if (virtual_test && !debug_context && pipeline.use_gs == PipelineRegs::UseGS::No) {
-        // AstraPro: Refresh on exact mapping changes; live inputs and uniforms
+        // Refresh on exact mapping changes; live inputs and uniforms
         // are still loaded and shaded for every FIFO miss in this draw.
         const auto& plan = native_plan_cache.Get(regs.internal.vs, regs.internal.rasterizer,
                                                  fast_vertex_conversion);
         if (plan.Supported()) {
-            // AstraEH: A conservative index-domain bound avoids a second index scan.
+            // A conservative index-domain bound avoids a second index scan.
             // Pin each guest span for this draw only; range uncertainty retains the
             // original loader. Defaults, geometry draws and partial assembly keep
             // their existing semantics. No transformed vertices persist across draws.
@@ -2498,13 +2496,13 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                         ref = memory.GetPhysicalRef(address);
                         return {ref.GetPtr(), ref.GetSize()};
                     },
-                    // CodexAstraLocal: Whole recipes remain draw-local and are
+                    // Whole recipes remain draw-local and are
                     // reselected after each range retry; empty draws avoid selection.
                     pipeline.num_vertices != 0, fast_vertex_conversion);
             };
             auto input_result = prepare_input(maximum_vertex);
             bool rescued_input = false;
-            // AstraPro: A full 65535-index domain need not fit when the draw only
+            // A full 65535-index domain need not fit when the draw only
             // references a smaller mesh. Retry only the range-related failures;
             // validate and pin the entire scanned index span before reading it.
             if (is_indexed && (input_result == NativeVertexInputPlan::Result::ShortMapping ||
@@ -2529,12 +2527,12 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                 return is_indexed ? (index_u16 ? index_address_16[index] : index_address_8[index])
                                   : index + pipeline.vertex_offset;
             };
-            // AstraPro: A changed live index outside the rescanned bound retains
+            // A changed live index outside the rescanned bound retains
             // legacy decoding; it must never escape a pinned attribute span.
             u64 escaped_input_vertices = 0;
-            // AstraEH: Compile out per-vertex clocks from ordinary batches. A sampled
+            // Compile out per-vertex clocks from ordinary batches. A sampled
             // vertex partitions input loading, shader execution and output conversion.
-            // CodexAstraLocal: Share input/output source while specializing only
+            // Share input/output source while specializing only
             // the ordinary call policy. No FIFO, state-carry or transport behavior changes.
             const auto shade_with_run = [&]<bool Sample, bool ObserveProducer = false>(
                 u32 vertex, u32 index, const auto& run_shader, const char* producer_route = nullptr) {
@@ -2557,7 +2555,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                     shaded = Clock::now();
                 auto output = plan.Convert(shader_unit);
                 if constexpr (ObserveProducer) {
-                    // CodexAstraLocal TEST-ONLY LOG: Inputs remain the actual
+                    // TEST-ONLY LOG: Inputs remain the actual
                     // loaded registers; post-state is never presented as pre-carry.
                     ObserveSoftwareProducer(software_semantic_mask, output, vs_setup, shader_unit,
                         index, vertex, producer_route, index == 0, true);
@@ -2570,7 +2568,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                 }
                 return output;
             };
-            // AstraEH: Construct the callback once per draw, retaining the same assembler
+            // Construct the callback once per draw, retaining the same assembler
             // and triangle sink used by geometry output, including cross-draw tails.
             const PrimitiveAssembler::TriangleHandler triangle =
                 [this](const OutputVertex& a, const OutputVertex& b, const OutputVertex& c) {
@@ -2579,7 +2577,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
             const auto submit = [&](const OutputVertex& output) {
                 primitive_assembler.SubmitVertex(output, triangle);
             };
-            // CodexAstraLocal: Resolve only positive, eligible draws after the
+            // Resolve only positive, eligible draws after the
             // existing SetupBatch. Contexts borrow code and live uniforms strictly
             // within this synchronous draw; fallback preserves inherited Run.
             const auto context = pipeline.num_vertices
@@ -2604,7 +2602,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                     pipeline.num_vertices, static_cast<u32>(regs.internal.vs.max_input_attribute_index) + 1,
                     static_cast<u32>(primitive_assembler.GetTopology()), is_indexed, input_plan.Ready()});
             }
-            // CodexAstraLocal: Instrumented paths share one compiled loop via
+            // Instrumented paths share one compiled loop via
             // an allocation-free adapter selected once per draw. They execute
             // the same prepared call when available, retaining live state. Their
             // shader wall spans include this extra adapter call; never subtract
@@ -2622,11 +2620,11 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
             const auto diagnostic_shade = [&]<bool Sample>(u32 vertex, u32 index) {
                 return shade_with_run.template operator()<Sample>(vertex, index, run_diagnostic);
             };
-            // CodexAstraLocal: Parallelize only established Native/Combo no-GS
+            // Parallelize only established Native/Combo no-GS
             // prepared-input draws. Calculated, debugger, geometry and timing
             // observers keep their existing paths. Every refusal still runs the
             // complete serial shader; no guest draw or input is dropped.
-            // CodexAstraLocal: Retain one reason until the existing serial runner
+            // Retain one reason until the existing serial runner
             // returns its actual miss count. Unattempted modes/allocation-disabled
             // paths stay outside this accounting, and exceptions count no completion.
             enum class SerialReason { Other, Small, Carry };
@@ -2656,7 +2654,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                     return false;
                 }
                 if (!context) { ++parallel.context_missing; return false; }
-                // CodexAstraLocal: Shader independence alone does not make live
+                // Shader independence alone does not make live
                 // vertex memory immutable. Software triangle submission can
                 // overwrite later inputs through framebuffer aliasing; query
                 // the actual sink before planning/shading ahead of submission.
@@ -2665,20 +2663,20 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                     return false;
                 }
                 if (parallel.batch.Available() < 2) { ++parallel.single_core; return false; }
-                // CodexAstraLocal: The guest CPU/GSP command path is synchronous,
+                // The guest CPU/GSP command path is synchronous,
                 // but threaded DSP/RPC can write guest spans independently. Check
                 // constructed engines, not settings that may have since changed.
                 if (Core::System::GetInstance().HasConcurrentGuestMemoryWriters()) {
                     ++parallel.concurrent_memory;
                     return false;
                 }
-                // CodexAstraLocal: Enabled host FP traps retain serial fault
+                // Enabled host FP traps retain serial fault
                 // ordering; worker sticky-flag merging alone cannot preserve it.
                 if (!Common::Uberhar::ParallelFloatEnvironment::AllowsParallel()) {
                     ++parallel.float_traps;
                     return false;
                 }
-                // CodexAstraLocal: Keep exact-index rescues on their established
+                // Keep exact-index rescues on their established
                 // per-input escape check. This path requires the entire index
                 // domain to fit, so no worker may invoke the legacy memory loader.
                 if (maximum_vertex > std::numeric_limits<u32>::max() ||
@@ -2686,7 +2684,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                     ++parallel.input_bounds;
                     return false;
                 }
-                // CodexAstraLocal: Validate and pin the full index span before
+                // Validate and pin the full index span before
                 // parallel planning. The owner retains every memory reference,
                 // code and uniform until synchronous workers have joined.
                 MemoryRef parallel_indices;
@@ -2704,7 +2702,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                         return false;
                     }
                 }
-                // CodexAstraLocal: Only the constructed, separately audited A64
+                // Only the constructed, separately audited A64
                 // CPU and shader engines opt into selected-output independence.
                 // Existing no-GS/observer/trap/memory guards remain mandatory;
                 // arbitrary backends keep the original arithmetic-read proof.
@@ -2716,7 +2714,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                     const auto& proof = parallel.Get(vs_setup, regs.internal.vs.output_mask, contract);
                     ++parallel.admissions[static_cast<std::size_t>(proof.status)];
                     if (!proof.Supported()) {
-                        // CodexAstraLocal: Weight all live carry refusals under
+                        // Weight all live carry refusals under
                         // either contract, including selected-output dependence.
                         if (proof.status == ParallelVertexStatus::TemporaryCarry ||
                             proof.status == ParallelVertexStatus::AddressCarry ||
@@ -2735,19 +2733,19 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                     parallel_allocation_failed = true;
                     return false;
                 }
-                // CodexAstraLocal: Each grain starts from the same zeroed draw
+                // Each grain starts from the same zeroed draw
                 // state, loads immutable prepared inputs and runs unchanged JIT
                 // arithmetic. The selected-output proof permits only unused
                 // state/status differences; converted vertex bytes stay exact.
                 // Only the owner touches FIFO discovery and primitive assembly.
-                // CodexAstraLocal: Sample every chunk of selected admitted draws without
+                // Sample every chunk of selected admitted draws without
                 // disabling their workers or adding per-vertex timing hooks.
                 const bool measure_parallel = parallel.parallel_batches % 257 == 0;
-                // CodexAstraLocal: Keep early output private and reversible;
+                // Keep early output private and reversible;
                 // the batch joins every borrower before GPU work or return.
                 VertexAppendTransaction append{primitive_assembler, *rasterizer, triangle,
                                                typed_primitive_append};
-                // CodexAstraLocal: Reuse already established code identity; do
+                // Reuse already established code identity; do
                 // not hash program bytes on the hot draw path. Exact work shape
                 // and admission are retained by the bounded adaptive cohort.
                 const Common::Uberhar::AdaptiveWorkIdentity adaptive_identity{
@@ -2788,7 +2786,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                     parallel.prefix_ns += work.prefix_ns;
                     parallel.submit_ns += work.submit_ns;
                 }
-                // CodexAstraLocal: Count completed work once, outside the vertex
+                // Count completed work once, outside the vertex
                 // loop; owner-only accepted chunks are still explicitly visible.
                 if (contract == ParallelVertexContract::SelectedOutputValues) {
                     ++parallel.observable_batches;
@@ -2801,17 +2799,17 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
             };
             const bool parallel_completed = try_parallel();
             if (parallel_completed) {
-                // CodexAstraLocal: Counts below consume the same actual FIFO
+                // Counts below consume the same actual FIFO
                 // misses/hits; completed parallel output must never execute twice.
             } else if (timing_range) {
-                // CodexAstraLocal: Preserve the old sparse-admission cadence but
+                // Preserve the old sparse-admission cadence but
                 // suppress its whole batch consistently in boundary/detail modes.
                 // No old setup/vertex/draw counters receive partial new samples.
                 vertex_timing->SuppressSparse(native_batch_sampled);
                 native_batch_sampled = false;
-                // CodexAstraLocal: Only the explicit diagnostic route exposes
+                // Only the explicit diagnostic route exposes
                 // separate callbacks. Both routes retain the same input plans.
-                // CodexAstraLocal: The shader callback now uses the prepared or
+                // The shader callback now uses the prepared or
                 // inherited adapter selected for this draw; its overhead is measured.
                 const auto load_input = [&](u32 vertex, u32 index) {
                     const bool fused = input_plan.CanLoad(vertex);
@@ -2829,7 +2827,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                     load_input, [&] { run_diagnostic(shader_unit); },
                     [&] { return plan.Convert(shader_unit); }, submit, *vertex_timing, *timing_range);
             } else if (software_semantic_mask) {
-                // CodexAstraLocal TEST-ONLY LOG: No snapshots, hashes or files on
+                // TEST-ONLY LOG: No snapshots, hashes or files on
                 // finite outputs. Keep native sampling/accounting unchanged and
                 // compile the observer out of every non-Software shader closure.
                 const auto software_shade = [&]<bool Sample>(u32 vertex, u32 index) {
@@ -2851,10 +2849,10 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                         software_shade, submit, native_samples);
                 }
             } else if (native_batch_sampled) {
-                // AstraEH: Include loader/JIT/map setup before the loop without timing every draw.
+                // Include loader/JIT/map setup before the loop without timing every draw.
                 native_samples.setup_ns +=
                     NativeVertexSamples::Nanoseconds(batch_start, std::chrono::steady_clock::now());
-                // AstraEH: Rotate the selected input; never time only the first cache miss.
+                // Rotate the selected input; never time only the first cache miss.
                 const u32 sample_index =
                     (static_cast<u32>(samples + 1) * 2654435761U) % pipeline.num_vertices;
                 counts = RunNativeVertexBatch<true>(pipeline.num_vertices, is_indexed, vertex_at,
@@ -2863,7 +2861,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                 native_samples.batch_inputs += pipeline.num_vertices;
                 native_samples.batch_invocations += counts.invocations;
             } else if (context) {
-                // CodexAstraLocal: Ordinary loops have no adapter or per-miss
+                // Ordinary loops have no adapter or per-miss
                 // policy branch; choose the complete FIFO specialization once.
                 counts = RunNativeVertexBatch<false>(pipeline.num_vertices, is_indexed, vertex_at,
                                                      prepared_shade, submit, native_samples);
@@ -2871,7 +2869,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                 counts = RunNativeVertexBatch<false>(pipeline.num_vertices, is_indexed, vertex_at,
                                                      inherited_shade, submit, native_samples);
             }
-            // CodexAstraLocal: Consume the completed count once after rendering.
+            // Consume the completed count once after rendering.
             // Certified batches already account for owner/worker work, including
             // accepted batches below the separate actual-miss parallel cutoff.
             if (!parallel_completed && attempted_parallel) {
@@ -2882,13 +2880,13 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                         : attempted_parallel->serial_other_invocations;
                 serial_count += counts.invocations;
             }
-            // AstraPro: Separate recovered invocation coverage from batch counts.
+            // Separate recovered invocation coverage from batch counts.
             if (rescued_input)
                 native_rescued_vertices += counts.invocations - escaped_input_vertices;
             native_index_escapes += escaped_input_vertices;
-            // AstraEH: Count actual misses using each transport, not all submitted indices.
+            // Count actual misses using each transport, not all submitted indices.
             if (input_plan.Ready()) {
-                // CodexAstraLocal: Reuse the completed FIFO count and existing
+                // Reuse the completed FIFO count and existing
                 // escape count once; descriptor recognition and reused indices
                 // are not executed input transport. No per-vertex accounting is added.
                 const u64 prepared_invocations = counts.invocations - escaped_input_vertices;
@@ -2918,11 +2916,11 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
             ++native_geometry_fallbacks;
     }
 
-    // CodexAstraLocal: Recovery/geometry draws remain rendered below but
+    // Recovery/geometry draws remain rendered below but
     // are outside the finite no-GS timing cohort.
     if (vertex_timing) vertex_timing->Unsupported();
 
-    // AstraEH: Preserve the original attribute cache and geometry pipeline for recovery.
+    // Preserve the original attribute cache and geometry pipeline for recovery.
     VertexCacheIndex vertex_index;
     std::array<AttributeBuffer, VertexCacheIndex::Capacity> vertex_cache;
     AttributeBuffer vs_output;
@@ -2964,7 +2962,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
             shader_engine->Run(vs_setup, shader_unit);
             shader_unit.WriteOutput(regs.internal.vs, vs_output);
             if (software_semantic_mask && pipeline.use_gs == PipelineRegs::UseGS::No) {
-                // CodexAstraLocal TEST-ONLY LOG: Recovery mapping uses the actual
+                // TEST-ONLY LOG: Recovery mapping uses the actual
                 // inherited conversion, not the optimized plan being diagnosed.
                 ObserveSoftwareProducer(software_semantic_mask,
                     OutputVertex{regs.internal.rasterizer, vs_output}, vs_setup, shader_unit,
@@ -2972,7 +2970,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
             }
 
             ++invocations;
-            // AstraEH: Insert only on a miss; hits never move the FIFO cursor.
+            // Insert only on a miss; hits never move the FIFO cursor.
             if (is_indexed)
                 vertex_cache[vertex_index.Insert(static_cast<u16>(vertex))] = vs_output;
         }
@@ -2980,7 +2978,7 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
         // Send to geometry pipeline
         geometry_pipeline.SubmitVertex(vs_output);
     }
-    // AstraEH: Count actual shader runs separately from indexed inputs; no per-vertex clock reads.
+    // Count actual shader runs separately from indexed inputs; no per-vertex clock reads.
     if (virtual_test) {
         virtual_vertex_invocations += invocations;
         virtual_vertex_hits += cache_hits;

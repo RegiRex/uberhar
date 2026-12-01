@@ -14,7 +14,7 @@
 
 namespace VideoCore {
 
-// CodexAstraLocal: Deduplicate only complete, already-packed CPU triangle output.
+// Deduplicate only complete, already-packed CPU triangle output.
 // This is a draw-local byte transformation, not a shader/FIFO cache. In particular,
 // opposite quaternion variants, signed zero and NaN payloads remain distinct.
 class IndexedCpuOutput {
@@ -50,7 +50,7 @@ public:
         explicit operator bool() const { return decision == Decision::Accepted; }
     };
 
-    // CodexAstraLocal: Caller supplies the existing production XXH3 hash. Hash
+    // Caller supplies the existing production XXH3 hash. Hash
     // collisions never establish identity: every match also compares all 88 bytes.
     // Prefix refusal is deliberately conservative; missing a profitable draw is
     // safe, while hashing every no-reuse draw would add unbounded practical cost.
@@ -74,7 +74,7 @@ public:
             generation = 1;
         }
         const auto mask = static_cast<std::uint32_t>(table.size() - 1);
-        // CodexAstraLocal: Admission requires both 12.5% and 1 KiB saved after
+        // Admission requires both 12.5% and 1 KiB saved after
         // index bytes. This is a transfer break-even gate, not a claimed CPU win.
         const auto required_saving = std::max<std::uint32_t>(1024, prepared.expanded_bytes / 8);
         for (std::uint32_t source = 0; source < count; ++source) {
@@ -120,7 +120,7 @@ public:
         return prepared;
     }
 
-    // CodexAstraLocal: Synchronous copy only. Neither CPU spans nor this scratch
+    // Synchronous copy only. Neither CPU spans nor this scratch
     // plan are captured by the command recorder; it receives GPU offsets alone.
     bool Copy(std::span<const std::uint8_t> source, std::span<std::uint8_t> destination) const noexcept {
         if (!prepared || source.data() != prepared_source ||
@@ -155,7 +155,7 @@ private:
     void EnsureStorage(std::uint32_t count) {
         std::uint32_t capacity = 1;
         while (capacity < count) capacity <<= 1;
-        // CodexAstraLocal: Power-of-two storage grows only to 32768 vertices and
+        // Power-of-two storage grows only to 32768 vertices and
         // 65536 slots (1.19 MiB total); generations avoid clearing it every draw.
         // Fresh vectors prevent unspecified geometric over-reservation on growth.
         if (table.size() < capacity * 2) {

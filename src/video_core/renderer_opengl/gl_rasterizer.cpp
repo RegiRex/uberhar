@@ -256,7 +256,7 @@ void RasterizerOpenGL::SwitchDiskResources(u64 title_id) {
 
 void RasterizerOpenGL::SyncDrawState() {
     SyncDrawUniforms();
-    // CodexAstraLocal: Convert current guest cull/blend/depth/stencil state directly.
+    // Convert current guest cull/blend/depth/stencil state directly.
     state.clip_distance[1] = regs.rasterizer.clip_enable != 0;
     state.cull.enabled = regs.rasterizer.cull_mode != Pica::RasterizerRegs::CullMode::KeepAll &&
                          regs.rasterizer.cull_mode != Pica::RasterizerRegs::CullMode::KeepAll2;

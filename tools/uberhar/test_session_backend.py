@@ -1,37 +1,33 @@
 #!/usr/bin/env python3
-# AstraEH: Run the production FileBackend against real stdio files, including a killed
+# Run the production FileBackend against real stdio files, including a killed
 # helper process and the real idle-flush worker. Android provider/device coverage is separate.
 from pathlib import Path
-import signal  # CodexAstraUlt: Verify fatal subprocess signal termination, not a timeout.
+import signal  # Verify fatal subprocess signal termination, not a timeout.
 import subprocess
 import tempfile
 import os
 
 root = Path(__file__).resolve().parents[2]
 fmt_include = Path(os.environ.get('UBERHAR_FMT_INCLUDE', root / 'externals/fmt/include'))
-libretro_include = Path(os.environ.get('UBERHAR_LIBRETRO_INCLUDE', root / 'externals/libretro-common/libretro-common/include'))
 source = (root / 'src/common/logging/backend.cpp').read_text()
 start = source.index('class FileBackend final : public Backend {')
 end = source.index('\n};', start) + 3
 production = source[start:end]
-# CodexAstraUlt: Include the production omission reporter used by the worker.
+# Include the production omission reporter used by the worker.
 worker_start = source.index('    void ReportDiagnosticOmissions(bool force) {')
 worker_end = source.index('\n    void ForEachBackend(', worker_start)
 worker = source[worker_start:worker_end]
-# CodexAstraUlt: Exercise production sink serialization, not a replacement test mutex.
+# Exercise production sink serialization, not a replacement test mutex.
 fanout_start = worker_end
 fanout_end = source.index('\n    static void Deleter(', fanout_start)
 fanout = source[fanout_start:fanout_end]
-# CodexAstraUlt: Reuse the real callback backend and Linux fatal dispatch for the
-# platform regressions, while replacing only the unsafe legacy helper with a sentinel.
-libretro_start = source.index('class LibRetroBackend : public Backend {')
-libretro_end = source.index('\n};', libretro_start) + 3
-libretro = source[libretro_start:libretro_end]
+# FableAi: Reuse the real Linux fatal dispatch for the platform regression, replacing
+# only the unsafe legacy helper with a sentinel.
 signal_start = source.index('    [[noreturn]] static void HandleSignal(int sig) {')
 signal_end = source.index('\n    [[noreturn]] void InstanceHandleSignal(', signal_start)
 signal_dispatch = source[signal_start:signal_end]
 prefix = r'''
-#include <algorithm> // CodexAstraUlt: Count complete records in concurrent output.
+#include <algorithm> // Count complete records in concurrent output.
 #include <array>
 #include <atomic>
 #include <future>
@@ -51,13 +47,10 @@ prefix = r'''
 #include "common/logging/diagnostic_queue.h"
 #include "common/logging/backend_access.h"
 #include "common/bounded_threadsafe_queue.h"
-#ifdef HAVE_LIBRETRO
-#include <libretro.h>
-#endif
-// CodexAstraUlt: Format the real production omission record with the pinned fmt headers.
+// Format the real production omission record with the pinned fmt headers.
 #define FMT_HEADER_ONLY
 #include <fmt/format.h>
-#include "common/logging/frame_telemetry.h" // CodexAstraLocal: Actual compact channel/formatter.
+#include "common/logging/frame_telemetry.h" // Actual compact channel/formatter.
 namespace Common { void SetCurrentThreadName(const char*) {} }
 namespace fs = std::filesystem;
 namespace Common::Literals {
@@ -70,7 +63,7 @@ u64 GetSize(const std::string& p) { return fs::file_size(p); }
 bool Delete(const std::string& p) { return !fs::exists(p) || fs::remove(p); }
 bool Rename(const std::string& a, const std::string& b) { fs::rename(a,b); return true; }
 struct IOFile {
-    // CodexAstraUlt: Pause a real worker write deterministically to overlap a
+    // Pause a real worker write deterministically to overlap a
     // synchronous producer and another optional enqueue without scheduling guesses.
     static inline std::atomic<bool> pause_next_write{false};
     static inline std::promise<void>* write_entered = nullptr;
@@ -107,7 +100,7 @@ struct Backend {
     virtual void EnableForStacktrace()=0;
 };
 constexpr int _SH_DENYWR = 0;
-// CodexAstraUlt: Inactive host console/debug sinks keep production fan-out intact;
+// Inactive host console/debug sinks keep production fan-out intact;
 // all tested output and contested state belong to the actual FileBackend below.
 struct SilentBackend : Backend {
     void Write(const Entry&) override {}
@@ -119,7 +112,7 @@ struct SilentBackend : Backend {
 worker_prefix = r'''
 struct Logger {
     FileBackend file_backend;
-    // CodexAstraLocal: Exercise the unchanged production compact worker/sink as well.
+    // Exercise the unchanged production compact worker/sink as well.
     FrameTelemetryChannel frame_telemetry;
     FrameTelemetryStatus telemetry_last_status{};
     std::string telemetry_prefix;
@@ -127,14 +120,10 @@ struct Logger {
     u64 telemetry_bytes{}, telemetry_chunk{};
     SilentBackend debugger_backend;
     SilentBackend color_console_backend;
-#ifdef HAVE_LIBRETRO
-    // CodexAstraUlt: The callback is the actual primary sink in this configuration.
-    LibRetroBackend libretro_backend;
-#endif
-    std::mutex backend_mutex; // CodexAstraUlt: Owned by production fan-out/idle flush.
+    std::mutex backend_mutex; // Owned by production fan-out/idle flush.
     struct Filter { bool IsDebug() { return false; } } filter;
     Common::MPSCQueue<Entry> message_queue;
-    // CodexAstraUlt: Production reporter state and formatting adapter only; the
+    // Production reporter state and formatting adapter only; the
     // reporter and worker below are extracted unchanged from backend.cpp.
     DiagnosticDropCounter diagnostic_omissions;
     std::chrono::steady_clock::time_point time_origin{std::chrono::steady_clock::now()};
@@ -145,12 +134,7 @@ struct Logger {
             std::chrono::steady_clock::now() - origin), std::move(message)};
     }
     std::jthread backend_thread;
-#ifdef HAVE_LIBRETRO
-    Logger(const std::string& file, retro_log_printf_t callback = nullptr)
-        : file_backend{file, false}, telemetry_prefix{file + ".telemetry-"}, libretro_backend{callback} {}
-#else
     Logger(const std::string& file) : file_backend{file, false}, telemetry_prefix{file + ".telemetry-"} {}
-#endif
 '''
 worker_suffix = '\n};\n'
 suffix = r'''
@@ -230,7 +214,7 @@ int main(int argc, char** argv) {
     std::ofstream(capped).close(); fs::resize_file(capped,100ULL*1024*1024);
     { FileBackend writer{capped.string(),false}; assert(!writer.Healthy()); }
     {
-        // CodexAstraLocal: Ordinary 100MiB exhaustion cannot hide compact final data;
+        // Ordinary 100MiB exhaustion cannot hide compact final data;
         // exercise the actual existing worker shutdown path and its separate flush ack.
         Logger logger{capped.string()};
         Common::FrameTelemetry::Record final;
@@ -258,7 +242,7 @@ int main(int argc, char** argv) {
         assert(missing.frame_telemetry.Status().write_failures == 1);
         assert(missing.frame_telemetry.Status().final_written == 0);
     }
-    // CodexAstraUlt: Omissions reach the actual file before a flush barrier is
+    // Omissions reach the actual file before a flush barrier is
     // acknowledged, even when the ordinary five-second report cadence is pending.
     const auto omitted = (root/"omissions.txt").string();
     {
@@ -287,7 +271,7 @@ int main(int argc, char** argv) {
         assert(read(omitted).find("optional_records=3") != std::string::npos);
         assert(logger.diagnostic_omissions.Pending() == 0);
     }
-    // CodexAstraUlt: A missing primary sink cannot silently acknowledge omitted
+    // A missing primary sink cannot silently acknowledge omitted
     // diagnostics, including during the final worker drain and backend shutdown.
     {
         Logger missing{(root/"absent"/"omissions.txt").string()};
@@ -296,7 +280,7 @@ int main(int argc, char** argv) {
         missing.StopBackendThread();
         assert(missing.diagnostic_omissions.Pending() == 1);
     }
-    // CodexAstraUlt: A paused backend write holds only the sink lock. A reliable
+    // A paused backend write holds only the sink lock. A reliable
     // synchronous producer must serialize with it; optional producers still return
     // immediately, and their flush barrier acknowledges only after output resumes.
     const auto concurrent = (root/"concurrent.txt").string();
@@ -350,31 +334,7 @@ int main(int argc, char** argv) {
     puts("PASS: production file backend/worker: SIGKILL, rotation, append, quiet-tail flush, barrier shutdown, omission summaries, unavailable sink accounting, concurrent synchronous/optional delivery, storage faults and size cap");
 }
 '''
-# CodexAstraUlt: A valid callback acknowledges a delivered summary even with no
-# file backend; a missing callback must retain exactly the same pending evidence.
-libretro_suffix = r'''
-}
-using namespace Common::Log;
-std::string captured;
-void callback(retro_log_level level, const char* message, ...) {
-    assert(level == RETRO_LOG_WARN);
-    captured += message;
-}
-int main() {
-    Logger active{"", callback};
-    assert(!active.file_backend.Healthy());
-    active.diagnostic_omissions.RecordDrop();
-    active.ReportDiagnosticOmissions(true);
-    assert(captured.find("optional_records=1") != std::string::npos);
-    assert(active.diagnostic_omissions.Pending() == 0);
-    Logger absent{"", nullptr};
-    absent.diagnostic_omissions.RecordDrop();
-    absent.ReportDiagnosticOmissions(true);
-    assert(absent.diagnostic_omissions.Pending() == 1);
-    puts("PASS: libretro omission summaries use available callback, retain absent-sink counts");
-}
-'''
-# CodexAstraUlt: The production Linux dispatch runs in bounded subprocesses. A
+# The production Linux dispatch runs in bounded subprocesses. A
 # fault inside production sink fan-out must abort instead of entering the helper;
 # ordinary faults still reach the original helper path, represented by exit 73.
 signal_prefix = r'''
@@ -396,7 +356,7 @@ signal_suffix = r'''
 };
 }
 int main(int argc, char**) {
-    // CodexAstraUlt: Deliberate regression crashes must not create workspace cores.
+    // Deliberate regression crashes must not create workspace cores.
     rlimit core_limit{0, 0};
     setrlimit(RLIMIT_CORE, &core_limit);
     Common::Log::SignalHarness logger;
@@ -414,20 +374,11 @@ with tempfile.TemporaryDirectory(prefix='uberhar-session-backend-') as temporary
     directory = Path(temporary)
     cpp = directory / 'test.cpp'
     cpp.write_text(prefix + production + worker_prefix + worker + fanout + worker_suffix + suffix)
-    # CodexAstraUlt: Use only the repository's existing fmt dependency for the new reporter.
+    # Use only the repository's existing fmt dependency for the new reporter.
     subprocess.run(['c++', '-std=c++20', '-O2', '-I' + str(root / 'src'),
                     '-I' + str(fmt_include), str(cpp),
                     '-o', str(directory / 'test')], check=True)
     subprocess.run([str(directory / 'test'), str(directory / 'files')], check=True, timeout=15)
-    # CodexAstraUlt: Compile platform variants independently of the host build flags.
-    retro_cpp = directory / 'retro.cpp'
-    retro_cpp.write_text(prefix + libretro + production + worker_prefix + worker + fanout +
-                        worker_suffix + libretro_suffix)
-    subprocess.run(['c++', '-std=c++20', '-O2', '-DHAVE_LIBRETRO', '-I' + str(root / 'src'),
-                    '-I' + str(fmt_include),
-                    '-I' + str(libretro_include),
-                    str(retro_cpp), '-o', str(directory / 'retro')], check=True)
-    subprocess.run([str(directory / 'retro')], check=True, timeout=5)
     signal_cpp = directory / 'signal.cpp'
     signal_cpp.write_text(signal_prefix + fanout + signal_dispatch + signal_suffix)
     subprocess.run(['c++', '-std=c++20', '-O2', '-DCITRA_LINUX_GCC_BACKTRACE',

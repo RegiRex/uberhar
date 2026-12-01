@@ -1,7 +1,0 @@
-      - name: Reuse development signing key when available
-        # CodexAstraUlt: Preserve inherited main-branch cache saving only on main.
-        if: github.ref == 'refs/heads/uberhar/hybrid-shaders'
-        uses: actions/cache@v5
-        with:
-          path: ~/.android/debug.keystore
-          key: uberhar-development-signing-v1

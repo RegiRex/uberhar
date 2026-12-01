@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Bind a finite no-target differential to actual repository source.
+"""Bind a finite no-target differential to actual repository source.
 
 The oracle uses current scalar AddTriangle and the generic null-packet branch. The
 candidate executes the deferred writer, admission and retained-batch branch. Targets,
@@ -25,7 +25,7 @@ def need(b,why):
 
 def main():
     global ROOT
-    # CodexAstraLocal: A source shadow supports finite defects/private review;
+    # A source shadow supports finite defects/private review;
     # normal CI extracts actual repository sources and writes a new proof folder.
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo',type=Path,default=ROOT)
@@ -36,7 +36,7 @@ def main():
     source_root=args.source_root.resolve()
     args.output.mkdir(parents=True,exist_ok=True)
     output=Path(tempfile.mkdtemp(prefix='retention-',dir=args.output.resolve()))
-    proof={'author':'CodexAstraLocal','scope':__doc__,'inputs':{},'seams':{},'variants':[]}
+    proof={'author':'Uberhar','scope':__doc__,'inputs':{},'seams':{},'variants':[]}
     def read(p):
         p=p.resolve();rel=str(p);data=p.read_bytes()
         proof['inputs'][rel]=hashlib.sha256(data).hexdigest()
@@ -57,7 +57,7 @@ def main():
         read(source_root/'src/video_core/pica/uberhar_cpu_draw_queue.h')
         read(ROOT/'src/video_core/renderer_vulkan/uberhar_compute_rect.h')
         fixture=read(HERE/'test_deferred_vertex_retention.cpp');read(Path(__file__).resolve())
-        # CodexAstraLocal: Original scalar AddTriangle is the transport oracle;
+        # Original scalar AddTriangle is the transport oracle;
         # a null packet executes the actual current generic no-target branch.
         common=['RasterizerAccelerated::HardwareVertex::HardwareVertex(',
                 'static bool AreQuaternionsOpposite(',
@@ -81,7 +81,7 @@ def main():
             'original-no-target.inc':original,
             'candidate-no-target.inc':branch,
         }
-        # CodexAstraLocal: Old missing retention must fail the first full byte
+        # Old missing retention must fail the first full byte
         # comparison. A separate wrong-quaternion defect challenges the converter
         # rather than relying only on control-flow instrumentation.
         variants={

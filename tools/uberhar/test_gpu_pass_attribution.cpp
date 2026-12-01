@@ -1,4 +1,4 @@
-// CodexAstraLocal: Recording endpoints execute the extracted production sample
+// Recording endpoints execute the extracted production sample
 // lifecycle. This proves metadata/order/bounds, not Vulkan timing or GPU pixels.
 #include <algorithm>
 #include <array>
@@ -10,7 +10,7 @@
 #include <iostream>
 #include <memory>
 #include <vector>
-// CodexAstraLocal: Extracted diagnostic fields retain the real pass-union
+// Extracted diagnostic fields retain the real pass-union
 // counter type; use its production declaration rather than a fixture duplicate.
 #include "video_core/renderer_vulkan/uberhar_pass_union.h"
 namespace PassUnionPolicy = Vulkan::PassUnionPolicy;
@@ -21,7 +21,7 @@ void Require(bool ok, const char* what) {
     ++checks;
     if (!ok) { std::cerr << "FAIL " << what << '\n'; std::exit(1); }
 }
-// CodexAstraLocal: Formatting/logging is deliberately inert; report aggregation
+// Formatting/logging is deliberately inert; report aggregation
 // and interval reset execute production code and are inspected as state below.
 #define LOG_INFO(...) ((void)0)
 namespace vk {
@@ -90,7 +90,7 @@ struct GraphicsPipeline {
 };
 struct PipelineCache {
     const GraphicsPipeline* bound_pipeline{};
-    // CodexAstraLocal: Deliberately stale request is used only by a semantic
+    // Deliberately stale request is used only by a semantic
     // defect control; production observes the extracted fulfilled accessor.
     const GraphicsPipeline* requested_pipeline{};
 #include "pipeline-accessor.inc"
@@ -123,7 +123,7 @@ struct Fixture {
     RenderPass pass{{{40, 20}}, 0};
     void Draw(const GraphicsPipeline* pipeline, u32 color = 0x1000, u32 depth = 0x2000) {
         scheduler.Record([this, pipeline](vk::CommandBuffer cb) {
-            // CodexAstraLocal: This endpoint models the real queued arbitration
+            // This endpoint models the real queued arbitration
             // followed by draw, with a stale owner-requested alternative.
             pipelines.bound_pipeline = pipeline;
             cb.draw();
@@ -144,7 +144,7 @@ int main() {
         f.manager.PollDiagnostics();
         f.Draw(&a, 0x3000, 0x4000);
         f.manager.EndDiagnosticPass();
-        // CodexAstraLocal: Even a misleading ready GPU endpoint cannot publish
+        // Even a misleading ready GPU endpoint cannot publish
         // host metadata before the queued command's release store executes.
         f.scheduler.completed = 1;
         f.Available();
@@ -205,7 +205,7 @@ int main() {
     }
     {
         Fixture f;
-        // CodexAstraLocal: Sparse stride and per-frame budget remain independent
+        // Sparse stride and per-frame budget remain independent
         // of draw counts; pending slots cannot be reused even after worker drain.
         for (u32 i = 0; i < 1300; ++i) {
             f.manager.BeginDiagnosticPass(f.pass, true);

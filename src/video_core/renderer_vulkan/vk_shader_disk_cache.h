@@ -44,15 +44,15 @@ public:
     std::optional<std::pair<u64, Shader* const>> UseFixedGeometryShader(
         const Pica::RegsInternal& regs, bool ready_only = false);
 
-    // AstraPro: Nonblocking optional specialization; no transferable-cache mutation.
+    // Nonblocking optional specialization; no transferable-cache mutation.
     // Only completed, successful, full-config/profile-matched modules are returned.
     std::optional<std::pair<u64, Shader* const>> UseReadyFragmentShader(
         const Pica::Shader::FSConfig& config, const Pica::Shader::UserConfig& user,
         bool allow_build = true);
 
-    // CodexAstraLocal: Partial CPU-FS modules keep runtime lighting/transport;
+    // Partial CPU-FS modules keep runtime lighting/transport;
     // absent or pending work returns immediately to the complete generic draw.
-    // CodexAstraLocal: Share one bounded optional lane across module and PSO
+    // Share one bounded optional lane across module and PSO
     // creation without enqueueing a job which waits on a later lane dependency.
     bool OptionalFragmentPending() const {
         return warming_ready_fragment && !warming_ready_fragment->IsDone();
@@ -63,25 +63,25 @@ public:
         const Pica::Shader::Generator::GLSL::StaticTevPlan& plan,
         const Pica::Shader::UserConfig& user, bool allow_build = true);
 
-    // CodexAstraLocal: Only the existing command-drain boundary may reclaim
+    // Only the existing command-drain boundary may reclaim
     // unreferenced optional modules. Selection records useful warm demand.
     void ReclaimOptionalAfterDrain(u64 frame);
     void RecordOptionalSelection(const Shader* shader);
     void SaveUsefulRecipesAfterDrain();
     GraphicsPipeline* GetPipeline(const PipelineInfo& info);
-    // AstraEH: Read renderer-owned cache sizes and foreground VS translation costs.
+    // Read renderer-owned cache sizes and foreground VS translation costs.
     void ReportUberharStats(const char* kind) const;
 
     u64 GetProgramID() const {
         return title_id;
     }
 
-    // CodexAstraLocal: Armed-only bounded reverse lookup; the GLSL source is
+    // Armed-only bounded reverse lookup; the GLSL source is
     // released after compilation, while its cache key remains immutable.
     u64 CaptureVertexSourceHash(const Shader* shader) const noexcept;
 
 private:
-    // CodexAstraLocal: Optional disk I/O stays on the serial compiler lane.
+    // Optional disk I/O stays on the serial compiler lane.
     std::vector<u32> LoadOrCompileOptional(std::span<const u32> identity, bool partial,
                                          const std::function<std::vector<u32>()>& compile);
     void LoadUsefulRecipes();
@@ -93,7 +93,7 @@ private:
     bool optional_persistent{}, optional_quota_scanned{};
     u64 optional_disk_bytes{}, optional_frame{}, optional_full_evictions{}, optional_static_evictions{};
     bool full_module_pressure{}, static_module_pressure{};
-    // CodexAstraLocal: Preserve inherited cold/warm startup allowances; renewal
+    // Preserve inherited cold/warm startup allowances; renewal
     // extends later-session work without an unmeasured early-admission reduction.
     CompileBudget full_module_credit{ReadyFragmentPolicy::MaxModules, 500},
                   static_module_credit{StaticTevPolicy::MaxModuleAttempts, 1000};
@@ -104,19 +104,19 @@ private:
     std::atomic<u64> optional_failure_streak{}, optional_circuit_until_ms{};
     std::atomic<u64> optional_disk_hits{}, optional_disk_misses{}, optional_disk_rejected{},
         optional_disk_writes{}, optional_disk_write_failures{}, optional_disk_quota_refusals{};
-    // AstraEH: Distinguish startup reuse from live misses for already known guest records.
+    // Distinguish startup reuse from live misses for already known guest records.
     u64 startup_host_pipelines{}, startup_guest_records{}, live_host_pipelines{},
         live_host_known_record{};
-    // AstraEH: Only newly encountered live VS configurations contribute to these timings.
+    // Only newly encountered live VS configurations contribute to these timings.
     u64 live_vs_codegen_count{};
     u64 live_vs_codegen_ns{};
     u64 live_vs_codegen_max_ns{};
-    // AstraPro: One optional VS module in flight, bounded variant growth, and
+    // One optional VS module in flight, bounded variant growth, and
     // failed-completion accounting; zero-valued health data is unrelated to this.
     Shader* warming_ready_vs{};
     u64 ready_vs_deferred{}, ready_vs_capped{}, ready_gs_capped{};
     std::atomic<u64> ready_shader_failures{};
-    // CodexAstraUlt-2: Bound mandatory failure reports independently of optional jobs.
+    // Bound mandatory failure reports independently of optional jobs.
     std::atomic<u32> mandatory_shader_failures{};
     static constexpr std::size_t SOURCE_FILE_HASH_LENGTH = 64;
     using SourceFileCacheVersionHash = std::array<u8, SOURCE_FILE_HASH_LENGTH>;
@@ -424,11 +424,11 @@ private:
 
     std::unordered_map<u64, Shader> fragment_shaders;
 
-    // AstraPro: Isolated, map-stable optional modules are destroyed only after the
+    // Isolated, map-stable optional modules are destroyed only after the
     // parent drains shader and pipeline users. Failed entries stay failed; they
     // cannot poison the inherited mandatory-recovery shader cache.
     struct ReadyFragmentKey {
-        // CodexAstraLocal: Profile equality includes the frozen generator choice;
+        // Profile equality includes the frozen generator choice;
         // FSConfig owns the compatibility decision. Fixed G1 code changes enter
         // the source-derived disk-cache version; disk records also include exact inputs.
         Pica::Shader::FSConfig config;
@@ -442,10 +442,10 @@ private:
             : key(key_), shader(instance) {}
         ReadyFragmentKey key;
         Shader shader;
-        // CodexAstraLocal: Release follows every worker access, separately from readiness.
+        // Release follows every worker access, separately from readiness.
         std::atomic_bool compiler_released{};
         u64 last_requested{};
-        // CodexAstraLocal: Only classified temporary failures receive at most
+        // Only classified temporary failures receive at most
         // two delayed demand-triggered retries; other failures remain negative.
         u32 retries{};
         bool retryable{};
@@ -458,15 +458,15 @@ private:
     u64 ready_fragment_requests{}, ready_fragment_hits{}, ready_fragment_cold{},
         ready_fragment_busy{}, ready_fragment_capped{}, ready_fragment_mismatches{},
         ready_fragment_failed_hits{}, ready_fragment_unsupported{},
-        ready_fragment_lookup_only_misses{}; // CodexAstraLocal: All missing read-only module probes.
+        ready_fragment_lookup_only_misses{}; // All missing read-only module probes.
     std::atomic<u64> ready_fragment_builds{}, ready_fragment_failures{},
         ready_fragment_compile_ns{}, ready_fragment_max_compile_ns{};
-    // CodexAstraLocal: Existing bounded progress/final reporting identifies which
+    // Existing bounded progress/final reporting identifies which
     // generator actually ran, including attempts ending in terminal failure.
     std::atomic<u64> ready_fragment_spirv_builds{}, ready_fragment_glsl_builds{};
 
     std::unordered_map<size_t, Shader> fixed_geometry_shaders;
-    // CodexAstraLocal: Partial entries stay map-stable while referenced. Eviction
+    // Partial entries stay map-stable while referenced. Eviction
     // requires compiler release and no remaining parent pipeline/state users.
     // Per-entry metrics are readable only after IsDone acquires publication.
     struct StaticTevEntry {
@@ -477,7 +477,7 @@ private:
         u64 source_bytes{}, spirv_bytes{}, generation_ns{}, frontend_ns{}, module_ns{};
         std::atomic_bool compiler_released{};
         u64 last_requested{};
-        // CodexAstraLocal: Only classified temporary failures receive at most
+        // Only classified temporary failures receive at most
         // two delayed demand-triggered retries; other failures remain negative.
         u32 retries{};
         bool retryable{};

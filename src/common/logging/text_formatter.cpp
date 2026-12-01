@@ -5,9 +5,7 @@
 #include <array>
 #include <cstdio>
 
-#ifdef _WIN32
-#include <windows.h>
-#elif defined(ANDROID)
+#if defined(ANDROID)
 #include <android/log.h>
 #endif
 
@@ -37,41 +35,6 @@ void PrintMessage(const Entry& entry) {
 }
 
 void PrintColoredMessage(const Entry& entry) {
-#ifdef _WIN32
-    HANDLE console_handle = GetStdHandle(STD_ERROR_HANDLE);
-    if (console_handle == INVALID_HANDLE_VALUE) {
-        return;
-    }
-
-    CONSOLE_SCREEN_BUFFER_INFO original_info{};
-    GetConsoleScreenBufferInfo(console_handle, &original_info);
-
-    WORD color = 0;
-    switch (entry.log_level) {
-    case Level::Trace: // Grey
-        color = FOREGROUND_INTENSITY;
-        break;
-    case Level::Debug: // Cyan
-        color = FOREGROUND_GREEN | FOREGROUND_BLUE;
-        break;
-    case Level::Info: // Bright gray
-        color = FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE;
-        break;
-    case Level::Warning: // Bright yellow
-        color = FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_INTENSITY;
-        break;
-    case Level::Error: // Bright red
-        color = FOREGROUND_RED | FOREGROUND_INTENSITY;
-        break;
-    case Level::Critical: // Bright magenta
-        color = FOREGROUND_RED | FOREGROUND_BLUE | FOREGROUND_INTENSITY;
-        break;
-    case Level::Count:
-        UNREACHABLE();
-    }
-
-    SetConsoleTextAttribute(console_handle, color);
-#else
 #define ESC "\x1b"
     const char* color = "";
     switch (entry.log_level) {
@@ -98,16 +61,11 @@ void PrintColoredMessage(const Entry& entry) {
     }
 
     fputs(color, stderr);
-#endif
 
     PrintMessage(entry);
 
-#ifdef _WIN32
-    SetConsoleTextAttribute(console_handle, original_info.wAttributes);
-#else
     fputs(ESC "[0m", stderr);
 #undef ESC
-#endif
 }
 
 void PrintMessageToLogcat([[maybe_unused]] const Entry& entry) {

@@ -27,34 +27,6 @@
 #include "common/scope_exit.h"
 #include "common/string_util.h"
 
-#ifdef _WIN32
-#include <windows.h>
-// windows.h needs to be included before other windows headers
-#include <direct.h> // getcwd
-#include <io.h>
-#include <share.h>
-#include <shellapi.h>
-#include <shlobj.h> // for SHGetFolderPath
-#include <tchar.h>
-#include "common/string_util.h"
-
-#ifdef _MSC_VER
-// 64 bit offsets for MSVC
-#define fseeko _fseeki64
-#define ftello _ftelli64
-#define fileno _fileno
-typedef struct _stat64 file_stat_t;
-#define fstat _fstat64
-#elif defined(HAVE_LIBRETRO)
-typedef struct _stat64 file_stat_t;
-#else
-typedef struct stat file_stat_t;
-#endif
-
-#else
-#ifdef __APPLE__
-#include <sys/param.h>
-#endif
 #include <cctype>
 #include <cerrno>
 #include <cstdlib>
@@ -63,26 +35,9 @@ typedef struct stat file_stat_t;
 #include <pwd.h>
 #include <unistd.h>
 typedef struct stat file_stat_t;
-#endif
 
-#if defined(__APPLE__)
-// CFURL contains __attribute__ directives that gcc does not know how to parse, so we need to just
-// ignore them if we're not using clang. The macro is only used to prevent linking against
-// functions that don't exist on older versions of macOS, and the worst case scenario is a linker
-// error, so this is perfectly safe, just inconvenient.
-#ifndef __clang__
-#define availability(...)
-#endif
-#include <CoreFoundation/CFBundle.h>
-#include <CoreFoundation/CFString.h>
-#include <CoreFoundation/CFURL.h>
-#ifdef availability
-#undef availability
-#endif
 
-#endif
-
-#if defined(ANDROID) && !defined(HAVE_LIBRETRO_VFS)
+#if defined(ANDROID)
 #include "common/android_utils.h"
 #include "common/string_util.h"
 #endif
@@ -94,23 +49,6 @@ typedef struct stat file_stat_t;
 #define S_ISDIR(m) (((m) & S_IFMT) == S_IFDIR)
 #endif
 
-#ifdef HAVE_LIBRETRO_VFS
-#define SKIP_STDIO_REDEFINES
-#include <streams/file_stream.h>
-#include <streams/file_stream_transforms.h>
-
-#define FILE RFILE
-#define FTELL rftell
-#define FOPEN rfopen
-#define FCLOSE rfclose
-#define FSEEK rfseek
-#define FREAD rfread
-#define FWRITE rfwrite
-#define FEOF rfeof
-#define FERROR rferror
-#define FFLUSH rfflush
-
-#else
 
 #define FTELL ftello
 #define FOPEN fopen
@@ -122,17 +60,10 @@ typedef struct stat file_stat_t;
 #define FERROR ferror
 #define FFLUSH std::fflush
 
-#ifdef _MSC_VER
-#define DUP_FD _dup
-#define FDOPEN _fdopen
-#define CLOSE_FD _close
-#else
 #define DUP_FD dup
 #define FDOPEN fdopen
 #define CLOSE_FD close
-#endif
 
-#endif
 
 // This namespace has various generic functions related to files and paths.
 // The code still needs a ton of cleanup.
@@ -159,14 +90,7 @@ bool Exists(const std::string& filename) {
     std::string copy(filename);
     StripTailDirSlashes(copy);
 
-#ifdef _WIN32
-    struct _stat64 file_info;
-    // Windows needs a slash to identify a driver root
-    if (copy.size() != 0 && copy.back() == ':')
-        copy += DIR_SEP_CHR;
-
-    int result = _wstat64(Common::UTF8ToUTF16W(copy).c_str(), &file_info);
-#elif defined(ANDROID) && !defined(HAVE_LIBRETRO_VFS)
+#if defined(ANDROID)
     int result;
     if (AndroidUtils::CanUseRawFS()) {
         struct stat file_info;
@@ -187,14 +111,7 @@ bool IsDirectory(const std::string& filename) {
     std::string copy(filename);
     StripTailDirSlashes(copy);
 
-#ifdef _WIN32
-    struct _stat64 file_info;
-    // Windows needs a slash to identify a driver root
-    if (copy.size() != 0 && copy.back() == ':')
-        copy += DIR_SEP_CHR;
-
-    int result = _wstat64(Common::UTF8ToUTF16W(copy).c_str(), &file_info);
-#elif defined(ANDROID) && !defined(HAVE_LIBRETRO_VFS)
+#if defined(ANDROID)
     struct stat file_info;
     int result;
     if (AndroidUtils::CanUseRawFS()) {
@@ -231,35 +148,7 @@ bool Delete(const std::string& filepath) {
         return false;
     }
 
-#ifdef _WIN32
-    // On windows, if we delete a file with an open handle (pending to be deleted) and
-    // then try to open the same file name again, it will fail. On linux this doesn't happen
-    // as the new file will be a different inode, even if it has the same file name.
-    // The 3ds is linux-like, so to emulate this behaviour we need to rename the file
-    // first to an unique name then mark it for deletion. This way we can open new files
-    // with the same name. Once all handles of the old file are closed, the old file will be
-    // finally deleted.
-    static std::atomic<uint64_t> counter{0};
-
-    const std::wstring wfilepath = Common::UTF8ToUTF16W(filepath);
-    const DWORD pid = GetCurrentProcessId();
-    const uint64_t id = counter++;
-
-    std::wstring deleted_path =
-        wfilepath + L".deleted." + std::to_wstring(pid) + L"." + std::to_wstring(id);
-
-    // Rename first
-    if (MoveFileExW(wfilepath.c_str(), deleted_path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
-        // Then mark file for deletion
-        DeleteFileW(deleted_path.c_str());
-        return true;
-    }
-
-    LOG_ERROR(Common_Filesystem, "Rename to deleted path failed on {}: {}", filepath,
-              GetLastErrorMsg());
-
-    return false;
-#elif defined(ANDROID) && !defined(HAVE_LIBRETRO_VFS)
+#if defined(ANDROID)
     if (AndroidUtils::CanUseRawFS()) {
         if (unlink(AndroidUtils::TranslateFilePath(filepath).c_str()) == -1) {
             LOG_ERROR(Common_Filesystem, "unlink failed on {}: {}", filepath, GetLastErrorMsg());
@@ -283,17 +172,7 @@ bool Delete(const std::string& filepath) {
 
 bool CreateDir(const std::string& path) {
     LOG_TRACE(Common_Filesystem, "directory {}", path);
-#ifdef _WIN32
-    if (::CreateDirectoryW(Common::UTF8ToUTF16W(path).c_str(), nullptr))
-        return true;
-    DWORD error = GetLastError();
-    if (error == ERROR_ALREADY_EXISTS) {
-        LOG_DEBUG(Common_Filesystem, "CreateDirectory failed on {}: already exists", path);
-        return true;
-    }
-    LOG_ERROR(Common_Filesystem, "CreateDirectory failed on {}: {}", path, error);
-    return false;
-#elif defined(ANDROID) && !defined(HAVE_LIBRETRO_VFS)
+#if defined(ANDROID)
     if (AndroidUtils::CanUseRawFS()) {
         if (mkdir(AndroidUtils::TranslateFilePath(path).c_str(), 0755) == 0)
             return true;
@@ -358,10 +237,6 @@ bool CreateFullPath(const std::string& fullPath) {
         // Find next sub path
         position = fullPath.find(DIR_SEP_CHR, prev_pos);
 
-#ifdef _WIN32
-        if (position == fullPath.npos)
-            position = fullPath.find(DIR_SEP_CHR_WIN, prev_pos);
-#endif
 
         // we're done, yay!
         if (position == fullPath.npos)
@@ -393,10 +268,7 @@ bool DeleteDir(const std::string& filename) {
         return false;
     }
 
-#ifdef _WIN32
-    if (::RemoveDirectoryW(Common::UTF8ToUTF16W(filename).c_str()))
-        return true;
-#elif defined(ANDROID) && !defined(HAVE_LIBRETRO_VFS)
+#if defined(ANDROID)
     if (AndroidUtils::CanUseRawFS()) {
         if (rmdir(AndroidUtils::TranslateFilePath(filename).c_str()) == 0)
             return true;
@@ -415,12 +287,7 @@ bool DeleteDir(const std::string& filename) {
 
 bool Rename(const std::string& srcFullPath, const std::string& destFullPath) {
     LOG_TRACE(Common_Filesystem, "{} --> {}", srcFullPath, destFullPath);
-#ifdef _WIN32
-    if (MoveFileExW(Common::UTF8ToUTF16W(srcFullPath).c_str(),
-                    Common::UTF8ToUTF16W(destFullPath).c_str(), MOVEFILE_REPLACE_EXISTING)) {
-        return true;
-    }
-#elif defined(ANDROID) && !defined(HAVE_LIBRETRO_VFS)
+#if defined(ANDROID)
     if (AndroidUtils::CanUseRawFS()) {
         if (rename(AndroidUtils::TranslateFilePath(srcFullPath).c_str(),
                    AndroidUtils::TranslateFilePath(destFullPath).c_str()) == 0) {
@@ -442,15 +309,6 @@ bool Rename(const std::string& srcFullPath, const std::string& destFullPath) {
 
 bool Copy(const std::string& srcFilename, const std::string& destFilename) {
     LOG_TRACE(Common_Filesystem, "{} --> {}", srcFilename, destFilename);
-#ifdef _WIN32
-    if (CopyFileW(Common::UTF8ToUTF16W(srcFilename).c_str(),
-                  Common::UTF8ToUTF16W(destFilename).c_str(), FALSE))
-        return true;
-
-    LOG_ERROR(Common_Filesystem, "failed {} --> {}: {}", srcFilename, destFilename,
-              GetLastErrorMsg());
-    return false;
-#else
     auto copy_files = [](const std::string& src, const std::string& dst) -> bool {
         // Open input file
         FILE* input = FOPEN(src.c_str(), "rb");
@@ -495,7 +353,7 @@ bool Copy(const std::string& srcFilename, const std::string& destFilename) {
         return true;
     };
 
-#if defined(ANDROID) && !defined(HAVE_LIBRETRO_VFS)
+#if defined(ANDROID)
     if (AndroidUtils::CanUseRawFS()) {
         return copy_files(AndroidUtils::TranslateFilePath(srcFilename),
                           AndroidUtils::TranslateFilePath(destFilename));
@@ -505,7 +363,6 @@ bool Copy(const std::string& srcFilename, const std::string& destFilename) {
     }
 #else
     return copy_files(srcFilename, destFilename);
-#endif
 #endif
 }
 
@@ -519,13 +376,8 @@ u64 GetSize(const std::string& filename) {
         LOG_ERROR(Common_Filesystem, "failed {}: is a directory", filename);
         return 0;
     }
-#ifndef _WIN32
     struct stat buf;
-#endif
-#ifdef _WIN32
-    struct _stat64 buf;
-    if (_wstat64(Common::UTF8ToUTF16W(filename).c_str(), &buf) == 0)
-#elif defined(ANDROID) && !defined(HAVE_LIBRETRO_VFS)
+#if defined(ANDROID)
     if (AndroidUtils::CanUseRawFS()) {
         if (stat(AndroidUtils::TranslateFilePath(filename).c_str(), &buf) == 0) {
             return buf.st_size;
@@ -584,28 +436,7 @@ bool CreateEmptyFile(const std::string& filename) {
 
 namespace {
 
-#ifdef _WIN32
-
-std::optional<std::vector<std::string>> ListDirectoryEntries(const std::string& directory) {
-    std::vector<std::string> entries;
-
-    WIN32_FIND_DATAW ffd;
-    const std::wstring search_path = Common::UTF8ToUTF16W(directory + "\\*");
-
-    HANDLE handle = FindFirstFileW(search_path.c_str(), &ffd);
-    if (handle == INVALID_HANDLE_VALUE) {
-        return std::nullopt;
-    }
-
-    do {
-        entries.emplace_back(Common::UTF16ToUTF8(ffd.cFileName));
-    } while (FindNextFileW(handle, &ffd) != 0);
-
-    FindClose(handle);
-    return entries;
-}
-
-#elif defined(ANDROID) && !defined(HAVE_LIBRETRO_VFS)
+#if defined(ANDROID)
 
 std::optional<std::vector<std::string>> ListDirectoryEntries(const std::string& directory) {
     if (AndroidUtils::CanUseRawFS()) {
@@ -786,21 +617,12 @@ void CopyDir([[maybe_unused]] const std::string& source_path,
 
 std::optional<std::string> GetCurrentDir() {
 // Get the current working directory (getcwd uses malloc)
-#ifdef _WIN32
-    wchar_t* dir = _wgetcwd(nullptr, 0);
-    if (!dir) {
-#else
     char* dir = getcwd(nullptr, 0);
     if (!dir) {
-#endif
         LOG_ERROR(Common_Filesystem, "GetCurrentDirectory failed: {}", GetLastErrorMsg());
         return {};
     }
-#ifdef _WIN32
-    std::string strDir = Common::UTF16ToUTF8(dir);
-#else
     std::string strDir = dir;
-#endif
     free(dir);
 
     if (!strDir.ends_with(DIR_SEP)) {
@@ -810,72 +632,10 @@ std::optional<std::string> GetCurrentDir() {
 } // namespace FileUtil
 
 bool SetCurrentDir(const std::string& directory) {
-#ifdef _WIN32
-    return _wchdir(Common::UTF8ToUTF16W(directory).c_str()) == 0;
-#else
     return chdir(directory.c_str()) == 0;
-#endif
 }
 
-#if defined(__APPLE__)
-std::optional<std::string> GetBundleDirectory() {
-    // Get the main bundle for the app
-    CFBundleRef bundle_ref = CFBundleGetMainBundle();
-    if (!bundle_ref) {
-        return {};
-    }
 
-    CFURLRef bundle_url_ref = CFBundleCopyBundleURL(bundle_ref);
-    if (!bundle_url_ref) {
-        return {};
-    }
-    SCOPE_EXIT({ CFRelease(bundle_url_ref); });
-
-    CFStringRef bundle_path_ref = CFURLCopyFileSystemPath(bundle_url_ref, kCFURLPOSIXPathStyle);
-    if (!bundle_path_ref) {
-        return {};
-    }
-    SCOPE_EXIT({ CFRelease(bundle_path_ref); });
-
-    char app_bundle_path[MAXPATHLEN];
-    if (!CFStringGetFileSystemRepresentation(bundle_path_ref, app_bundle_path,
-                                             sizeof(app_bundle_path))) {
-        return {};
-    }
-
-    std::string path_str(app_bundle_path);
-    if (!path_str.ends_with(DIR_SEP)) {
-        path_str += DIR_SEP;
-    }
-    return path_str;
-}
-#endif
-
-#ifdef _WIN32
-const std::string& GetExeDirectory() {
-    static std::string exe_path;
-    if (exe_path.empty()) {
-        wchar_t wchar_exe_path[2048];
-        GetModuleFileNameW(nullptr, wchar_exe_path, 2048);
-        exe_path = Common::UTF16ToUTF8(wchar_exe_path);
-        exe_path = exe_path.substr(0, exe_path.find_last_of('\\'));
-    }
-    return exe_path;
-}
-
-std::string AppDataRoamingDirectory() {
-    PWSTR path = nullptr;
-
-    const HRESULT hr =
-        SHGetKnownFolderPath(FOLDERID_RoamingAppData, KF_FLAG_DEFAULT, nullptr, &path);
-
-    ASSERT_MSG(SUCCEEDED(hr) && path != nullptr, "Failed to get AppData directory: {:X}", hr);
-
-    std::string result = Common::UTF16ToUTF8(path);
-    CoTaskMemFree(path);
-    return result;
-}
-#else
 /**
  * @return The user’s home directory on POSIX systems
  */
@@ -925,7 +685,6 @@ const std::string GetHomeDirectory() {
 
     return user_dir;
 }
-#endif
 
 namespace {
 std::unordered_map<UserPath, std::string> g_paths;
@@ -941,24 +700,7 @@ void SetUserPath(const std::string& path) {
         g_paths.emplace(UserPath::ConfigDir, user_path + CONFIG_DIR DIR_SEP);
         g_paths.emplace(UserPath::CacheDir, user_path + CACHE_DIR DIR_SEP);
     } else {
-#ifdef _WIN32
-        user_path = GetExeDirectory() + DIR_SEP USERDATA_DIR DIR_SEP;
-        std::string& legacy_citra_user_path = g_paths[UserPath::LegacyCitraUserDir];
-        std::string& legacy_lime3ds_user_path = g_paths[UserPath::LegacyLime3DSUserDir];
-
-        if (!FileUtil::IsDirectory(user_path)) {
-            user_path = AppDataRoamingDirectory() + DIR_SEP EMU_DATA_DIR DIR_SEP;
-            legacy_citra_user_path =
-                AppDataRoamingDirectory() + DIR_SEP LEGACY_CITRA_DATA_DIR DIR_SEP;
-            legacy_lime3ds_user_path =
-                AppDataRoamingDirectory() + DIR_SEP LEGACY_LIME3DS_DATA_DIR DIR_SEP;
-        } else {
-            LOG_INFO(Common_Filesystem, "Using the local user directory");
-        }
-
-        g_paths.emplace(UserPath::ConfigDir, user_path + CONFIG_DIR DIR_SEP);
-        g_paths.emplace(UserPath::CacheDir, user_path + CACHE_DIR DIR_SEP);
-#elif defined(ANDROID) && !defined(HAVE_LIBRETRO_VFS)
+#if defined(ANDROID)
         user_path = "/";
         g_paths.emplace(UserPath::ConfigDir, user_path + CONFIG_DIR DIR_SEP);
         g_paths.emplace(UserPath::CacheDir, user_path + CACHE_DIR DIR_SEP);
@@ -996,20 +738,6 @@ void SetUserPath(const std::string& path) {
                             GetUserDirectory("XDG_CACHE_HOME") +
                                 DIR_SEP LEGACY_LIME3DS_DATA_DIR DIR_SEP);
 
-#if defined(__APPLE__)
-            // If XDG directories don't already exist from a previous setup, use standard macOS
-            // paths.
-            if (!FileUtil::Exists(data_dir) && !FileUtil::Exists(config_dir) &&
-                !FileUtil::Exists(cache_dir)) {
-                data_dir = GetHomeDirectory() + DIR_SEP EMU_APPLE_DATA_DIR DIR_SEP;
-                legacy_citra_data_dir =
-                    GetHomeDirectory() + DIR_SEP LEGACY_CITRA_APPLE_DATA_DIR DIR_SEP;
-                legacy_lime3ds_data_dir =
-                    GetHomeDirectory() + DIR_SEP LEGACY_LIME3DS_APPLE_DATA_DIR DIR_SEP;
-                config_dir = data_dir + CONFIG_DIR DIR_SEP;
-                cache_dir = data_dir + CACHE_DIR DIR_SEP;
-            }
-#endif
 
             user_path = data_dir;
             legacy_citra_user_path = legacy_citra_data_dir;
@@ -1219,27 +947,18 @@ std::string_view RemoveTrailingSlash(std::string_view path) {
 
 std::string SanitizePath(std::string_view path_, DirectorySeparator directory_separator) {
     std::string path(path_);
-#if defined(ANDROID) && !defined(HAVE_LIBRETRO_VFS)
+#if defined(ANDROID)
     return std::string(RemoveTrailingSlash(path));
 #endif
     char type1 = directory_separator == DirectorySeparator::BackwardSlash ? '/' : '\\';
     char type2 = directory_separator == DirectorySeparator::BackwardSlash ? '\\' : '/';
 
     if (directory_separator == DirectorySeparator::PlatformDefault) {
-#ifdef _WIN32
-        type1 = '/';
-        type2 = '\\';
-#endif
     }
 
     std::replace(path.begin(), path.end(), type1, type2);
 
     auto start = path.begin();
-#ifdef _WIN32
-    // allow network paths which start with a double backslash (e.g. \\server\share)
-    if (start != path.end())
-        ++start;
-#endif
     path.erase(std::unique(start, path.end(),
                            [type2](char c1, char c2) { return c1 == type2 && c2 == type2; }),
                path.end());
@@ -1283,7 +1002,6 @@ bool IOFile::Open() {
     // on Android vanilla builds when the ROM absolute path is not known.
     if (filename.starts_with("fd://")) {
 
-#if !defined(HAVE_LIBRETRO_VFS)
         const std::string fd_str = filename.substr(5);
 
         // Check that fd_str is not empty and contains only digits
@@ -1309,57 +1027,9 @@ bool IOFile::Open() {
 
         m_good = true;
         return true;
-#else
-        // TODO: Add support for libretro vfs when needed.
-        m_good = false;
-        return false;
-#endif
     }
 
-#ifdef _WIN32
-    // Open with FILE_SHARE_READ, FILE_SHARE_WRITE and FILE_SHARE_DELETE
-    // flags. This mimics linux behaviour as much as possible, which
-    // the 3DS also does.
-
-    const std::wstring wfilename = Common::UTF8ToUTF16W(filename);
-
-    DWORD access = 0;
-    DWORD creation = OPEN_EXISTING;
-
-    if (openmode.find("r") != std::string::npos)
-        access |= GENERIC_READ;
-    if (openmode.find("w") != std::string::npos) {
-        access |= GENERIC_WRITE;
-        creation = CREATE_ALWAYS;
-    }
-    if (openmode.find("a") != std::string::npos) {
-        access |= FILE_APPEND_DATA;
-        creation = OPEN_ALWAYS;
-    }
-    if (openmode.find("+") != std::string::npos) {
-        access |= GENERIC_READ | GENERIC_WRITE;
-    }
-
-    HANDLE h = CreateFileW(wfilename.c_str(), access,
-                           FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                           creation, FILE_ATTRIBUTE_NORMAL, nullptr);
-
-    if (h == INVALID_HANDLE_VALUE) {
-        m_good = false;
-        return false;
-    }
-
-    int fd = _open_osfhandle(reinterpret_cast<intptr_t>(h), 0);
-    if (fd == -1) {
-        CloseHandle(h);
-        m_good = false;
-        return m_good;
-    }
-
-    m_file = _fdopen(fd, openmode.c_str());
-    m_good = m_file != nullptr;
-
-#elif defined(ANDROID) && !defined(HAVE_LIBRETRO_VFS)
+#if defined(ANDROID)
     if (AndroidUtils::CanUseRawFS()) {
         m_file = FOPEN(AndroidUtils::TranslateFilePath(filename).c_str(), openmode.c_str());
     } else {
@@ -1455,33 +1125,7 @@ std::size_t IOFile::ReadImpl(void* data, std::size_t length, std::size_t elem_si
     return read;
 }
 
-#ifdef _WIN32
-static std::size_t pread(int fd, void* buf, std::size_t count, uint64_t offset) {
-    long unsigned int read_bytes = 0;
-    OVERLAPPED overlapped = {0};
-    HANDLE file = reinterpret_cast<HANDLE>(_get_osfhandle(fd));
-
-    overlapped.OffsetHigh = static_cast<uint32_t>(offset >> 32);
-    overlapped.Offset = static_cast<uint32_t>(offset & 0xFFFF'FFFFLL);
-    LARGE_INTEGER orig, dummy;
-    // TODO(PabloMK7): This is not fully async, windows being messy again...
-    // The file pos pointer will be undefined if ReadAt is used in multiple
-    // threads. Normally not problematic, but worth remembering.
-    SetFilePointerEx(file, {}, &orig, FILE_CURRENT);
-    SetLastError(0);
-    bool ret = ReadFile(file, buf, static_cast<uint32_t>(count), &read_bytes, &overlapped);
-    DWORD last_error = GetLastError();
-    SetFilePointerEx(file, orig, &dummy, FILE_BEGIN);
-
-    if (!ret && last_error != ERROR_HANDLE_EOF) {
-        errno = last_error;
-        return std::numeric_limits<std::size_t>::max();
-    }
-    return read_bytes;
-}
-#else
 #define pread ::pread
-#endif
 
 std::size_t IOFile::ReadAtImpl(void* data, std::size_t byte_count, std::size_t offset) {
     if (!IsOpen()) {
@@ -1496,16 +1140,7 @@ std::size_t IOFile::ReadAtImpl(void* data, std::size_t byte_count, std::size_t o
     DEBUG_ASSERT(data != nullptr);
 
     std::size_t read;
-#ifdef HAVE_LIBRETRO_VFS
-    std::scoped_lock lock(m_file_pos_mutex);
-    int64_t pos = filestream_tell(m_file);
-    FSEEK(m_file, offset, RETRO_VFS_SEEK_POSITION_START);
-    int64_t rv = FREAD(data, 1, byte_count, m_file);
-    FSEEK(m_file, pos, RETRO_VFS_SEEK_POSITION_START);
-    read = static_cast<std::size_t>(rv);
-#else
     read = pread(fileno(m_file), data, byte_count, offset);
-#endif
     if (read != byte_count) {
         m_good = FERROR(m_file) != 0;
     }
@@ -1526,11 +1161,7 @@ std::size_t IOFile::WriteImpl(const void* data, std::size_t length, std::size_t 
     DEBUG_ASSERT(data != nullptr);
 
     std::size_t written;
-#if defined(HAVE_LIBRETRO_VFS)
-    written = rfwrite(data, elem_size, length, m_file) / elem_size;
-#else
     written = std::fwrite(data, elem_size, length, m_file);
-#endif
     if (written != length) {
         m_good = FERROR(m_file) != 0;
     }
@@ -1588,11 +1219,7 @@ inline bool IOFile::IsGood() const {
 inline void IOFile::Clear() {
     m_good = true;
 
-#ifdef HAVE_LIBRETRO_VFS
-    filestream_rewind(m_file);
-#else
     std::clearerr(m_file);
-#endif
 }
 
 inline const std::string& IOFile::Filename() const {
@@ -1610,11 +1237,6 @@ std::unique_ptr<IOFileBase> IOFile::OpenCopy() const {
 }
 
 int IOFile::GetFd() const {
-#ifdef HAVE_LIBRETRO_VFS
-    if (m_file == nullptr)
-        return -1;
-    return fileno(filestream_get_vfs_handle(m_file)->fp);
-#else
 #ifdef ANDROID
     if (!AndroidUtils::CanUseRawFS()) {
         return m_fd;
@@ -1623,21 +1245,12 @@ int IOFile::GetFd() const {
     if (m_file == nullptr)
         return -1;
     return fileno(m_file);
-#endif // HAVE_LIBRETRO_VFS
 }
 
 bool IOFile::Resize(u64 size) {
     if (!IsOpen() || 0 !=
-#if defined(HAVE_LIBRETRO_VFS)
-                         filestream_truncate(m_file, size)
-#elif defined(_WIN32)
-                         // ector: _chsize sucks, not 64-bit safe
-                         // F|RES: changed to _chsize_s. i think it is 64-bit safe
-                         _chsize_s(_fileno(m_file), size)
-#else
                          // TODO: handle 64bit and growing
                          ftruncate(fileno(m_file), size)
-#endif
     )
         m_good = false;
 

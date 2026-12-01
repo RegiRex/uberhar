@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// CodexAstraLocal: Challenge ordered borrowing against actual inherited scalar
+// Challenge ordered borrowing against actual inherited scalar
 // assembly, including currently-unused serialized buffers and exception exits.
 #include <array>
 #include <cstring>
@@ -12,19 +12,19 @@
 #include "video_core/pica/primitive_assembly.h"
 using namespace Pica;
 namespace Common::Log {
-// CodexAstraLocal: Keep production assertion/log boundaries linkable in the
+// Keep production assertion/log boundaries linkable in the
 // finite fixture; unexpected errors are test failures, not silent omissions.
 void Stop() {}
 void FmtLogMessageImpl(Class,Level level,const char*,unsigned,const char*,fmt::string_view f,const fmt::format_args& a) {
     if(level>=Level::Error) throw std::runtime_error(fmt::vformat(f,a));
 }
 }
-// CodexAstraLocal: Assertion counts and named failures distinguish an intended
+// Assertion counts and named failures distinguish an intended
 // mutation rejection from a crash, timeout or unrelated compiler diagnostic.
 u64 checks{};
 void Need(bool value,const char* why){++checks;if(!value)throw std::runtime_error(why);}
 
-// CodexAstraLocal: Initialize every synthetic byte before observing the two
+// Initialize every synthetic byte before observing the two
 // retained buffers. The archive access uses the actual private field order;
 // raw buffer equality is stricter than serialized named-lane equality here.
 OutputVertex Vertex(u32 ordinal) {
@@ -53,7 +53,7 @@ void Equal(const std::vector<OutputVertex>& a,const std::vector<OutputVertex>& b
     Need(a.empty()||std::memcmp(a.data(),b.data(),a.size()*sizeof(OutputVertex))==0,"triangle byte/order equality");
 }
 
-// CodexAstraLocal: Seed old buffer values, vary tails and winding, and compare
+// Seed old buffer values, vary tails and winding, and compare
 // both emitted values and final private state after normal or throwing handlers.
 void Case(PipelineRegs::TriangleTopology topology,u32 tail,bool winding,u32 count,int throw_at,bool typed) {
     PrimitiveAssembler scalar{topology},bulk{topology};
@@ -83,14 +83,14 @@ void Case(PipelineRegs::TriangleTopology topology,u32 tail,bool winding,u32 coun
     Equal(a,b);Need(State(scalar)==State(bulk),"continued tail/exception state");
 }
 
-// CodexAstraLocal: Persistent partitions include zero/one/two tails and storage
+// Persistent partitions include zero/one/two tails and storage
 // boundaries. Each topology case retains externally issued winding in draw order.
 void Partitions(PipelineRegs::TriangleTopology topology,bool typed) {
     PrimitiveAssembler scalar{topology},bulk{topology};
     std::vector<OutputVertex> a,b,vertices;
     for(u32 i=0;i<9000;++i)vertices.push_back(Vertex(i));
     const auto h=[&](auto& out){return [&](const OutputVertex& x,const OutputVertex& y,const OutputVertex& z){out.push_back(x);out.push_back(y);out.push_back(z);};};
-    // CodexAstraLocal: Define both unused buffer objects before state inspection.
+    // Define both unused buffer objects before state inspection.
     for(u32 i=0;i<2;++i){scalar.SubmitVertex(vertices[i],h(a));bulk.SubmitVertex(vertices[i],h(b));}
     scalar.Reset();bulk.Reset();a.clear();b.clear();
     u32 start{};
@@ -103,11 +103,11 @@ void Partitions(PipelineRegs::TriangleTopology topology,bool typed) {
         Equal(a,b);Need(State(scalar)==State(bulk),"persistent partition state");start+=count;
     }
 }
-// CodexAstraLocal: Enumerate the complete finite topology/tail/winding matrix;
+// Enumerate the complete finite topology/tail/winding matrix;
 // storage-boundary cases and continuation after a throw use the same oracle.
 int main()try{
     u32 cases{};
-    // CodexAstraLocal: Typed and OFF paths share the byte/state/throw oracle.
+    // Typed and OFF paths share the byte/state/throw oracle.
     for(bool typed:{false,true})
     for(auto topology:{PipelineRegs::TriangleTopology::List,PipelineRegs::TriangleTopology::Shader,
                        PipelineRegs::TriangleTopology::Strip,PipelineRegs::TriangleTopology::Fan}) {

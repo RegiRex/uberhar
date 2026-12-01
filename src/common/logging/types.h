@@ -8,7 +8,7 @@
 
 namespace Common::Log {
 
-// CodexAstraUlt: Delivery is independent of severity. Only explicitly optional
+// Delivery is independent of severity. Only explicitly optional
 // diagnostics may be omitted when the existing logging queue cannot accept them.
 enum class Delivery : u8 { Reliable, Diagnostic };
 

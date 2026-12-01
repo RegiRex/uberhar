@@ -8,7 +8,7 @@
 
 namespace Vulkan {
 
-// CodexAstraUlt: Sum only VMA's explicit allocation statistics. The budget wrapper's
+// Sum only VMA's explicit allocation statistics. The budget wrapper's
 // usage/budget may be fallback estimates, so this helper cannot expose them as memory.
 struct MemoryHeapTotals {
     u64 blocks{}, allocations{}, block_bytes{}, allocation_bytes{};
@@ -26,7 +26,7 @@ MemoryHeapTotals SumMemoryHeapStatistics(std::span<const HeapBudget> heaps) noex
     return total;
 }
 
-// CodexAstraUlt: Allocation-event counters never inspect a resource container or wait for
+// Allocation-event counters never inspect a resource container or wait for
 // the GPU. Each field is atomic; a concurrent snapshot is not a transaction. Units are
 // explicit at each call site (bytes for memory, object capacity for descriptor/command pools).
 class MemoryDiagnosticCounter {

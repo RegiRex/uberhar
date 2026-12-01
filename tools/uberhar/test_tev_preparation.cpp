@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// AstraEH: Differential check against the pre-0.1.5 path, including complete
+// Differential check against the pre-0.1.5 path, including complete
 // input mutations, forced slot collisions, title/profile resets and saturated census.
 #include <chrono>
 #include <iostream>
@@ -34,7 +34,7 @@ void Require(bool condition, const char* reason) {
     }
 }
 
-// AstraEH: Independent copy of the released 0.1.4 calculations, using the old
+// Independent copy of the released 0.1.4 calculations, using the old
 // PipelineInfo construction/order rather than the new preparation helper.
 TevPreparation OldPath(const FSConfig& raw, const PipelineInfo& info, const Profile& profile,
                        bool dynamic) {
@@ -156,11 +156,11 @@ void Verify() {
     const auto saved = cache.Stats();
     cache.Configure(profile, true);
     Require(cache.Stats().invalidations == saved.invalidations, "Unchanged profile invalidated");
-    // AstraEH: Even profile fields outside today's canonicalizer invalidate safely.
+    // Even profile fields outside today's canonicalizer invalidate safely.
     ++profile.vk_format_traits[15].native_format;
     cache.Configure(profile, true);
     Require(cache.Stats().invalidations == 32, "Format profile update retained preparation");
-    // AstraEH: Flip every input byte, including fields omitted by execution hashing;
+    // Flip every input byte, including fields omitted by execution hashing;
     // canonical aliases must still preserve independent diagnostic dimensions.
     const auto base = inputs[7];
     for (std::size_t i = 0; i < sizeof(FSConfig) + sizeof(StaticPipelineInfo); ++i) {
@@ -174,7 +174,7 @@ void Verify() {
         Check(cache, changed, profile, true, expected, actual);
         Require(cache.Stats().misses > misses, "Different complete input reused");
     }
-    // AstraEH: A one-slot cache forces A/B/A collisions regardless of hash values.
+    // A one-slot cache forces A/B/A collisions regardless of hash values.
     TevPreparationCache<1> collision;
     collision.Configure(profile, true);
     for (u32 i = 0; i < 100; ++i) {
@@ -193,7 +193,7 @@ void Verify() {
     Require(cache.Stats().requests == 0, "Title reset retained counters");
     Check(cache, inputs.back(), profile, true, expected, actual);
     Require(cache.Stats().misses == 1 && expected == actual, "Title reset hid first observation");
-    // AstraEH: Dynamic viewport state is consumed later, never part of pure preparation.
+    // Dynamic viewport state is consumed later, never part of pure preparation.
     auto dynamic_only = inputs.back();
     dynamic_only.pipeline.dynamic_info.blend_color ^= 1;
     Check(cache, dynamic_only, profile, true, expected, actual);
@@ -203,7 +203,7 @@ void Verify() {
               << sizeof(cache) << " bytes fixed storage\n";
 }
 
-// AstraEH: Synthetic host cost only, no game-speed promise or timing pass/fail gate.
+// Synthetic host cost only, no game-speed promise or timing pass/fail gate.
 // Run both paths on the identical stream and verify checksums/census after timing.
 void Benchmark() {
     for (const std::size_t scenario : {40U, 192U, 1024U, 4096U}) {

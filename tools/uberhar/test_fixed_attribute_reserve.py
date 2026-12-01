@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AstraPro: Exercise the production fixed-attribute writer with real PICA/layout types.
+"""Exercise the production fixed-attribute writer with real PICA/layout types.
 Only its owning rasterizer and stream-buffer allocation are modeled. This checks
 reserved bytes and written layout, NOT shader or device image parity.
 """
@@ -36,7 +36,7 @@ struct StreamStub {
     void Commit(u32 n) { committed = n; }
 };
 struct RasterizerVulkan {
-    // CodexAstraLocal: Keep the extracted production hook disabled and count
+    // Keep the extracted production hook disabled and count
     // any accidental diagnostic entry independently of fixed-upload assertions.
     struct DisabledCapture {
         static inline unsigned calls{};
@@ -82,7 +82,7 @@ int main() {
                 ++failures;
         }
     }
-    // CodexAstraLocal: A null capture owner must avoid diagnostic work for all
+    // A null capture owner must avoid diagnostic work for all
     // ordinary fixed/default attribute layouts, including the maximum upload.
     const unsigned diagnostic_calls=Vulkan::RasterizerVulkan::DisabledCapture::calls;
     failures += diagnostic_calls != 0;

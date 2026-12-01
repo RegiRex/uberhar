@@ -1,5 +1,5 @@
 #pragma once
-// CodexAstraLocal: Partial compilation shares the real optional worker. Caller
+// Partial compilation shares the real optional worker. Caller
 // snapshots, terminal failure, finite ownership and queue ordering are tested
 // independently of the separate actual-generator pixel/depth proof.
 void PartialDemand(Fixture& f,const FSConfig& family,const GLSL::StaticTevPlan& plan,unsigned count=16) {
@@ -44,7 +44,7 @@ void PartialLimits() {
         for(unsigned n=0;n<16;++n){Probe::fail_allocation_after=0;
             denied.cache.UseStaticTevFragmentShader(config,empty,{});Probe::fail_allocation_after=-1;}
         PartialDemand(denied,config,empty,32);
-        // CodexAstraLocal: One allocation failure now installs exact-key backoff;
+        // One allocation failure now installs exact-key backoff;
         // repeated demand cannot consume every renewable credit in one draw burst.
         Require(denied.cache.static_tev_attempts==1 && denied.cache.static_tev_fragments.empty() &&
                 denied.parent.shader_workers.accepted==0 &&

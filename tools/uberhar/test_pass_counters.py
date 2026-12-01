@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraUlt-2: Execute production pass counters and deliberate-defect controls.
+"""Execute production pass counters and deliberate-defect controls.
 
 The pure helper receives deterministic queued-command events. This proves counting,
 frame boundaries and retained cumulative evidence, not Vulkan execution or speed.
@@ -70,7 +70,7 @@ def main():
             (case / 'compile.log').write_bytes(built.stdout + built.stderr)
             row = {'name': name, 'command': command, 'compile_exit': built.returncode}
             proof['variants'].append(row)
-            # CodexAstraUlt-2: Only the named runtime assertion rejects a defect;
+            # Only the named runtime assertion rejects a defect;
             # failed compilation, a timeout or another failure never passes a gate.
             if built.returncode:
                 raise RuntimeError(f'{name}: compile failed; see {case}')

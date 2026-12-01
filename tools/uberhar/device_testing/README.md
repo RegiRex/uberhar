@@ -1,8 +1,6 @@
-<!-- CodexAstraUlt: Local USB readiness instructions; this is not remote access or a full game runner. -->
 
 # Thor USB readiness on Nobara
 
-<!-- CodexAstraLocal: Keep the new workload discoverable from the device-testing guide. -->
 The regular performance suite now includes the
 [Xenoblade Chronicles 3D 2x opening/battle comparison](../../../docs/UBERHAR_XENOBLADE_TEST_CARD.md).
 That card specifies the stock Azahar reference, phase boundaries, data collection
@@ -23,8 +21,7 @@ install an APK, change phone settings, or connect the cloud session to your lapt
    seven times in the device's About screen. Unlock the Thor for its authorization
    prompt.
 
-   <!-- CodexAstraUlt: USB role switching is not a prerequisite for ADB readiness. -->
-   You do **not** need to switch **USB controlled by** to **Connected device**.
+      You do **not** need to switch **USB controlled by** to **Connected device**.
    That setting concerns USB roles; the useful check here is whether the laptop
    lists the Thor as an authorized ADB device. Leave the role selection alone if
    the Thor cannot switch it.
@@ -82,10 +79,7 @@ five-second timeout and device replies are capped at 128 KiB.
 This is **device readiness only**. A private cloud-to-laptop connection is not
 created by this helper. USB authorization does not by itself create such a
 connection. Remote automation, a repeatable game/input sequence, captures and
-controlled comparison runs still need setup. The separate
-[local Codex handoff](LOCAL_CODEX_HANDOFF.md) concerns an agent running on your
-laptop; this cloud chat does not
-automatically control it.
+controlled comparison runs still need setup.
 
 To verify the helper itself locally without a phone, run:
 
@@ -95,15 +89,12 @@ python3 test_device_probe.py
 
 The tests use a temporary fake `adb` executable and an ephemeral loopback test
 server. They never contact your device or your real ADB server.
-Real Thor USB communication has not been validated from this cloud environment.
 
 ## Download without the chat bundle
 
-<!-- CodexAstraUlt: Ordinary repository files replace the inaccessible chat-only bundle; no file is downloaded or executed automatically. -->
 
 Open [device_probe.py](device_probe.py) in GitHub and use its **Raw** download,
-then run it with Python as above. The [handoff](LOCAL_CODEX_HANDOFF.md) and
-[tests](test_device_probe.py) are also ordinary files in this directory.
+then run it with Python as above. The [tests](test_device_probe.py) are also in this directory.
 
 Alternatively, in a new local folder, download the probe from the project's
 release branch:
@@ -119,7 +110,6 @@ published to `uberhar/hybrid-shaders`; an unpublished draft link can return 404.
 
 ## Passive memory observations
 
-<!-- CodexAstraLocal: Define the fixed external observer and its missing-bandwidth contract without changing emulator runtime. -->
 
 `memory_probe.py` records device-global memory pressure and occupancy through the
 same existing local ADB socket client. It requires an explicit serial and a new
@@ -180,7 +170,7 @@ Each invocation creates a separate result directory under
 controls. The existing LocalAdb wire implementation has separate tests.
 # .58 compact frame telemetry retention
 
-CodexAstraLocal: `retain_frame_telemetry.py` is a finite, read-only collector helper.
+`retain_frame_telemetry.py` is a finite, read-only collector helper.
 There is no canonical `capture_session.py` in this tree. The root-owned recorder
 should call `collect_once` or the CLI once per existing capture cycle and once
 after normal game close, then retain `LATEST.json`, `STATE.json`, `RETENTION.jsonl`

@@ -15,7 +15,7 @@
 #include <xbyak/xbyak.h>
 #include "common/common_types.h"
 #include "video_core/pica/shader_setup.h"
-#include "video_core/shader/shader.h" // CodexAstraLocal: Exact typed draw-call tuple.
+#include "video_core/shader/shader.h" // Exact typed draw-call tuple.
 
 using nihstro::Instruction;
 using nihstro::OpCode;
@@ -43,7 +43,7 @@ public:
         program(&setup.uniforms, &state, instruction_labels[offset].getAddress());
     }
 
-    // CodexAstraLocal: Bind the same live uniform address and existing entry
+    // Bind the same live uniform address and existing entry
     // expression as Run. The typed assignment preserves the backend call ABI;
     // no code, prologue/END, shader state or helper behavior is changed.
     ShaderRunContext BindForDraw(const ShaderSetup& setup, u32 offset) const {

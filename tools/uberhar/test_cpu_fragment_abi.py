@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Build synthetic actual CPU-output/trivial-VS fragment fixtures.
+"""Build synthetic actual CPU-output/trivial-VS fragment fixtures.
 
 Each run has a separate output directory. No game content, device or renderer
 selection policy is involved. Optional rendering is a host OpenGL check; Vulkan
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def extract_function(source, signature):
-    # CodexAstraLocal: Compile the actual production body, with only its owner shell replaced.
+    # Compile the actual production body, with only its owner shell replaced.
     if source.count(signature) != 1:
         raise AssertionError(f"Expected one production function: {signature}")
     start = source.index(signature)
@@ -30,7 +30,7 @@ def digest(path):
 
 
 def checked(command, log, timeout=120):
-    # CodexAstraLocal: Retain failed compiler/probe diagnostics alongside successful provenance.
+    # Retain failed compiler/probe diagnostics alongside successful provenance.
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
     log.write_text(result.stdout + result.stderr)
     result.check_returncode()
@@ -39,7 +39,7 @@ def checked(command, log, timeout=120):
 
 
 def prepare(directory):
-    # CodexAstraLocal: Keep hardware lanes, quaternion correction and layout bitfields source-derived.
+    # Keep hardware lanes, quaternion correction and layout bitfields source-derived.
     cpu_path = ROOT / "src/video_core/rasterizer_accelerated.cpp"
     header_path = cpu_path.with_suffix(".h")
     layout_path = ROOT / "src/video_core/renderer_vulkan/vk_graphics_pipeline.h"
@@ -67,7 +67,7 @@ def prepare(directory):
     source = ROOT / "tools/uberhar/test_cpu_fragment_abi.cpp"
     (directory / "probe.cpp").write_bytes(source.read_bytes())
 
-    # CodexAstraLocal: Accurate-multiply currently affects guest VS only; freeze both FS-profile controls.
+    # Accurate-multiply currently affects guest VS only; freeze both FS-profile controls.
     original_probe = ROOT / "tools/uberhar/fragment_state_probe.cpp"
     fragment = original_probe.read_text()
     for needle in ("if (argc != 2)", "profile.is_vulkan = true;"):
@@ -77,7 +77,7 @@ def prepare(directory):
     fragment = fragment.replace(
         "profile.is_vulkan = true;",
         "profile.is_vulkan = true;\n"
-        "    // CodexAstraLocal: Preserve the complete corpus under either arithmetic profile.\n"
+        "    // Preserve the complete corpus under either arithmetic profile.\n"
         "    profile.enable_accurate_mul = std::stoi(argv[2]) != 0;")
     (directory / "fragment-state-probe.cpp").write_text(fragment)
     paths = [cpu_path, header_path, layout_path, raster_path, source, original_probe]
@@ -98,7 +98,7 @@ def prepare(directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "build/uberhar-probe/cpu-fragment-abi")
-    # CodexAstraLocal: The optional mode adds a third route without removing any legacy ABI checks.
+    # The optional mode adds a third route without removing any legacy ABI checks.
     parser.add_argument("--static-tev", action="store_true")
     parser.add_argument("--render", action="store_true")
     parser.add_argument("--require-spirv", action="store_true")
@@ -113,7 +113,7 @@ def main():
              "-DXXH_INLINE_ALL", "-ffunction-sections", "-fdata-sections", "-Isrc",
              "-Iexternals/fmt/include", "-Iexternals/boost", "-Iexternals/xxHash",
              "-Iexternals/nihstro/include", "-Iexternals/json", "-Wl,--gc-sections"]
-    # CodexAstraLocal: Only the corpus producer consumes this test-only emission flag.
+    # Only the corpus producer consumes this test-only emission flag.
     fragment_flags = flags + (["-DUBERHAR_STATIC_TEV_TEST"] if args.static_tev else [])
     commands = [
         flags + [str(directory / "probe.cpp"), "src/video_core/pica/primitive_assembly.cpp",
@@ -138,9 +138,9 @@ def main():
         raise AssertionError("Expected exactly 1056 complete shader/state/uniform groups per profile")
     if any(path.read_bytes() != (right / path.name).read_bytes() for path in files):
         raise AssertionError("Accurate-multiply now affects fragment source; extend the two-profile oracle")
-    # CodexAstraLocal: Source/payload fingerprints and an atomic latest pointer keep repeated runs reviewable.
+    # Source/payload fingerprints and an atomic latest pointer keep repeated runs reviewable.
     manifest = {
-        "author": "CodexAstraLocal", "directory": str(directory), "source_sha256": hashes,
+        "author": "Uberhar", "directory": str(directory), "source_sha256": hashes,
         "static_tev": args.static_tev,
         "compile_commands": commands, "accurate_mul_profiles_identical_files": len(files),
         "fixture_sha256": {str(path.relative_to(directory)): digest(path)

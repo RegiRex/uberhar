@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version
-// AstraEH: Behavioral regression tests for real exported names and session attribution.
+// Behavioral regression tests for real exported names and session attribution.
 package org.citra.citra_emu.utils
 
 import java.time.OffsetDateTime

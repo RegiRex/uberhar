@@ -1,4 +1,4 @@
-// CodexAstraLocal: Execute the exact queued Draw body with recording command and
+// Execute the exact queued Draw body with recording command and
 // resource endpoints; this proves captured arguments, not Vulkan synchronization.
 #include <array>
 #include <cstring>
@@ -10,7 +10,7 @@
 #include "video_core/renderer_vulkan/uberhar_compute_rect.h"
 #define VK_QUEUE_FAMILY_IGNORED 0xffffffffU
 namespace vk {
-// CodexAstraLocal: Only opaque handle types are boundary adapters for the
+// Only opaque handle types are boundary adapters for the
 // shared production command recorder; command/packet ordering stays extracted.
 using Image = u64;
 using PipelineLayout = u64;

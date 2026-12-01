@@ -10,7 +10,7 @@
 
 namespace Vulkan {
 
-// AstraEH: Command-worker-owned, exact whole-block reuse for one immutable layout
+// Command-worker-owned, exact whole-block reuse for one immutable layout
 // and stage range. Invalidate before reuse after a new command buffer or a foreign
 // push write. Pipeline/descriptor binds alone do not alter these Vulkan values.
 template <typename Value> class ExactPushConstants {
@@ -28,7 +28,7 @@ public:
             ++counters.reuses;
             return false;
         }
-        // AstraEH: Commit only after the actual upload succeeds. A failed call
+        // Commit only after the actual upload succeeds. A failed call
         // cannot authorize suppression of a subsequent retry.
         std::forward<Upload>(upload)(value);
         std::memcpy(&previous, &value, sizeof(Value));
@@ -42,7 +42,7 @@ public:
         ++counters.invalidations;
     }
 
-    // AstraEH: Caller must drain the command worker before a title/lifetime reset.
+    // Caller must drain the command worker before a title/lifetime reset.
     void Reset() {
         valid = false;
         counters = {};

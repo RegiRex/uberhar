@@ -19,20 +19,11 @@
 #include <fcntl.h>
 #include <fmt/format.h>
 
-#ifdef _WIN32
-#include <winsock2.h>
-// winsock2.h needs to be included first to prevent winsock.h being included by other includes
-#include <io.h>
-#include <iphlpapi.h>
-#include <ws2tcpip.h>
-#define SHUT_RDWR 2
-#else
 #include <netinet/in.h>
 #include <sys/select.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
-#endif
 
 #include "common/logging/log.h"
 #include "core/arm/arm_interface.h"
@@ -75,12 +66,8 @@ constexpr u32 MSG_WAITALL = 8;
 constexpr u32 SIGSEGV = 11;
 #endif
 
-#ifdef _WIN32
-using SOCKET = UINT_PTR;
-#else
 using SOCKET = int;
 #define closesocket(x) close(x)
-#endif // _WIN32
 
 #define INVALID_SOCKET ((SOCKET)(~0))
 
@@ -176,9 +163,6 @@ int continue_thread = -1;
 static Kernel::Thread* break_thread = nullptr;
 static int break_signal = 0;
 
-#ifdef _WIN32
-WSADATA InitData;
-#endif
 
 struct Breakpoint {
     bool active;
@@ -432,22 +416,10 @@ static u64 GdbHexToLong(const u8* src) {
 }
 
 static int GetErrno() {
-#ifdef _WIN32
-    return WSAGetLastError();
-#else
     return errno;
-#endif
 }
 
 static bool SetNonBlock(SOCKET socket, bool nonblock) {
-#ifdef _WIN32
-    unsigned long nonblocking = nonblock ? 1 : 0;
-    int ret = ioctlsocket(socket, FIONBIO, &nonblocking);
-    if (ret < 0) {
-        LOG_ERROR(Debug_GDBStub, "Failed to set non-blocking gdb socket");
-        return false;
-    }
-#else
     int flags = nonblock ? O_NONBLOCK : 0;
 
     const int ret = ::fcntl(socket, F_SETFL, flags);
@@ -455,7 +427,6 @@ static bool SetNonBlock(SOCKET socket, bool nonblock) {
         LOG_ERROR(Debug_GDBStub, "Failed to set non-blocking gdb socket");
         return false;
     }
-#endif
     return true;
 }
 
@@ -1501,17 +1472,10 @@ void HandlePacket(Core::System& system) {
             gdbserver_socket =
                 static_cast<SOCKET>(accept(accept_socket, client_addr, &client_addrlen));
             if (gdbserver_socket == INVALID_SOCKET) {
-#ifdef _WIN32
-                if (GetErrno() == WSAEWOULDBLOCK) {
-                    // Nothing connected yet
-                    return;
-                }
-#else
                 if (GetErrno() == EAGAIN || GetErrno() == EWOULDBLOCK) {
                     // Nothing connected yet
                     return;
                 }
-#endif
                 LOG_ERROR(Debug_GDBStub, "Failed to accept gdb client");
             } else {
                 LOG_INFO(Debug_GDBStub, "Client connected.\n");
@@ -1668,9 +1632,6 @@ static void Init(u16 port) {
     saddr_server.sin_port = htons(port);
     saddr_server.sin_addr.s_addr = INADDR_ANY;
 
-#ifdef _WIN32
-    WSAStartup(MAKEWORD(2, 2), &InitData);
-#endif
 
     accept_socket = static_cast<int>(socket(PF_INET, SOCK_STREAM, 0));
     if (accept_socket == INVALID_SOCKET) {
@@ -1728,9 +1689,6 @@ void Shutdown() {
         accept_socket = INVALID_SOCKET;
     }
 
-#ifdef _WIN32
-    WSACleanup();
-#endif
 
     ResetState();
 

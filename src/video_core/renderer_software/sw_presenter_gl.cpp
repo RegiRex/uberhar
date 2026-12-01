@@ -10,7 +10,7 @@
 
 namespace SwRenderer {
 namespace {
-// CodexAstraLocal: Two constant screen-copy shaders are the only GPU programs.
+// Two constant screen-copy shaders are the only GPU programs.
 // They select no PICA operation and are independent of game/shader-cache state.
 constexpr char VertexSource[] = R"(#version 300 es
 precision highp float;
@@ -70,7 +70,7 @@ SoftwarePresenter::SoftwarePresenter() {
         glUniform1i(glGetUniformLocation(program, "screen_texture"), 0);
         glUseProgram(0);
         glGenTextures(textures.size(), textures.data());
-        // CodexAstraLocal: Initialization runs on the existing shared core
+        // Initialization runs on the existing shared core
         // context. Flush its object creation before the UI uses those objects.
         glFlush();
         if (glGetError() != GL_NO_ERROR) {
@@ -112,7 +112,7 @@ void SoftwarePresenter::Draw(const ScreenInfo& screen, u32 index,
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     const std::array<u32, 2> size{screen.height, screen.width};
-    // CodexAstraLocal: Direct client-memory upload consumes the leased bytes
+    // Direct client-memory upload consumes the leased bytes
     // before return. No PBO, mapped buffer or extra GPU fence owns CPU storage.
     if (dimensions[index] != size) {
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size[0], size[1], 0, GL_RGBA,
@@ -133,7 +133,7 @@ void SoftwarePresenter::Draw(const ScreenInfo& screen, u32 index,
 void SoftwarePresenter::Present(const SoftwareFrame* frame,
                                 const Layout::FramebufferLayout& layout) {
     if (Failed() || layout.width == 0 || layout.height == 0) return;
-    // CodexAstraLocal: All mutable display GL state is set in the current UI
+    // All mutable display GL state is set in the current UI
     // context. No context-local VAO/FBO is transferred from the CPU thread.
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
     glBindVertexArray(0); // GLES has a default vertex array; gl_VertexID needs no attributes.
@@ -158,7 +158,7 @@ void SoftwarePresenter::Present(const SoftwareFrame* frame,
     glActiveTexture(GL_TEXTURE0);
     glBindSampler(0, 0);
     if (frame) {
-        // CodexAstraLocal: Software's mono preset still honors the selected eye.
+        // Software's mono preset still honors the selected eye.
         const u32 eye = Settings::values.mono_render_option.GetValue() ==
             Settings::MonoRenderOption::RightEye ? 1 : 0;
         const auto top = [&](float opacity) {
@@ -185,7 +185,7 @@ void SoftwarePresenter::Present(const SoftwareFrame* frame,
     glUseProgram(0);
     glDisable(GL_BLEND);
     if (const GLenum error = glGetError(); error != GL_NO_ERROR) {
-        // CodexAstraLocal: Latch UI-context errors for the emulation thread's
+        // Latch UI-context errors for the emulation thread's
         // typed terminal boundary; never throw across JNI or switch renderers.
         LOG_CRITICAL(Render_Software, "CPU Software presentation failed: GL error {}", error);
         failed.store(true, std::memory_order_release);

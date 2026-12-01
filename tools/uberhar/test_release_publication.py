@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Run the workflow's publication shell against a recording fake gh.
+"""Run the workflow's publication shell against a recording fake gh.
 
 No GitHub request or publication occurs. This exercises alpha/beta classification,
 draft ordering and the existing version/tag guards; upstream job gates are reviewed
@@ -17,7 +17,7 @@ import textwrap
 
 
 def publication_script(workflow: str) -> str:
-    # CodexAstraLocal: Extract production shell rather than restating its decisions.
+    # Extract production shell rather than restating its decisions.
     # Accept the historical step name too so --source demonstrates its beta failure.
     step = re.search(r"(?m)^      - name: Publish GitHub (?:pre-)?release\s*$", workflow)
     if not step:
@@ -29,7 +29,7 @@ def publication_script(workflow: str) -> str:
     return textwrap.dedent(body.group(1))
 
 
-# CodexAstraLocal: Every gh invocation is intercepted locally, and unknown commands
+# Every gh invocation is intercepted locally, and unknown commands
 # fail. No installed CLI, credentials, sockets or connected device are used.
 FAKE_GH = r'''#!/usr/bin/env python3
 import json
@@ -57,7 +57,7 @@ sys.exit("Unexpected fake gh command")
 
 
 def flag(arguments: list[str], name: str, default=None):
-    # CodexAstraLocal: Inspect the CLI contract, accepting equivalent boolean forms.
+    # Inspect the CLI contract, accepting equivalent boolean forms.
     values = [True if item == name else item.split("=", 1)[1]
               for item in arguments if item == name or item.startswith(name + "=")]
     if not values:
@@ -71,7 +71,7 @@ def flag(arguments: list[str], name: str, default=None):
     raise AssertionError(f"Unexpected boolean {name}: {arguments}")
 
 
-# CodexAstraLocal: Run the extracted publication shell against a fake gh
+# Run the extracted publication shell against a fake gh
 # command, checking call order, exact target and failed-draft containment.
 def run_case(script: str, binary: Path, version: str, prerelease: bool,
              scenario: dict, expected_success: bool) -> None:
@@ -95,7 +95,7 @@ def run_case(script: str, binary: Path, version: str, prerelease: bool,
         )
         assert (result.returncode == 0) == expected_success, (version, scenario, result.stderr)
         calls = [json.loads(line) for line in calls_path.read_text().splitlines()]
-        # CodexAstraLocal: The historical same-version repair mapping is retired.
+        # The historical same-version repair mapping is retired.
         release_tag = version
         assert calls[0] == ["release", "view", release_tag, "--repo", "RegiRex/uberhar"], calls
         if scenario.get("existing"):
@@ -117,7 +117,7 @@ def run_case(script: str, binary: Path, version: str, prerelease: bool,
             f"artifacts/uberhar-{version}-native-symbols.zip",
         ):
             assert asset in create, (asset, create)
-        # CodexAstraLocal: A failed draft/asset creation must never reach publication.
+        # A failed draft/asset creation must never reach publication.
         for operation in calls[2:]:
             assert operation[operation.index("--repo") + 1] == "RegiRex/uberhar", operation
             assert flag(operation, "--prerelease", False) is prerelease, (version, operation)
@@ -128,7 +128,7 @@ def run_case(script: str, binary: Path, version: str, prerelease: bool,
 
 
 def main() -> None:
-    # CodexAstraLocal: The optional source argument permits a failing old-workflow
+    # The optional source argument permits a failing old-workflow
     # control without mutating the working tree or accessing remote refs.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path,

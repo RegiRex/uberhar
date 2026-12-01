@@ -57,7 +57,7 @@ enum class MediaType : u32 {
     SDMC = 1,
     GameCard = 2,
 
-    // CodexAstraLocal: Azahar PR2648 bounds guest media before per-media array access.
+    // Azahar PR2648 bounds guest media before per-media array access.
     // Used for media type checks.
     Count,
 };

@@ -59,7 +59,7 @@ void MasterSemaphoreTimeline::Wait(u64 tick) {
         if (result == vk::Result::eSuccess) {
             break;
         }
-        // CodexAstraLocal: Preserve terminal device failure handling without renderer-specific tracking.
+        // Preserve terminal device failure handling without renderer-specific tracking.
         if (static_cast<int>(result) < 0) {
             throw vk::SystemError{vk::make_error_code(result), "Vulkan timeline wait"};
         }
@@ -105,7 +105,7 @@ void MasterSemaphoreTimeline::SubmitWork(vk::CommandBuffer cmdbuf, vk::Semaphore
     try {
         instance.GetGraphicsQueue().submit(submit_info);
     } catch (vk::DeviceLostError& err) {
-        // CodexAstraLocal: Retain the shared fatal device-loss boundary.
+        // Retain the shared fatal device-loss boundary.
         UNREACHABLE_MSG("Device lost during submit: {}", err.what());
     }
 }
@@ -181,7 +181,7 @@ void MasterSemaphoreFence::WaitThread(std::stop_token token) {
             wait_queue.pop();
         }
 
-        // CodexAstraLocal: Preserve actual fence error reporting after removing the retired incident observer.
+        // Preserve actual fence error reporting after removing the retired incident observer.
         const auto result = device.waitForFences(fence, true, WAIT_TIMEOUT);
         if (result != vk::Result::eSuccess) {
             UNREACHABLE_MSG("Fence wait failed with error {}", vk::to_string(result));

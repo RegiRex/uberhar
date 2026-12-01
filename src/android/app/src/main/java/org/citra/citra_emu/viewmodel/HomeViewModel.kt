@@ -90,7 +90,7 @@ class HomeViewModel : ViewModel() {
 
     var updatePromptShown = false
 
-    // CodexAstraUlt-2: Keep the request cooldown, offered-version deduplication
+    // Keep the request cooldown, offered-version deduplication
     // and pending result across rotation. Warm foreground returns can find a
     // later release without polling during gameplay or background execution.
     private val uberharUpdateSchedule = UberharUpdateSchedule()

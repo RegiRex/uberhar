@@ -62,7 +62,7 @@ Loader::ResultStatus Ticket::DoTitlekeyFixup() {
     return Loader::ResultStatus::Success;
 }
 
-// CodexAstraLocal: Azahar PR2648: reject an out-of-span offset before subtracting or parsing ticket
+// Azahar PR2648: reject an out-of-span offset before subtracting or parsing ticket
 // bytes.
 Loader::ResultStatus Ticket::Load(std::span<const u8> file_data, std::size_t offset) {
     if (offset > file_data.size()) {
@@ -156,7 +156,7 @@ Loader::ResultStatus Ticket::Save(const std::string& file_path) const {
         return Loader::ResultStatus::Error;
     }
 
-    // CodexAstraLocal: Buffered disk errors must fail before staged ticket promotion.
+    // Buffered disk errors must fail before staged ticket promotion.
     return file.Close() ? Loader::ResultStatus::Success : Loader::ResultStatus::Error;
 }
 
@@ -164,7 +164,7 @@ std::optional<std::array<u8, 16>> Ticket::GetTitleKey() const {
     HW::AES::InitKeys();
     std::array<u8, 16> ctr{};
     std::memcpy(ctr.data(), &ticket_body.title_id, sizeof(u64));
-    // CodexAstraLocal: Malformed external tickets must fail instead of throwing from key-slot
+    // Malformed external tickets must fail instead of throwing from key-slot
     // lookup.
     if (ticket_body.common_key_index >= HW::AES::MaxCommonKeySlot) {
         LOG_ERROR(Service_FS, "Invalid common key index {}", ticket_body.common_key_index);
@@ -197,7 +197,7 @@ bool Ticket::IsPersonal() const {
     return ticket_body.console_id == otp.GetDeviceID();
 }
 
-// CodexAstraLocal: Azahar PR2648: use copied identifiers and validate every rights-table span
+// Azahar PR2648: use copied identifiers and validate every rights-table span
 // before access.
 void Ticket::ContentIndex::Initialize() {
     if (!loaded || initialized) {

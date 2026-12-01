@@ -3,7 +3,7 @@
 #include <cassert>
 #include "common/uberhar_mono_guest.h"
 int main() {
-    // CodexAstraLocal: Exhaust all user slider values and independent gates;
+    // Exhaust all user slider values and independent gates;
     // the experiment cannot overwrite real stereo/depth or non-supported modes.
     for (unsigned depth = 0; depth <= 100; ++depth)
         for (int enabled = 0; enabled < 2; ++enabled)

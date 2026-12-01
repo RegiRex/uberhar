@@ -1,6 +1,5 @@
 # Advisory performance tuning
 
-<!-- CodexAstraLocal: Owner-approved integration, corrected November 8 to suggest settings without changing them. -->
 
 The alpha Testing panel's tuning assistant records a bounded comparison and
 identifies promising per-game settings. **It does not change graphics settings,

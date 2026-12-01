@@ -41,7 +41,7 @@ u64 GetModId(u64 program_id) {
  * @param size Size of compressed buffer
  * @return Size of decompressed buffer
  */
-// CodexAstraLocal: Azahar PR2648 rejects truncated LZSS footers before reading their size.
+// Azahar PR2648 rejects truncated LZSS footers before reading their size.
 static std::size_t LZSS_GetDecompressedSize(std::span<const u8> buffer) {
     if (buffer.size() < sizeof(u32)) {
         return buffer.size();
@@ -59,7 +59,7 @@ static std::size_t LZSS_GetDecompressedSize(std::span<const u8> buffer) {
  * @param decompressed_size Size of decompressed buffer
  * @return True on success, otherwise false
  */
-// CodexAstraLocal: Azahar PR2648 validates footer and output bounds before decompression.
+// Azahar PR2648 validates footer and output bounds before decompression.
 static bool LZSS_Decompress(std::span<const u8> compressed, std::span<u8> decompressed) {
     if (compressed.size() < 8 || decompressed.size() < compressed.size()) {
         return false;
@@ -219,7 +219,7 @@ Loader::ResultStatus NCCHContainer::LoadHeader() {
         // This is a NCSD file, open subfile as NCCH
         if (FileUtil::MakeMagic('N', 'C', 'S', 'D') == ncch_header.magic) {
             is_ncsd = true;
-            // CodexAstraLocal: Validate encrypted/unencrypted CCI partition extents before subfile
+            // Validate encrypted/unencrypted CCI partition extents before subfile
             // creation.
             NCSD_Header ncsd_header{};
             if (file->ReadAtBytes(&ncsd_header, sizeof(ncsd_header), 0) != sizeof(ncsd_header) ||
@@ -245,7 +245,7 @@ Loader::ResultStatus NCCHContainer::LoadHeader() {
 
     LOG_DEBUG(Service_FS, "NCCH type: {}", file->GetType().to_string());
 
-    // CodexAstraLocal: Plus permits encrypted headers; key availability is checked by Load.
+    // Plus permits encrypted headers; key availability is checked by Load.
     has_header = true;
     return Loader::ResultStatus::Success;
 }
@@ -265,7 +265,7 @@ Loader::ResultStatus NCCHContainer::Load() {
         if (header_res != Loader::ResultStatus::Success) {
             return header_res;
         }
-        // CodexAstraLocal: Restore Plus NCCH crypto using only the existing supplied key/seed
+        // Restore Plus NCCH crypto using only the existing supplied key/seed
         // stores.
         bool failed_to_decrypt = false;
         if (!ncch_header.no_crypto) {
@@ -349,7 +349,7 @@ Loader::ResultStatus NCCHContainer::Load() {
                     secondary_key = GetNormalKey(KeySlotID::NCCHSecure4);
                     break;
                 default:
-                    // CodexAstraLocal: Unknown crypto methods must not use a zero or stale key.
+                    // Unknown crypto methods must not use a zero or stale key.
                     LOG_ERROR(Service_FS, "Unsupported NCCH secondary key slot {}",
                               ncch_header.secondary_key_slot);
                     failed_to_decrypt = true;
@@ -357,7 +357,7 @@ Loader::ResultStatus NCCHContainer::Load() {
                 }
             }
 
-            // CodexAstraLocal: Preserve upstream version-specific section counters and attribution.
+            // Preserve upstream version-specific section counters and attribution.
             // Find CTR for each section
             // Written with reference to
             // https://github.com/d0k3/GodMode9/blob/99af6a73be48fa7872649aaa7456136da0df7938/arm9/source/game/ncch.c#L34-L52
@@ -387,7 +387,7 @@ Loader::ResultStatus NCCHContainer::Load() {
                     };
                 };
                 auto offset_exheader = u32ToBEArray(0x200); // exheader offset
-                // CodexAstraLocal: Version 1 encodes 32-bit byte offsets; reject rather than wrap
+                // Version 1 encodes 32-bit byte offsets; reject rather than wrap
                 // them.
                 const u64 exefs_bytes = static_cast<u64>(ncch_header.exefs_offset) * kBlockSize;
                 const u64 romfs_bytes = static_cast<u64>(ncch_header.romfs_offset) * kBlockSize;
@@ -431,7 +431,7 @@ Loader::ResultStatus NCCHContainer::Load() {
                 return Loader::ResultStatus::Error;
             }
 
-            // CodexAstraLocal: Retain Plus tolerance for already-decrypted merged dumps.
+            // Retain Plus tolerance for already-decrypted merged dumps.
             if (is_encrypted) {
                 // This ID check is masked to low 32-bit as a toleration to ill-formed ROM created
                 // by merging games and its updates.
@@ -510,7 +510,7 @@ Loader::ResultStatus NCCHContainer::Load() {
         }
 
         // DLC can have an ExeFS and a RomFS but no extended header
-        // CodexAstraLocal: DLC/system NCCH can omit exheaders; still fail closed before sections.
+        // DLC/system NCCH can omit exheaders; still fail closed before sections.
         if (is_encrypted && failed_to_decrypt) {
             LOG_ERROR(Service_FS, "NCCH decryption material unavailable for program {:016X}",
                       ncch_header.program_id);
@@ -518,7 +518,7 @@ Loader::ResultStatus NCCHContainer::Load() {
         }
 
         if (ncch_header.exefs_size) {
-            // CodexAstraLocal: Widen media-block arithmetic and validate before reading decrypted
+            // Widen media-block arithmetic and validate before reading decrypted
             // metadata.
             const u64 exefs_offset = static_cast<u64>(ncch_header.exefs_offset) * block_size;
             const u64 exefs_size = static_cast<u64>(ncch_header.exefs_size) * block_size;
@@ -537,7 +537,7 @@ Loader::ResultStatus NCCHContainer::Load() {
                 sizeof(ExeFs_Header))
                 return Loader::ResultStatus::Error;
 
-            // CodexAstraLocal: ExeFS metadata uses the primary NCCH key.
+            // ExeFS metadata uses the primary NCCH key.
             if (is_encrypted) {
                 CryptoPP::byte* data = reinterpret_cast<CryptoPP::byte*>(&exefs_header);
                 CryptoPP::CTR_Mode<CryptoPP::AES>::Decryption(primary_key.data(),
@@ -631,7 +631,7 @@ Loader::ResultStatus NCCHContainer::LoadSectionExeFS(const char* name, std::vect
     // instead of the ExeFS.
     if (std::strcmp(name, "logo") == 0) {
         if (ncch_header.logo_region_offset && ncch_header.logo_region_size) {
-            // CodexAstraLocal: Malformed media-unit fields must not wrap or allocate beyond the
+            // Malformed media-unit fields must not wrap or allocate beyond the
             // file.
             const u64 logo_offset = static_cast<u64>(ncch_header.logo_region_offset) * block_size;
             const u64 logo_size = static_cast<u64>(ncch_header.logo_region_size) * block_size;
@@ -661,7 +661,7 @@ Loader::ResultStatus NCCHContainer::LoadSectionExeFS(const char* name, std::vect
     for (unsigned section_number = 0; section_number < kMaxSections; section_number++) {
         const auto& section = exefs_header.section[section_number];
 
-        // CodexAstraLocal: Decrypted section names are fixed-width bytes, not trusted C strings.
+        // Decrypted section names are fixed-width bytes, not trusted C strings.
         const std::string_view section_name(section.name,
             std::find(std::begin(section.name), std::end(section.name), '\0') - std::begin(section.name));
         // Load the specified section...
@@ -669,7 +669,7 @@ Loader::ResultStatus NCCHContainer::LoadSectionExeFS(const char* name, std::vect
             LOG_DEBUG(Service_FS, "{} - offset: 0x{:08X}, size: 0x{:08X}, name: {}", section_number,
                       section.offset, section.size, section_name);
 
-            // CodexAstraLocal: Bound section allocations to the container and maximum 3DS memory
+            // Bound section allocations to the container and maximum 3DS memory
             // size.
             const u64 section_offset = static_cast<u64>(section.offset) +
                                        (is_proto ? 0 : sizeof(ExeFs_Header));
@@ -682,7 +682,7 @@ Loader::ResultStatus NCCHContainer::LoadSectionExeFS(const char* name, std::vect
             }
             exefs_file->Seek(section_offset, SEEK_SET);
 
-            // CodexAstraLocal: Icon/banner use primary crypto; executable/data use secondary
+            // Icon/banner use primary crypto; executable/data use secondary
             // crypto.
             std::array<u8, 16> key;
             if (section_name == "icon" || section_name == "banner") {
@@ -702,13 +702,13 @@ Loader::ResultStatus NCCHContainer::LoadSectionExeFS(const char* name, std::vect
                     temp_buffer.size())
                     return Loader::ResultStatus::Error;
 
-                // CodexAstraLocal: Decrypt before LZSS decoding, with the section-relative counter.
+                // Decrypt before LZSS decoding, with the section-relative counter.
                 if (is_encrypted) {
                     dec.ProcessData(temp_buffer.data(), temp_buffer.data(), section.size);
                 }
 
                 // Decompress .code section...
-                // CodexAstraLocal: A wrong key/malformed footer cannot request multi-gigabyte
+                // A wrong key/malformed footer cannot request multi-gigabyte
                 // output.
                 const auto decompressed_size = LZSS_GetDecompressedSize(temp_buffer);
                 if (decompressed_size > 256 * 1024 * 1024) {
@@ -847,7 +847,7 @@ Loader::ResultStatus NCCHContainer::ReadRomFS(std::shared_ptr<RomFSReader>& romf
     if (!file || !file->IsOpen())
         return Loader::ResultStatus::Error;
 
-    // CodexAstraLocal: Validate the IVFC prefix before subtraction and widen media-unit arithmetic.
+    // Validate the IVFC prefix before subtraction and widen media-unit arithmetic.
     const u64 region_offset = static_cast<u64>(ncch_header.romfs_offset) * block_size;
     const u64 region_size = static_cast<u64>(ncch_header.romfs_size) * block_size;
     if (region_size < 0x1000 || region_offset > file->GetSize() ||
@@ -867,7 +867,7 @@ Loader::ResultStatus NCCHContainer::ReadRomFS(std::shared_ptr<RomFSReader>& romf
     if (!romfs_file_inner->IsOpen())
         return Loader::ResultStatus::Error;
 
-    // CodexAstraLocal: RomFS exposes data after its 0x1000-byte crypto header; keep that CTR bias.
+    // RomFS exposes data after its 0x1000-byte crypto header; keep that CTR bias.
     std::shared_ptr<RomFSReader> direct_romfs;
     if (is_encrypted) {
         direct_romfs = std::make_shared<DirectRomFSReader>(

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Bounded actual-SPIR-V/TEV pruning and immutable policy gate.
+"""Bounded actual-SPIR-V/TEV pruning and immutable policy gate.
 
 Execute the original/pruned instruction emitters for 384 synthetic TEV states,
 then validate 12 paired production modules. This does not execute a GPU or claim
@@ -44,7 +44,7 @@ def main():
         pins[module] = actual
     validator = str(args.spirv_val or shutil.which('spirv-val') or '')
     if not validator or not Path(validator).is_file(): raise RuntimeError('Explicit SPIR-V validator required')
-    proof = {'author': 'CodexAstraLocal', 'status': 'running', 'dependency_pins': pins, 'commands': [],
+    proof = {'author': 'Uberhar', 'status': 'running', 'dependency_pins': pins, 'commands': [],
         'source_sha256': {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in [
             cpp, cpp.with_suffix('.h'), config, disk, fixture, Path(__file__).resolve(),
             root/'src/video_core/pica/uberhar_tev_liveness.h', root/'src/video_core/shader/generator/profile.h',

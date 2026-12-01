@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Compile actual changed ring/lease methods with controlled device and tick seams."""
+"""Compile actual changed ring/lease methods with controlled device and tick seams."""
 from pathlib import Path
 import argparse, hashlib, json, os, shutil, subprocess, tempfile
 ROOT=Path(__file__).resolve().parents[2]
@@ -9,7 +9,7 @@ parser.add_argument('--output', type=Path, default=ROOT/'build/uberhar-probe/def
 args=parser.parse_args()
 args.output.mkdir(parents=True, exist_ok=True)
 HERE=Path(tempfile.mkdtemp(prefix='run-', dir=args.output.resolve()))
-# CodexAstraLocal: Copy the exact public header so every defect runs against the
+# Copy the exact public header so every defect runs against the
 # same declaration; all generated methods and compiler outputs stay in this run.
 relative=Path('video_core/renderer_vulkan/vk_stream_buffer')
 source_path=args.source_root/relative.with_suffix('.cpp')
@@ -18,7 +18,7 @@ header=HERE/'source'/relative.with_suffix('.h')
 header.parent.mkdir(parents=True)
 shutil.copyfile(header_path, header)
 source=source_path.read_text()
-# CodexAstraLocal: Extract complete brace-balanced production definitions. The
+# Extract complete brace-balanced production definitions. The
 # fake device observes lifetime and visibility calls, not a second ring algorithm.
 def definition(start):
     i=source.index(start); begin=source.index('{',i); depth=1;j=begin+1
@@ -37,7 +37,7 @@ methods=['class StreamBuffer::Allocation final',
 'void StreamBuffer::ReserveWatches(',
 'void StreamBuffer::WaitPendingOperations(']
 stub=HERE/'stub/video_core/renderer_vulkan';stub.mkdir(parents=True,exist_ok=True)
-(stub/'vk_common.h').write_text(r'''// CodexAstraLocal: Fake Vulkan calls count lifetime/cache operations; no device access.
+(stub/'vk_common.h').write_text(r'''// Fake Vulkan calls count lifetime/cache operations; no device access.
 #pragma once
 #include <cstdint>
 #include <vector>
@@ -55,7 +55,7 @@ void flushMappedMemoryRanges(MappedMemoryRange) const{++flushes;}
 void invalidateMappedMemoryRanges(MappedMemoryRange) const{++invalidates;}};
 }
 ''')
-preamble=r'''// CodexAstraLocal: Controlled tick and allocation seams execute actual StreamBuffer methods.
+preamble=r'''// Controlled tick and allocation seams execute actual StreamBuffer methods.
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -88,7 +88,7 @@ u64 NonCoherentAtomSize()const{return 16;}void RecordRawStreamFree(u64 n)const{f
 class Scheduler {public:u64 tick=1;std::vector<u64> waits;std::function<void(u64)> on_wait;
 u64 CurrentTick()const{return tick;}void Wait(u64 t){waits.push_back(t);if(on_wait)on_wait(t);}};
 '''
-# CodexAstraLocal: Backing storage belongs to this fixture. Actual shared
+# Backing storage belongs to this fixture. Actual shared
 # Allocation destruction must still issue exactly one unmap/destroy/free.
 construct=r'''
 StreamBuffer::StreamBuffer(const Instance& i,Scheduler& s,vk::BufferUsageFlags u,u64 n,BufferType t)
@@ -99,7 +99,7 @@ ReserveWatches(current_watches,8);ReserveWatches(previous_watches,8);}
 StreamBuffer::~StreamBuffer(){DestroyBuffers();}
 }
 int main(){using namespace Vulkan;
-// CodexAstraLocal: Exact numbered semantic failures distinguish each defect
+// Exact numbered semantic failures distinguish each defect
 // from a crash, timeout, compiler error or earlier unrelated failure.
 int checks=0;auto check=[&](bool b){if(!b){std::cerr<<"check "<<checks+1<<" failed\n";std::exit(23);}++checks;};
 std::array<u8,16> input;input.fill(0x5a);
@@ -117,11 +117,11 @@ check(upload->Publish(input));check(!upload->Publish(input));
 auto moved=std::move(*upload);check(!upload->Publish(input));check(upload->Handle()==0);
 check(!moved.Publish(input));check(std::equal(input.begin(),input.end(),raw));
 check(vk::Device::flushes==0&&vk::Device::invalidates==0);
-// CodexAstraLocal: Reservation crossing a final bind submit uses the new tick.
+// Reservation crossing a final bind submit uses the new tick.
 s.tick=43;auto second=b->MapDeferredUpload(16,1);s.tick=44;
 auto second_upload=b->CommitDeferredUpload(*second);check(bool(second_upload));
 check(b->current_watches[1].tick==44);
-// CodexAstraLocal: A real host thread waits a held publication at ring wrap.
+// A real host thread waits a held publication at ring wrap.
 std::mutex mutex;std::condition_variable cv;bool entered=false,ready=false;
 s.on_wait=[&](u64 t){check(t==42);std::unique_lock lock(mutex);entered=true;cv.notify_all();
 cv.wait(lock,[&]{return ready;});};
@@ -131,14 +131,14 @@ std::thread owner([&]{b->Map(16,1);mapped_again=true;});
 check(!mapped_again.load());
 {std::lock_guard lock(mutex);ready=true;}cv.notify_all();owner.join();check(mapped_again.load());
 check(s.waits==std::vector<u64>{42});
-// CodexAstraLocal: Unsupported policies must refuse without cursor changes.
+// Unsupported policies must refuse without cursor changes.
 b->is_coherent=false;const auto offset=b->offset;
 check(!b->MapDeferredUpload(8,1));check(b->offset==offset);b->is_coherent=true;
 b->type=BufferType::Download;check(!b->MapDeferredUpload(8,1));b->type=BufferType::Stream;
 check(!b->MapDeferredUpload(0,1));check(!b->MapDeferredUpload(33,1));
 b->mapping_generation=std::numeric_limits<u64>::max()-1;
 check(!b->MapDeferredUpload(8,1));check(!b->CanDeferUpload());
-// CodexAstraLocal: Canceling captures releases leases without publishing. CPU
+// Canceling captures releases leases without publishing. CPU
 // tasks own their separate output; there is no asynchronous write to this mapping.
 b.reset();check(i.freed==0);second_upload.reset();check(i.freed==0);
 {auto last=std::move(moved);check(last.Handle()==1);}check(i.freed==32);
@@ -149,7 +149,7 @@ std::cout<<"checks="<<checks<<" PASS\n";
 '''
 fixture=preamble+'\n'.join(map(definition,methods))+construct
 (HERE/'fixture.cpp').write_text(fixture)
-# CodexAstraLocal: Require the candidate and deliberately incorrect generations,
+# Require the candidate and deliberately incorrect generations,
 # retirement ticks and duplicate publication to produce distinct checked outcomes.
 def run_case(label, text, positive, failure_check=None):
     case=HERE/label; case.mkdir()
@@ -184,10 +184,10 @@ for label, old, new, failure_check in [
     ('duplicate-publication', '!owner || published || source.size() != size',
      '!owner || source.size() != size', 10)]:
     results.append(run_case(label, changed(old, new), False, failure_check))
-# CodexAstraLocal: Preserve exact source/header identities with the finite control
+# Preserve exact source/header identities with the finite control
 # results. Fake Vulkan calls establish CPU ownership/order, not GPU execution.
 (HERE/'provenance.json').write_text(json.dumps({
-    'author':'CodexAstraLocal', 'methods':methods,
+    'author':'Uberhar', 'methods':methods,
     'inputs':{str(path):hashlib.sha256(path.read_bytes()).hexdigest()
               for path in (source_path, header_path, Path(__file__))},
     'results':results,

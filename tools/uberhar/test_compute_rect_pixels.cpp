@@ -1,4 +1,4 @@
-// CodexAstraLocal: Synthetic original-vertex proof uses original CPU vertices,
+// Synthetic original-vertex proof uses original CPU vertices,
 // actual conversion/layout, production packet admission and generated shaders.
 #include <array>
 #include <algorithm>
@@ -54,7 +54,7 @@ template<class T> void Binary(const std::filesystem::path& p,const T& value) {
 static_assert(sizeof(HV)==88 && offsetof(HV,position)==0 && offsetof(HV,color)==16);
 static_assert(sizeof(Vulkan::ComputeRectPacket)==32);
 
-// CodexAstraLocal: Power-of-two viewport extents make these baseline coordinates
+// Power-of-two viewport extents make these baseline coordinates
 // exact binary32 values; the graphics reference still consumes original bytes.
 Pica::OutputVertex Vertex(int x,int y,const std::array<int,4>& viewport,bool flip,
                           const std::array<unsigned,4>& rgba) {
@@ -72,7 +72,7 @@ Pica::OutputVertex Vertex(int x,int y,const std::array<int,4>& viewport,bool fli
 
 #include <limits>
 
-// CodexAstraLocal: Exhaust the finite supported grid and important unsafe values
+// Exhaust the finite supported grid and important unsafe values
 // before creating pixels; these checks exercise the production grid predicate.
 unsigned CheckGrid() {
     unsigned checks = 0;
@@ -107,7 +107,7 @@ int main(int argc, char** argv) {
     profile.has_logic_op = true;
     profile.has_custom_border_color = false;
     UserConfig user{};
-    J report{{"author", "CodexAstraLocal"}, {"target", {67, 43}},
+    J report{{"author", "Uberhar"}, {"target", {67, 43}},
              {"grid_checks", CheckGrid()}, {"production_mutated", false}};
     VideoCore::RasterizerAccelerated layout;
     layout.MakeSoftwareVertexLayout();
@@ -122,7 +122,7 @@ int main(int argc, char** argv) {
         std::ofstream(out / (clip ? "trivial-clip.vert" : "trivial.vert"))
             << "#version 450\n#define VULKAN 1\n" << GLSL::GenerateTrivialVertexShader(clip, true);
 
-    // CodexAstraLocal: All fifteen nonzero masks cross six finite replacement
+    // All fifteen nonzero masks cross six finite replacement
     // proofs. Unsupported controls retain the original state/vertices for review.
     unsigned old_accepts = 0, new_accepts = 0, rejected = 0;
     for (unsigned id = 0; id < 114; ++id) {
@@ -164,7 +164,7 @@ int main(int argc, char** argv) {
         regs.texturing.tev_stage1 = regs.texturing.tev_stage2 = regs.texturing.tev_stage3 =
             regs.texturing.tev_stage4 = regs.texturing.tev_stage5 = stage;
         if (mode == 4 || mode == 5) {
-            // CodexAstraLocal: A later supported constant replaces an unknown
+            // A later supported constant replaces an unknown
             // earlier primary alpha; later Previous stages preserve that endpoint.
             auto& override_stage = mode == 4 ? regs.texturing.tev_stage2 : regs.texturing.tev_stage4;
             override_stage.alpha_source1.Assign(T::Source::Constant);
@@ -215,7 +215,7 @@ int main(int argc, char** argv) {
         default: break;
         }
         const auto vertices = std::span<const HV>{cpu.vertex_batch};
-        // CodexAstraLocal: Native keeps the inherited state gate, including
+        // Native keeps the inherited state gate, including
         // zero additional endpoint scans for unsupported raw states.
         const auto native_state = Vulkan::PrepareComputeRectState(regs, vertices, false);
         Check(bool(native_state) == (Vulkan::ComputeRectStateRejections(regs) == 0),

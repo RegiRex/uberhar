@@ -7,15 +7,12 @@
 #include <string_view>
 #include <cstdint>
 #include "common/logging/filter.h"
-#ifdef HAVE_LIBRETRO
-#include "libretro.h"
-#endif
 
 namespace Common::FrameTelemetry { struct Record; }
 namespace Common::Log {
 
 struct FrameTelemetryStatus;
-// CodexAstraLocal: Bounded required telemetry uses a separate, cap-independent
+// Bounded required telemetry uses a separate, cap-independent
 // sink on the existing worker. False means explicit delivery failure, not a wait.
 bool SubmitFrameTelemetry(const Common::FrameTelemetry::Record& record);
 FrameTelemetryStatus GetFrameTelemetryStatus();
@@ -23,18 +20,15 @@ FrameTelemetryStatus GetFrameTelemetryStatus();
 class Filter;
 
 /// Initializes the logging system. This should be the first thing called in main.
-// AstraEH: Failed incident preservation can suppress rotation and keep append-only evidence.
+// Failed incident preservation can suppress rotation and keep append-only evidence.
 void Initialize(std::string_view log_file = "", bool rotate = true);
 
-// AstraEH: Surface the primary writer's open/write/flush/size-limit failures.
+// Surface the primary writer's open/write/flush/size-limit failures.
 bool FileHealthy();
-#ifdef HAVE_LIBRETRO
-void LibRetroStart(retro_log_printf_t callback);
-#endif
 
 void Start();
 
-// AstraEH: Flush earlier queued entries before exporting a log. Call off the UI/log thread.
+// Flush earlier queued entries before exporting a log. Call off the UI/log thread.
 // Returns false if the queue is full, logging is uninitialized, or the barrier times out.
 bool Flush();
 

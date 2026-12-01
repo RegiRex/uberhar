@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Verify real draw binding/FIFO semantics with profiler off/on.
+"""Verify real draw binding/FIFO semantics with profiler off/on.
 
 This synthetic host regression uses real JIT/interpreter/transport/assembly and
 extracted PicaCore binding/diagnostic call sites. File-provider/renderer behavior,
@@ -32,11 +32,11 @@ def main():
         proposed = source_root / name
         return proposed if proposed.exists() else repo / name
 
-    # CodexAstraLocal: Suppress only compile diagnostics settings; no shader or
+    # Suppress only compile diagnostics settings; no shader or
     # factory code is modeled. The test explicitly selects real engine types.
     stubs = target / 'stubs/common'
     stubs.mkdir(parents=True, exist_ok=True)
-    (stubs / 'settings.h').write_text('''// CodexAstraLocal: Standalone logging policy only.
+    (stubs / 'settings.h').write_text('''// Standalone logging policy only.
 #pragma once
 namespace Settings {
 enum class UberharTestMode { Custom };
@@ -61,7 +61,7 @@ inline struct {Setting uberhar_test_mode;} values;
         'src/video_core/shader/shader.cpp', 'src/video_core/shader/shader_jit.cpp',
         'src/video_core/shader/shader_interpreter.cpp',
         'src/video_core/shader/shader_jit_x64_compiler.cpp')]
-    provenance = {'author': 'CodexAstraLocal', 'scope': __doc__, 'source_sha256': {
+    provenance = {'author': 'Uberhar', 'scope': __doc__, 'source_sha256': {
         str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in sources},
         'pica_source_sha256': hashlib.sha256(source('src/video_core/pica/pica_core.cpp').read_bytes()).hexdigest(),
         'driver_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(), 'variants': []}

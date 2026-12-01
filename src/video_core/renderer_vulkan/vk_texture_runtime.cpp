@@ -249,7 +249,7 @@ void Handle::Create(u32 width, u32 height, u32 levels, TextureType type, vk::For
 void Handle::Destroy() {
     const auto device = instance.GetDevice();
 
-    // CodexAstraLocal: Invalidate exact descriptor reuse before handles can be
+    // Invalidate exact descriptor reuse before handles can be
     // recycled. Empty moved-from handles do not invalidate useful reuse.
     if (std::any_of(image_views.begin(), image_views.end(), [](auto view) { return bool(view); }))
         instance.RetireImageDescriptors();
@@ -349,7 +349,7 @@ bool TextureRuntime::Reinterpret(Surface& source, Surface& dest,
 }
 
 bool TextureRuntime::ClearTexture(Surface& surface, const VideoCore::TextureClear& clear) {
-    // CodexAstraUlt-2 TEST-ONLY LOG: A clear can end a pass without itself
+    // TEST-ONLY LOG: A clear can end a pass without itself
     // starting one; remove this reason tag after pass qualification.
     renderpass_cache.EndRendering(PassEndReason::Clear);
 
@@ -497,7 +497,7 @@ void TextureRuntime::ClearTextureWithRenderpass(Surface& surface,
         cmdbuf.pipelineBarrier(pipeline_flags, params.pipeline_flags,
                                vk::DependencyFlagBits::eByRegion, {}, {}, post_barrier);
     });
-    // CodexAstraUlt-2 TEST-ONLY LOG: This partial-clear fallback queues a full
+    // TEST-ONLY LOG: This partial-clear fallback queues a full
     // begin/end pair outside RenderManager; remove after pass qualification.
     // Render-area pixels are extent accounting, not measured memory traffic.
     renderpass_cache.RecordPassBegin(PassCounters::Kind::Clear,
@@ -507,7 +507,7 @@ void TextureRuntime::ClearTextureWithRenderpass(Surface& surface,
 
 bool TextureRuntime::CopyTextures(Surface& source, Surface& dest,
                                   std::span<const VideoCore::TextureCopy> copies) {
-    // CodexAstraUlt-2 TEST-ONLY LOG: Preserve the copy's existing boundary and
+    // TEST-ONLY LOG: Preserve the copy's existing boundary and
     // classify its cause; remove after pass qualification.
     renderpass_cache.EndRendering(PassEndReason::Transfer);
 
@@ -617,7 +617,7 @@ bool TextureRuntime::BlitTextures(Surface& source, Surface& dest,
         return blit_helper.BlitDepthStencil(source, dest, blit);
     }
 
-    // CodexAstraUlt-2 TEST-ONLY LOG: Transfer blits differ from utility graphics
+    // TEST-ONLY LOG: Transfer blits differ from utility graphics
     // passes; remove this cause tag after pass qualification.
     renderpass_cache.EndRendering(PassEndReason::Transfer);
 
@@ -727,7 +727,7 @@ void TextureRuntime::GenerateMipmaps(Surface& surface) {
         return;
     }
 
-    // CodexAstraUlt-2 TEST-ONLY LOG: Mipmap transfers retain their real pass
+    // TEST-ONLY LOG: Mipmap transfers retain their real pass
     // boundary; remove the tag after pass qualification.
     renderpass_cache.EndRendering(PassEndReason::Transfer);
 
@@ -884,7 +884,7 @@ Surface::Surface(TextureRuntime& runtime_, const VideoCore::SurfaceBase& surface
 
 void Surface::Upload(const VideoCore::BufferTextureCopy& upload,
                      const VideoCore::StagingData& staging) {
-    // CodexAstraUlt-2 TEST-ONLY LOG: Attribute uploads without adding a split;
+    // TEST-ONLY LOG: Attribute uploads without adding a split;
     // remove this tag after pass qualification.
     runtime.renderpass_cache.EndRendering(PassEndReason::Transfer);
 
@@ -1048,14 +1048,14 @@ void Surface::UploadCustom(const VideoCore::Material* material, u32 level) {
 
 void Surface::Download(const VideoCore::BufferTextureCopy& download,
                        const VideoCore::StagingData& staging) {
-    // CodexAstraUlt-2: Synchronization may report a terminal shader failure. Keep
+    // Synchronization may report a terminal shader failure. Keep
     // it outside noexcept cleanup so the frontend can stop before reading stale data.
     const auto finish_download = [&] {
         scheduler.Finish();
         runtime.download_buffer.Commit(staging.size);
     };
 
-    // CodexAstraUlt-2 TEST-ONLY LOG: Separate the existing download boundary
+    // TEST-ONLY LOG: Separate the existing download boundary
     // from feedback copies; remove this tag after pass qualification.
     runtime.renderpass_cache.EndRendering(PassEndReason::Transfer);
 
@@ -1228,14 +1228,14 @@ vk::ImageView Surface::CopyImageView() noexcept {
         if (texture_type == VideoCore::TextureType::CubeMap) {
             flags |= vk::ImageCreateFlagBits::eCubeCompatible;
         }
-        // CodexAstraLocal: Graphics feedback needs only the sampled copy's original
+        // Graphics feedback needs only the sampled copy's original
         // format; omit the format-list extension without mutable-format views.
         copy_handle.Create(GetScaledWidth(), GetScaledHeight(), levels, texture_type, traits.native,
                            traits.usage, flags, traits.aspect, false);
         copy_layout = vk::ImageLayout::eUndefined;
     }
 
-    // CodexAstraLocal TEST-ONLY LOG: Count the existing feedback copy boundary;
+    // TEST-ONLY LOG: Count the existing feedback copy boundary;
     // remove this reason tag with pass-cost diagnostics, retaining EndRendering.
     runtime.renderpass_cache.EndRendering(PassEndReason::Feedback);
 
@@ -1248,7 +1248,7 @@ vk::ImageView Surface::CopyImageView() noexcept {
 
     scheduler.Record([params, copy_layout, levels = this->levels, width = GetScaledWidth(),
                       height = GetScaledHeight()](vk::CommandBuffer cmdbuf) {
-        // CodexAstraLocal: Preserve the original graphics feedback barriers and
+        // Preserve the original graphics feedback barriers and
         // sampled-color access after independent compute feedback retirement.
         const auto stages = params.pipeline_flags;
         const vk::AccessFlags source_access = vk::AccessFlagBits::eColorAttachmentWrite;
@@ -1300,7 +1300,7 @@ vk::ImageView Surface::CopyImageView() noexcept {
 
         boost::container::small_vector<vk::ImageCopy, 3> image_copies;
         for (u32 level = 0; level < levels; level++) {
-            // CodexAstraLocal: Preserve supported graphics color feedback copy coverage.
+            // Preserve supported graphics color feedback copy coverage.
             image_copies.push_back(vk::ImageCopy{
                 .srcSubresource{
                     .aspectMask = vk::ImageAspectFlagBits::eColor,
@@ -1555,7 +1555,7 @@ Framebuffer::Framebuffer(TextureRuntime& runtime, const VideoCore::FramebufferPa
 }
 
 Framebuffer::~Framebuffer() {
-    // CodexAstraLocal: Normal framebuffer views are borrowed from Handle. Only
+    // Normal framebuffer views are borrowed from Handle. Only
     // independently owned future views require a separate retirement event.
     RetireOwnedViews();
     if (framebuffer) {
@@ -1564,7 +1564,7 @@ Framebuffer::~Framebuffer() {
 }
 
 void Framebuffer::RetireOwnedViews() {
-    // CodexAstraLocal: Also used before move replacement of unique view owners.
+    // Also used before move replacement of unique view owners.
     if (!framebuffer_views.empty())
         instance.RetireImageDescriptors();
 }
@@ -1622,7 +1622,7 @@ Sampler::Sampler(TextureRuntime& runtime, const VideoCore::SamplerParams& params
     sampler = instance.GetDevice().createSamplerUnique(sampler_info);
 }
 
-// CodexAstraLocal: Moves transfer ownership without retirement; replacement
+// Moves transfer ownership without retirement; replacement
 // retires the overwritten sampler before its numeric handle can be recycled.
 Sampler::Sampler(Sampler&& other) noexcept
     : descriptor_instance{std::exchange(other.descriptor_instance, nullptr)},
@@ -1639,7 +1639,7 @@ Sampler& Sampler::operator=(Sampler&& other) noexcept {
 }
 
 Sampler::~Sampler() {
-    // CodexAstraLocal: Ignore moved-from owners; retire before UniqueSampler frees.
+    // Ignore moved-from owners; retire before UniqueSampler frees.
     if (sampler)
         descriptor_instance->RetireImageDescriptors();
 }
@@ -1666,7 +1666,7 @@ DebugScope::~DebugScope() {
     try {
         scheduler.Record([](vk::CommandBuffer cmdbuf) { cmdbuf.endDebugUtilsLabelEXT(); });
     } catch (const VideoCore::ShaderRecoveryError&) {
-        // CodexAstraUlt-2: A canceled command stream needs no closing GPU label.
+        // A canceled command stream needs no closing GPU label.
         // Preserve its latched error for producer code; cleanup must not terminate.
     }
 }

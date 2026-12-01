@@ -75,11 +75,7 @@ static std::string GetVertexInterfaceDeclaration(bool is_output, bool use_clip_p
         out += "out gl_PerVertex {\n";
         // Apple Silicon GPU drivers optimize more aggressively, which can create
         // too much variance and cause visual artifacting in games like Pokemon.
-#ifdef __APPLE__
-        out += "    invariant vec4 gl_Position;\n";
-#else
         out += "    vec4 gl_Position;\n";
-#endif
         if (use_clip_planes) {
             out += "    float gl_ClipDistance[2];\n";
         }
@@ -181,7 +177,7 @@ std::string GenerateVertexShader(const ShaderSetup& setup, const PicaVSConfig& c
 
     auto program_source =
         DecompileProgram(setup.GetProgramCode(), setup.GetSwizzleData(), config.state.main_offset,
-                         // CodexAstraLocal: Keep JIT reduction policy explicit in generated source.
+                         // Keep JIT reduction policy explicit in generated source.
                          get_input_reg, get_output_reg, extra.sanitize_mul, extra.precise_jit_dot);
 
     if (program_source.empty()) {
@@ -284,7 +280,7 @@ std::string GenerateVertexShader(const ShaderSetup& setup, const PicaVSConfig& c
     for (std::size_t i = 0; i < used_regs.size(); ++i) {
         if (used_regs[i]) {
             out += fmt::format("vs_in_reg{0} = vec4(vs_in_typed_reg{0});\n", i);
-            // CodexAstraUlt: Replace inherited W=0 for emulated three-component
+            // Replace inherited W=0 for emulated three-component
             // fetches with the CPU loader's W=1 before the guest program executes.
             // The source-derived shader cache version invalidates old compiled code.
             if (True(extra.load_flags[i] & AttribLoadFlags::PadWOne)) {

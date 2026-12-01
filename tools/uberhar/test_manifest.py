@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AstraEH: Regression cases for installation flags and cross-app manifest conflicts."""
+"""Regression cases for installation flags and cross-app manifest conflicts."""
 
 import unittest
 import xml.etree.ElementTree as ET
@@ -31,7 +31,7 @@ class ManifestValidationTest(unittest.TestCase):
     def test_standalone_release_is_accepted(self):
         self.assertEqual(validate(self.root, "0.0.2"), [])
 
-    # CodexAstraLocal: Current packaging requires profiling without allowing a
+    # Current packaging requires profiling without allowing a
     # debuggable build; historical manifests still use the original contract.
     def test_requested_shell_profiling_requires_enabled_merged_flag(self):
         with self.assertRaisesRegex(ValueError, "shell profiling"):
@@ -39,7 +39,7 @@ class ManifestValidationTest(unittest.TestCase):
         profile = ET.SubElement(self.app, "profileable", {ANDROID + "shell": "true"})
         self.assertEqual(validate(self.root, "0.0.2", require_shell_profiling=True), [])
         for field in ["shell", "enabled"]:
-            # CodexAstraLocal: Reject unresolved/resource values as well as
+            # Reject unresolved/resource values as well as
             # explicit false; exercise both known-true decoded spellings.
             for value in ["false", "0", "", "unknown", "@bool/profile_enabled"]:
                 with self.subTest(field=field, value=value):
@@ -49,7 +49,7 @@ class ManifestValidationTest(unittest.TestCase):
             for value in ["true", "1"]:
                 profile.set(ANDROID + field, value)
                 self.assertEqual(validate(self.root, "0.0.2", require_shell_profiling=True), [])
-        # CodexAstraLocal: Conflicting duplicate declarations must not pass by
+        # Conflicting duplicate declarations must not pass by
         # selecting the first flag, even when both individual flags are true.
         duplicate = ET.SubElement(self.app, "profileable", {ANDROID + "shell": "true"})
         with self.assertRaisesRegex(ValueError, "shell profiling"):
@@ -84,7 +84,7 @@ class ManifestValidationTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "permissions"):
             validate(self.root, "0.0.2")
 
-    # AstraEH: A broken export provider must fail before an APK can be published.
+    # A broken export provider must fail before an APK can be published.
     def test_log_provider_must_be_private_and_grant_selected_uris(self):
         provider = self.app.find("provider")
         for field, value in [("exported", "true"), ("grantUriPermissions", "false")]:

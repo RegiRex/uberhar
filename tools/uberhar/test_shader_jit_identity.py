@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Bind exact compiled JIT source identity under real hash collisions."""
+"""Bind exact compiled JIT source identity under real hash collisions."""
 import argparse
 import hashlib
 import json
@@ -32,11 +32,11 @@ def main():
               root / 'src/video_core/pica/shader_setup.h', root / 'src/video_core/pica/uberhar_parallel_vertex.h']
     sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
     before = {str(p.relative_to(root)): sha(p) for p in inputs}
-    proof = {'author': 'CodexAstraLocal', 'sources_before': before, 'variants': []}
-    # CodexAstraLocal: Adapt only the optional diagnostic setting. All artifact
+    proof = {'author': 'Uberhar', 'sources_before': before, 'variants': []}
+    # Adapt only the optional diagnostic setting. All artifact
     # selection, source hashing, compilation and execution remain real bodies.
     stubs = target / 'stubs/common'; stubs.mkdir(parents=True)
-    (stubs / 'settings.h').write_text('''// CodexAstraLocal: Standalone logging policy only.
+    (stubs / 'settings.h').write_text('''// Standalone logging policy only.
 #pragma once
 namespace Settings {
 enum class UberharTestMode { Custom };
@@ -55,14 +55,14 @@ inline struct { Setting uberhar_test_mode; } values;
         ('ignore_descriptors', 'jit', 'entry.code == setup.GetProgramCode() && entry.swizzles == setup.GetSwizzleData()',
          'entry.code == setup.GetProgramCode()'),
         ('ignore_revision', 'jit', 'binding.revision == revision', 'true'),
-        # CodexAstraLocal: Target SetupBatch's fast binding only. LeaseForDraw
+        # Target SetupBatch's fast binding only. LeaseForDraw
         # now repeats the pointer check and must remain intact in this control.
         ('reused_address', 'jit',
          'binding.revision == revision && binding.entry &&\n'
          '            setup.cached_shader == binding.entry->shader.get()',
          'binding.revision == revision && binding.entry &&\n'
          '            true'),
-        # CodexAstraLocal: Imported host metadata recreates the copy/assignment
+        # Imported host metadata recreates the copy/assignment
         # hole even though the bucket's full-source comparison remains correct.
         ('copy_binding', 'setup', 'cached_shader = nullptr;', 'cached_shader = other.cached_shader;'),
         ('copy_revision', 'setup', '++code_revision;', 'code_revision = other.code_revision;'),
@@ -96,7 +96,7 @@ inline struct { Setting uberhar_test_mode; } values;
             output = (result.stdout + result.stderr).decode()
             (folder / 'run.log').write_text(output)
             match = re.fullmatch(r'PASS shader_identity_checks=(\d+)\n', output)
-            # CodexAstraLocal: Address reuse is caught before execution because
+            # Address reuse is caught before execution because
             # the stale fast hit leaves the newly constructed setup unbound.
             expected_failure = {
                 'reused_address': 'bound actual compiled owner',

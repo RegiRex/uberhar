@@ -4,14 +4,14 @@
 
 #include "common/assert.h"
 #include "common/logging/log.h"
-#include "common/uberhar_test_profile.h" // CodexAstraLocal: Bound diagnostics to Native/Combo.
+#include "common/uberhar_test_profile.h" // Bound diagnostics to Native/Combo.
 #include "video_core/rasterizer_cache/pixel_format.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
-#include "video_core/renderer_vulkan/vk_pipeline_cache.h" // CodexAstraLocal: Fulfilled worker binding.
+#include "video_core/renderer_vulkan/vk_pipeline_cache.h" // Fulfilled worker binding.
 #include "video_core/renderer_vulkan/vk_render_manager.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
 #include "video_core/renderer_vulkan/vk_texture_runtime.h"
-#include <fmt/ranges.h> // CodexAstraUlt-2: Format fixed arrays only at bounded report boundaries.
+#include <fmt/ranges.h> // Format fixed arrays only at bounded report boundaries.
 
 namespace Vulkan {
 
@@ -22,17 +22,17 @@ using VideoCore::SurfaceType;
 
 RenderManager::RenderManager(const Instance& instance, Scheduler& scheduler)
     : instance{instance}, scheduler{scheduler} {
-    // CodexAstraLocal: Freeze experiments with the renderer, independently of
+    // Freeze experiments with the renderer, independently of
     // the optional GPU observer. An OFF observer allocates no query pool.
     const bool uberhar = Settings::IsUberharTestProfile(Settings::values.uberhar_test_mode.GetValue());
     reuse_contained_pass = uberhar && Settings::values.uberhar_reuse_contained_pass.GetValue();
-    // CodexAstraUlt-2 TEST-ONLY LOG: The diagnostic APK always counts Native/Combo
+    // TEST-ONLY LOG: The diagnostic APK always counts Native/Combo
     // work, even with GPU queries disabled. No timestamp resource is required.
     // A process-local stream distinguishes renderer recreation within one title.
     static std::atomic<u64> next_counter_stream{1};
     counter_enabled = uberhar;
     counter_stream = next_counter_stream.fetch_add(1, std::memory_order_relaxed);
-    // CodexAstraLocal TEST-ONLY LOG: Query capability is explicit; no timing
+    // TEST-ONLY LOG: Query capability is explicit; no timing
     // failure may disable valid graphics. Remove after pass costs are qualified.
     diagnostics_enabled = uberhar && Settings::values.uberhar_gpu_observer.GetValue();
     LOG_INFO(Render_Vulkan, "Uberhar pass controls: containment={} gpu_observer_requested={} "
@@ -61,18 +61,18 @@ RenderManager::RenderManager(const Instance& instance, Scheduler& scheduler)
         "wait=false turnip_flush_requested={} effective_pass_flush={}",
         bool(diagnostic_queries), Settings::values.turnip_pass_end_flush.GetValue(), ShouldFlushPass());
     } catch (...) {
-        // CodexAstraLocal: Capability lookup, allocation and optional logging
+        // Capability lookup, allocation and optional logging
         // are all nonfatal observers. No commands use the pool at construction.
         diagnostic_queries.reset();
         ++diagnostic_errors;
     }
 }
 
-// CodexAstraLocal: RendererVulkan drains commands/device before member teardown;
+// RendererVulkan drains commands/device before member teardown;
 // queries remain alive through the final poll and add no destruction-time wait.
 RenderManager::~RenderManager() { PollDiagnostics(true); }
 
-// CodexAstraUlt-2: Identity is sampled at the same owner boundary as counts.
+// Identity is sampled at the same owner boundary as counts.
 // A reset or changed session cannot silently become a negative frame denominator.
 void RenderManager::UpdatePassCounterIdentity(u64 game_submissions, u64 command_lists,
                                              u64 session, u64 title_id) noexcept {
@@ -87,18 +87,18 @@ void RenderManager::UpdatePassCounterIdentity(u64 game_submissions, u64 command_
     counter_command_lists = command_lists;
 }
 
-// CodexAstraUlt-2 TEST-ONLY LOG: Complete callback intervals are independent of
+// TEST-ONLY LOG: Complete callback intervals are independent of
 // display FPS and optional workload-census delivery. Remove after qualification.
 void RenderManager::FinishPassFrame(u64 game_submissions, u64 command_lists, u64 session,
                                     u64 title_id) noexcept {
     if (!counter_enabled || counter_finalized) return;
     UpdatePassCounterIdentity(game_submissions, command_lists, session, title_id);
     pass_counters.FinishFrame();
-    // CodexAstraUlt-2: Final-tail identities may advance without another callback;
+    // Final-tail identities may advance without another callback;
     // retain the exact denominators paired with the completed histogram boundary.
     counter_callback_submissions = game_submissions;
     counter_callback_command_lists = command_lists;
-    // CodexAstraUlt-2: At most one clock lookup per sixteen callbacks, plus the
+    // At most one clock lookup per sixteen callbacks, plus the
     // first/final report; no extra worker/GPU drain or rendering boundary.
     if (pass_counters.Callback() == 1 ||
         ((pass_counters.Callback() & 15) == 0 &&
@@ -107,7 +107,7 @@ void RenderManager::FinishPassFrame(u64 game_submissions, u64 command_lists, u64
     }
 }
 
-// CodexAstraUlt-2 TEST-ONLY LOG: Teardown reports its incomplete tail separately,
+// TEST-ONLY LOG: Teardown reports its incomplete tail separately,
 // without inventing a callback or requiring another wait. Remove on qualification.
 void RenderManager::FinalizePassCounters(u64 game_submissions, u64 command_lists, u64 session,
                                          u64 title_id) noexcept {
@@ -128,7 +128,7 @@ void RenderManager::ReportPassCounters(bool final) noexcept {
         const auto tail = pass_counters.TailStarts();
         const auto wall_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
             now.time_since_epoch()).count();
-        // CodexAstraUlt-2 TEST-ONLY LOG: Optional bounded delivery never blocks
+        // TEST-ONLY LOG: Optional bounded delivery never blocks
         // on queue capacity. Sequence gaps expose omissions; cumulative counters
         // and histograms permit later interval recovery. Pixels are started area,
         // not shaded fragments or measured bandwidth. Retire on qualification.
@@ -152,14 +152,14 @@ void RenderManager::ReportPassCounters(bool final) noexcept {
             fmt::join(window.histogram, ","), fmt::join(pass_counters.StartupStarts(), ","),
             fmt::join(tail, ","), static_cast<int>(pass_counters.TailWork()), pass_counters.Active());
     } catch (...) {
-        // CodexAstraUlt-2: A failed optional format/write attempt leaves a sequence
+        // A failed optional format/write attempt leaves a sequence
         // gap and cumulative evidence intact; it must never interrupt rendering.
     }
     pass_counters.ResetWindow();
 }
 
 bool RenderManager::ShouldFlushPass() const {
-    // CodexAstraLocal: Isolate only the existing pass-end policy on Mesa Turnip.
+    // Isolate only the existing pass-end policy on Mesa Turnip.
     // Keep proprietary-driver defaults, threshold and asynchronous Flush intact.
     return instance.ShouldFlush() ||
         (instance.GetDriverID() == vk::DriverId::eMesaTurnip &&
@@ -175,7 +175,7 @@ void RenderManager::BeginDiagnosticPass(const RenderPass& info, bool framebuffer
     for (u32 i = 0; i < diagnostic_samples.size(); ++i) {
         auto& sample = diagnostic_samples[i];
         if (sample.pending) continue;
-        // CodexAstraLocal: A free slot has no outstanding worker/GPU user. Reset
+        // A free slot has no outstanding worker/GPU user. Reset
         // publication before queueing the new immutable owner/pass identity.
         diagnostic_published[i].store(false, std::memory_order_relaxed);
         sample = {};
@@ -187,7 +187,7 @@ void RenderManager::BeginDiagnosticPass(const RenderPass& info, bool framebuffer
         sample.frame_begin = diagnostic_frame;
         diagnostic_active = static_cast<int>(i);
         ++diagnostic_frame_samples;
-        // CodexAstraLocal: EndRendering already closed the previous pass. Query
+        // EndRendering already closed the previous pass. Query
         // reset/start precede the new pass, without changing render boundaries.
         scheduler.Record([pool = *diagnostic_queries, i](vk::CommandBuffer cmdbuf) {
             cmdbuf.resetQueryPool(pool, i * 2, 2);
@@ -203,11 +203,11 @@ void RenderManager::EndDiagnosticPass() {
     const auto i = static_cast<u32>(diagnostic_active);
     scheduler.Record([this, pool = *diagnostic_queries, i](vk::CommandBuffer cmdbuf) {
         cmdbuf.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, pool, i * 2 + 1);
-        // CodexAstraLocal: All post-draw observers precede this command. Host
+        // All post-draw observers precede this command. Host
         // readers acquire publication AND require completed tick/available queries.
         diagnostic_published[i].store(true, std::memory_order_release);
     });
-    // CodexAstraLocal: Stamp the final recording tick, after the pass/barrier;
+    // Stamp the final recording tick, after the pass/barrier;
     // only a completed pair can be polled or reused across command buffers.
     diagnostic_samples[i].tick = scheduler.CurrentTick();
     diagnostic_samples[i].ended = true;
@@ -215,7 +215,7 @@ void RenderManager::EndDiagnosticPass() {
     diagnostic_active = -1;
 }
 
-// CodexAstraLocal TEST-ONLY LOG: Only sampled draws queue this bounded observer.
+// TEST-ONLY LOG: Only sampled draws queue this bounded observer.
 // No clocks, Vulkan work or resource owner survive the pass; remove with timing.
 void RenderManager::RecordDiagnosticDraw(const PipelineCache& pipelines, u32 color_addr,
                                         u32 depth_addr) {
@@ -248,7 +248,7 @@ void RenderManager::RecordDiagnosticDraw(const PipelineCache& pipelines, u32 col
 }
 
 void RenderManager::PollDiagnostics(bool final) noexcept {
-    // CodexAstraLocal TEST-ONLY LOG: Mechanism coverage remains visible with GPU
+    // TEST-ONLY LOG: Mechanism coverage remains visible with GPU
     // queries OFF; check a clock only every64 frame callbacks. Remove on qualification.
     if (final || (++mechanism_frames & 63) == 0) {
         try {
@@ -258,7 +258,7 @@ void RenderManager::PollDiagnostics(bool final) noexcept {
                     "Uberhar pass reuse: enabled={} accepted={} refused={} submission_boundaries={} "
                     "gpu_timing_measured={} final={}", reuse_contained_pass, contained_pass_reuses,
                     containment_refusals, containment_submission_boundaries, bool(diagnostic_queries), final);
-                // CodexAstraLocal TEST-ONLY LOG: These are next-pass areas, not
+                // TEST-ONLY LOG: These are next-pass areas, not
                 // avoided draws or measured bandwidth. Remove after qualification.
                 LOG_INFO(Render_Vulkan,
                     "Uberhar pass union: candidates={} incompatible={} submission_refused={} "
@@ -272,7 +272,7 @@ void RenderManager::PollDiagnostics(bool final) noexcept {
     }
     if (!diagnostics_enabled) return;
     diagnostic_frame_samples = 0;
-    // CodexAstraLocal: Ordinal of the existing rasterizer TickFrame boundary;
+    // Ordinal of the existing rasterizer TickFrame boundary;
     // it is not a guest command-list ID or proof of a complete presented frame.
     if (!final) ++diagnostic_frame;
     try {
@@ -300,7 +300,7 @@ void RenderManager::PollDiagnostics(bool final) noexcept {
                 diagnostic_max_ns = std::max(diagnostic_max_ns, static_cast<u64>(ns));
                 diagnostic_pixels += sample.pixels;
                 diagnostic_clear_samples += sample.clear;
-                // CodexAstraLocal: A->B->A remains mixed even though endpoint IDs
+                // A->B->A remains mixed even though endpoint IDs
                 // match. Change counts are transitions, never unique-shader counts.
                 diagnostic_draws += sample.attribution.draws;
                 diagnostic_unattributed += sample.attribution.unattributed;
@@ -320,7 +320,7 @@ void RenderManager::PollDiagnostics(bool final) noexcept {
         scheduler.ReportDiagnostics(final);
         const auto pending = std::count_if(diagnostic_samples.begin(), diagnostic_samples.end(),
             [](const auto& sample) { return sample.pending; });
-        // CodexAstraLocal TEST-ONLY LOG: Cumulative values permit interval deltas;
+        // TEST-ONLY LOG: Cumulative values permit interval deltas;
         // sampled pass+dependency time is not pure shader time or a pixel count.
         // Remove after driver policy/admission experiments are qualified.
         LOG_INFO(Render_Vulkan,
@@ -340,7 +340,7 @@ void RenderManager::PollDiagnostics(bool final) noexcept {
             diagnostic_draws, diagnostic_unattributed, diagnostic_mixed_shader_samples,
             diagnostic_mixed_pipeline_samples, diagnostic_end_reasons[0], diagnostic_end_reasons[1],
             diagnostic_end_reasons[2], diagnostic_end_reasons[3], diagnostic_feedback_requests);
-        // CodexAstraLocal TEST-ONLY LOG: One slowest resolved pass per report;
+        // TEST-ONLY LOG: One slowest resolved pass per report;
         // no claim of per-shader GPU time, complete-frame time or distinct count.
         // IDs name process-local live objects and may be recycled after retirement.
         // Remove after shader/pass/attachment attribution is qualified.
@@ -368,7 +368,7 @@ void RenderManager::PollDiagnostics(bool final) noexcept {
             diagnostic_slowest_ns = 0;
         }
     } catch (...) {
-        // CodexAstraLocal: Optional observer failure stops further query work,
+        // Optional observer failure stops further query work,
         // retaining the pool until ordinary GPU teardown instead of risking reuse.
         ++diagnostic_errors;
     }
@@ -393,7 +393,7 @@ void RenderManager::BeginRendering(const Framebuffer* framebuffer,
         .clear = {},
         .do_clear = false,
     };
-    // CodexAstraLocal: End the previous pass using its own attachment metadata before replacement.
+    // End the previous pass using its own attachment metadata before replacement.
     BeginRendering(new_pass, true, !framebuffer->shadow_rendering && !reads_storage,
                    framebuffer->Extent());
     images = framebuffer->Images();
@@ -403,24 +403,24 @@ void RenderManager::BeginRendering(const Framebuffer* framebuffer,
 
 void RenderManager::BeginRendering(const RenderPass& new_pass, bool framebuffer_pass,
                                   bool allow_containment, vk::Extent2D framebuffer_extent) {
-    // CodexAstraLocal: The original driver flushed only on a requested state
+    // The original driver flushed only on a requested state
     // transition. A union may equal the new request even though the preceding
     // request differed, or contain repeated identical requests; retain both cases.
     const bool request_changed = pass.render_pass && !(last_requested_pass == new_pass);
     const bool submission_due = request_changed && num_draws > MinDrawsToFlush && ShouldFlushPass();
     last_requested_pass = new_pass;
     if (pass == new_pass && !submission_due) [[likely]] {
-        // CodexAstraLocal: Exact reuse must not erase a hazard introduced by
+        // Exact reuse must not erase a hazard introduced by
         // this draw; subsequent smaller draws cannot treat that pass as ordinary.
         containment_eligible &= allow_containment;
         num_draws++;
         if (diagnostics_enabled) ++diagnostic_reuses;
-        // CodexAstraUlt-2: Count reuse requests independently of timestamp sampling.
+        // Count reuse requests independently of timestamp sampling.
         if (counter_enabled) pass_counters.Reuse(false);
         return;
     }
 
-    // CodexAstraLocal: PPSSPP-style compatible pass reuse, without reordering
+    // PPSSPP-style compatible pass reuse, without reordering
     // commands or changing LOAD/STORE. Retain the original area through A/B/C;
     // utility, clear, feedback and explicit submission boundaries remain intact.
     const auto contains = [](const vk::Rect2D& outer, const vk::Rect2D& inner) {
@@ -428,7 +428,7 @@ void RenderManager::BeginRendering(const RenderPass& new_pass, bool framebuffer_
                s64{inner.offset.x} + inner.extent.width <= s64{outer.offset.x} + outer.extent.width &&
                s64{inner.offset.y} + inner.extent.height <= s64{outer.offset.y} + outer.extent.height;
     };
-    // CodexAstraLocal: Retain an existing driver's submission opportunity at
+    // Retain an existing driver's submission opportunity at
     // would-be pass boundaries; merging must not starve the GPU command queue.
     if (reuse_contained_pass && pass.render_pass && submission_due)
         ++containment_submission_boundaries;
@@ -438,13 +438,13 @@ void RenderManager::BeginRendering(const RenderPass& new_pass, bool framebuffer_
         contains(pass.render_area, new_pass.render_area)) {
         ++contained_pass_reuses;
         ++num_draws;
-        // CodexAstraUlt-2: This is actual reuse, unlike a next-pass union candidate.
+        // This is actual reuse, unlike a next-pass union candidate.
         if (counter_enabled) pass_counters.Reuse(true);
         return;
     }
     if (reuse_contained_pass && pass.render_pass) ++containment_refusals;
 
-    // CodexAstraLocal: Two neighboring ordinary areas may seed a bounded union
+    // Two neighboring ordinary areas may seed a bounded union
     // for the NEXT pass. The original pass ends normally; no active area mutates,
     // no guest draw is reordered and no history crosses another EndRendering.
     RenderPass next_pass = new_pass;
@@ -473,7 +473,7 @@ void RenderManager::BeginRendering(const RenderPass& new_pass, bool framebuffer_
         }
     }
 
-    // CodexAstraUlt-2 TEST-ONLY LOG: One primary reason partitions classified
+    // TEST-ONLY LOG: One primary reason partitions classified
     // pass-change requests; a later enqueue/flush failure may prevent completion.
     // Area-only eligibility is a lead, never proof a merge is safe
     // or faster; hazards/utility/extent differences remain guarded. Remove on qualification.
@@ -492,7 +492,7 @@ void RenderManager::BeginRendering(const RenderPass& new_pass, bool framebuffer_
                 ? Change::AreaOnlyEligible : Change::AreaOnlyGuarded;
         pass_counters.Changed(change);
     }
-    // CodexAstraLocal: Classify the existing state-change boundary only.
+    // Classify the existing state-change boundary only.
     EndRendering(PassEndReason::PassChange);
     BeginDiagnosticPass(next_pass, framebuffer_pass);
     scheduler.Record([info = next_pass](vk::CommandBuffer cmdbuf) {
@@ -505,7 +505,7 @@ void RenderManager::BeginRendering(const RenderPass& new_pass, bool framebuffer_
         };
         cmdbuf.beginRenderPass(renderpass_begin_info, vk::SubpassContents::eInline);
     });
-    // CodexAstraUlt-2: Count only successful enqueue, including utility callers.
+    // Count only successful enqueue, including utility callers.
     counter_managed_kind = framebuffer_pass ? PassCounters::Kind::Framebuffer : PassCounters::Kind::Utility;
     RecordPassBegin(counter_managed_kind,
         u64{next_pass.render_area.extent.width} * next_pass.render_area.extent.height);
@@ -517,13 +517,13 @@ void RenderManager::BeginRendering(const RenderPass& new_pass, bool framebuffer_
 }
 
 void RenderManager::EndRendering(PassEndReason reason) {
-    // CodexAstraLocal TEST-ONLY LOG: Feedback requests may find no active pass;
+    // TEST-ONLY LOG: Feedback requests may find no active pass;
     // count those separately from actual endings. Remove with pass diagnostics.
     if (diagnostics_enabled && reason == PassEndReason::Feedback) ++diagnostic_feedback_requests;
     if (!pass.render_pass) {
         return;
     }
-    // CodexAstraUlt-2: Preserve both schema-2 logs' historical four-reason
+    // Preserve both schema-2 logs' historical four-reason
     // contract. The independent census retains all ten detailed reason IDs.
     const auto legacy_reason = static_cast<u32>(reason) <= static_cast<u32>(PassEndReason::Feedback)
         ? reason : PassEndReason::Explicit;
@@ -580,7 +580,7 @@ void RenderManager::EndRendering(PassEndReason reason) {
                                vk::DependencyFlagBits::eByRegion, 0, nullptr, 0, nullptr,
                                num_barriers, barriers.data());
     });
-    // CodexAstraUlt-2: Mirror the real ending, before a policy flush can invoke
+    // Mirror the real ending, before a policy flush can invoke
     // the submission callback. No-active-pass requests are not pass endings.
     RecordPassEnd(counter_managed_kind, reason);
 

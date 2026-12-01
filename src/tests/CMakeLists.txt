@@ -24,27 +24,18 @@ add_executable(tests
 
 create_target_directory_groups(tests)
 
-# CodexAstraLocal: Exercise actual CPU graphics capture/filtering and triangle
+# Exercise actual CPU graphics capture/filtering and triangle
 # participants only when that backend is built; no independent renderer oracle.
 if (ENABLE_SOFTWARE_RENDERER)
     target_sources(tests PRIVATE video_core/software_renderer.cpp)
 endif()
 
-# CodexAstraLocal: Retired compute packet tests no longer add a Vulkan-only test dependency.
-
-if (BSD STREQUAL "NetBSD")
-    include(DisablePaxMprotect)
-    disable_pax_mprotect(tests)
-endif()
+# Retired compute packet tests no longer add a Vulkan-only test dependency.
 
 target_link_libraries(tests PRIVATE citra_common citra_core video_core audio_core)
 target_link_libraries(tests PRIVATE ${PLATFORM_LIBRARIES} catch2 nihstro-headers Threads::Threads)
-# CodexAstraLocal: Producer-capture regressions inspect the real JSON metadata.
+# Producer-capture regressions inspect the real JSON metadata.
 target_link_libraries(tests PRIVATE json-headers)
-
-if (ENABLE_LIBRETRO)
-    target_link_libraries(tests PRIVATE $<TARGET_OBJECTS:citra_libretro_common>)
-endif()
 
 add_test(NAME tests COMMAND tests)
 if(NOT ANDROID AND (CMAKE_SYSTEM_NAME STREQUAL CMAKE_HOST_SYSTEM_NAME))
@@ -54,10 +45,4 @@ endif()
 
 if (CITRA_USE_PRECOMPILED_HEADERS)
     target_precompile_headers(tests PRIVATE precompiled_headers.h)
-endif()
-
-# Bundle in-place on MSVC so dependencies can be resolved by builds.
-if (MSVC)
-    include(BundleTarget)
-    bundle_target_in_place(tests)
 endif()

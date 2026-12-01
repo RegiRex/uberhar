@@ -5,7 +5,7 @@ package org.citra.citra_emu.utils
 import java.io.File
 import java.io.InputStream
 
-// CodexAstraUlt: Optional fixed-node memory attribution, with no directory walk,
+// Optional fixed-node memory attribution, with no directory walk,
 // permissions change or kernel allocation-list inspection. Published SM8550 KGSL
 // kgsl_sharedmem.c mem_entry_show/gpumem_mapped_show use atomic64 counters in bytes:
 // https://github.com/OnePlusOSS/android_kernel_modules_and_devicetree_oneplus_sm8550/blob/oneplus/sm8550_v_15.0.0_oneplus11/vendor/qcom/opensource/graphics-kernel/kgsl_sharedmem.c
@@ -21,7 +21,7 @@ object UberharKernelMemory {
         val kgslCpuMappedBytes: Long? = null
     )
 
-    // CodexAstraUlt: Only the current process PID supplied by Android is used in
+    // Only the current process PID supplied by Android is used in
     // production. A missing process node after teardown remains unknown, not zero.
     fun sample(pid: Int, open: (String) -> InputStream = { File(it).inputStream() }): Snapshot {
         fun read(path: String, limit: Int): String? = runCatching {
@@ -37,7 +37,7 @@ object UberharKernelMemory {
         )
     }
 
-    // CodexAstraUlt: MemAvailable is a kernel estimate of system availability in
+    // MemAvailable is a kernel estimate of system availability in
     // KiB, not this app's memory. Invalid/duplicate/wrong-unit fields stay unknown.
     fun parseAvailableKiB(text: String?): Long? {
         if (text == null || text.length > MAX_MEMINFO_BYTES) return null
@@ -53,7 +53,7 @@ object UberharKernelMemory {
         return available
     }
 
-    // CodexAstraUlt: Sysfs emits one unsigned decimal byte count. Real zero is
+    // Sysfs emits one unsigned decimal byte count. Real zero is
     // valid; signs, suffixes, overflow and partial/oversized reads are unknown.
     fun parseCounterBytes(text: String?): Long? {
         if (text == null || text.length > MAX_COUNTER_BYTES) return null
@@ -62,7 +62,7 @@ object UberharKernelMemory {
         return trimmed.toLongOrNull()
     }
 
-    // CodexAstraUlt: One extra byte detects truncation; short or zero-progress
+    // One extra byte detects truncation; short or zero-progress
     // reads cannot make work unbounded. Caller closes each stream on all paths.
     private fun readBounded(input: InputStream, limit: Int): String? {
         val bytes = ByteArray(limit + 1)

@@ -13,7 +13,7 @@ class GPU;
 class RightEyeDisabler {
 public:
     RightEyeDisabler(GPU& gpu) : gpu{gpu} {}
-    // CodexAstraLocal TEST-ONLY LOG: Final counts complete the owner right-eye comparison;
+    // TEST-ONLY LOG: Final counts complete the owner right-eye comparison;
     // remove this observer and its counters after that comparison is accepted.
     ~RightEyeDisabler();
 
@@ -25,11 +25,11 @@ public:
     void SetEnabled(bool enable) {
         enabled = enable;
     }
-    // CodexAstraLocal: The separate draw experiment honors the same title veto.
+    // The separate draw experiment honors the same title veto.
     bool CompatibilityAllowsSuppression() const { return enabled; }
 
 private:
-    // CodexAstraLocal TEST-ONLY LOG: Bounded observer state counts decisions, never inferred
+    // TEST-ONLY LOG: Bounded observer state counts decisions, never inferred
     // draws/eyes or saved time. Remove with the owner right-eye comparison diagnostics.
     void ReportDiagnostics(bool final = false) noexcept;
     u64 command_lists_seen{};

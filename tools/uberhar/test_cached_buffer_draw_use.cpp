@@ -1,4 +1,4 @@
-// CodexAstraLocal: Execute the actual accelerated enqueue body and no-target
+// Execute the actual accelerated enqueue body and no-target
 // return with controlled endpoints. A true return without a draw must not stamp
 // cached resources; real recording must stamp after all tick-changing setup.
 #include <array>
@@ -9,13 +9,13 @@
 #include <optional>
 #include <stdexcept>
 #include <vector>
-#include "video_core/renderer_vulkan/uberhar_pass_counters.h" // CodexAstraUlt-2: Actual graphics category.
+#include "video_core/renderer_vulkan/uberhar_pass_counters.h" // Actual graphics category.
 using PassCounters = Vulkan::PassCounters;
 using u8=unsigned char; using u32=unsigned; using s32=int; using u64=unsigned long long;
 static unsigned checks{};
 static void Require(bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);}
 #define ASSERT(x) Require(bool(x),#x)
-// CodexAstraLocal: Profile setting is a controlled boundary; production chooses refusal behavior.
+// Profile setting is a controlled boundary; production chooses refusal behavior.
 namespace Settings {
 enum class Mode { Custom, Native, Combo };
 struct Selection { Mode value{Mode::Custom}; Mode GetValue() const { return value; } };
@@ -46,7 +46,7 @@ struct VertexCapture {
  bool HasAttempt()const{return attempt;}
  template<class... T>Evidence Commit(T&&...){return{evidence};}
 };
-// CodexAstraLocal: The optional pipeline endpoint records the real caller's
+// The optional pipeline endpoint records the real caller's
 // final-use publication; its deferred destruction is covered by lifetime tests.
 struct ReadyPipeline {u64 last{};unsigned stamps{};u64 Key()const{return 7;}};
 struct HardwareVertex {std::array<u8,88> data;};
@@ -56,20 +56,20 @@ struct Packet {
  const std::vector<u8>& HardwareBytes()const{return bytes;}
  u32 VertexCount()const{return vertices.size();}
 };
-// CodexAstraLocal: The production terminal type is represented only at this
+// The production terminal type is represented only at this
 // standalone recorder boundary; no application/log dependencies are linked.
 namespace VideoCore {struct ShaderRecoveryError : std::runtime_error {using std::runtime_error::runtime_error;};}
 struct Framebuffer {bool valid{};u64 Handle()const{return valid;}};
 struct FramebufferHelper {mutable unsigned canceled{};void CancelInvalidation()const{++canceled;}};
 
-// CodexAstraLocal: Only driver/optional-compiler endpoints are modeled. The
+// Only driver/optional-compiler endpoints are modeled. The
 // actual production functions below decide whether and where a draw is queued.
 struct RasterizerVulkan {
  Scheduler scheduler;
- // CodexAstraLocal: Count only draws really enqueued by the extracted production body.
+ // Count only draws really enqueued by the extracted production body.
  u64 ordinary_gpu_draws{}, ordinary_gpu_vertices{};
  Ring uniform_buffer{scheduler},texture_buffer{scheduler},texture_lf_buffer{scheduler};
- // CodexAstraLocal: Guest targets are observer inputs; they do not change queued work.
+ // Guest targets are observer inputs; they do not change queued work.
  struct Regs {
   struct {u32 num_vertices{3};}pipeline;
   struct {struct {
@@ -77,10 +77,10 @@ struct RasterizerVulkan {
    u32 GetDepthBufferPhysicalAddress()const{return 0x2000;}
   }framebuffer;}framebuffer;
  }regs;
- // CodexAstraLocal: Sample timing itself has a separate fixture. This endpoint
+ // Sample timing itself has a separate fixture. This endpoint
  // records hook coverage without fabricating additional driver commands.
  struct PassObserver {
-  // CodexAstraUlt-2: Both observations follow an actual queued draw; recording
+  // Both observations follow an actual queued draw; recording
   // this counter cannot create commands or claim a refused candidate succeeded.
   Scheduler& scheduler;
   unsigned calls{}, pass_draws{};
@@ -131,7 +131,7 @@ struct RasterizerVulkan {
 int main(){
  try{
   unsigned cases{};
-  // CodexAstraLocal: Custom retains its old async contract; profiles retry CPU on refusal.
+  // Custom retains its old async contract; profiles retry CPU on refusal.
   for(auto mode : {Settings::Mode::Custom, Settings::Mode::Native, Settings::Mode::Combo})
   for(bool ready_route:{false,true})for(bool pending:{false,true})
    for(bool indexed:{false,true})for(bool flush:{false,true})for(unsigned capture=0;capture<4;++capture){
@@ -165,7 +165,7 @@ int main(){
             "ordinary GPU vertex coverage follows real enqueue");
     ++cases;
    }
-  // CodexAstraUlt-2: The already queued command remains counted if the optional
+  // The already queued command remains counted if the optional
   // timing observer fails afterward; exception propagation itself is unchanged.
   for(bool capture:{false,true}){
    RasterizerVulkan r;
@@ -178,7 +178,7 @@ int main(){
    Require(r.renderpass_cache.pass_draws==1,"accepted pass count survives optional observer failure");
   }
   for(bool packet:{false,true}){
-   // CodexAstraLocal: Supported graphics preserve retained CPU output on a no-target draw.
+   // Supported graphics preserve retained CPU output on a no-target draw.
    RasterizerVulkan r;
    bool returned{},terminal{};
    try{returned=r.NoTarget(packet);}catch(const VideoCore::ShaderRecoveryError&){terminal=true;}

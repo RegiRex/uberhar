@@ -119,7 +119,7 @@ class EmulationActivity : AppCompatActivity() {
             return
         }
 
-        // CodexAstraLocal: Load this title's effective settings before constructing
+        // Load this title's effective settings before constructing
         // its layout. Missing/zero IDs inherit globals instead of sharing a homebrew file.
         val game = try {
             intent.extras?.let { extras ->
@@ -193,7 +193,7 @@ class EmulationActivity : AppCompatActivity() {
         val game = intent.extras?.let { extras ->
             BundleCompat.getParcelable(extras, "game", Game::class.java)
         }
-        // CodexAstraLocal: Shortcut/title changes reuse this Activity, so replace
+        // Shortcut/title changes reuse this Activity, so replace
         // the previous game's Java-side scope before rebuilding the emulation UI.
         settingsViewModel.settings.loadSettings(game?.let { String.format("%016X", it.titleId) } ?: "")
         if (game != null) {

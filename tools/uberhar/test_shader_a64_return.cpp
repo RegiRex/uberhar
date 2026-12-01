@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// CodexAstraLocal: Execute synthetic shaders through the real A64 JIT under
+// Execute synthetic shaders through the real A64 JIT under
 // bounded local QEMU. Compare its control flow with the production interpreter
 // and observe the caller ABI before the test bridge restores its own frame.
 #include <array>
@@ -38,7 +38,7 @@ static_assert(offsetof(Observation, vectors) == 128);
 static_assert(offsetof(Observation, before_fpcr) == 256);
 static_assert(sizeof(Observation) == 288);
 
-// CodexAstraLocal: Both wrappers use public production entry points. The driver
+// Both wrappers use public production entry points. The driver
 // verifies their emitted tail-call paths before relying on seeded caller X19.
 extern "C" __attribute__((noinline)) void PublicRun(
     const Shader::JitShader* shader, const ShaderSetup* setup, ShaderUnit* state, u32 entry) {
@@ -57,7 +57,7 @@ void Check(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
 }
 
-// CodexAstraLocal: Assemble finite synthetic programs, with separate ranges for
+// Assemble finite synthetic programs, with separate ranges for
 // subroutines and deliberately unused CALLs. Arithmetic uses the real assembler.
 struct Builder {
     ProgramCode program{};
@@ -102,7 +102,7 @@ struct Builder {
         uses_helpers = true;
         Emit(pc, {O::EX2, D::MakeTemporary(14), S::MakeInput(1)});
         Emit(pc + 1, {O::LG2, D::MakeTemporary(15), S::MakeInput(2)});
-        // CodexAstraLocal: EX2(0) and LG2(1) make helper calls observable. Their
+        // EX2(0) and LG2(1) make helper calls observable. Their
         // inherited approximations receive the explicit fixture tolerance below.
         Emit(pc + 2, {O::MOV, D::MakeOutput(1), S::MakeTemporary(14)});
         Emit(pc + 3, {O::MOV, D::MakeOutput(2), S::MakeTemporary(15)});
@@ -164,7 +164,7 @@ std::vector<Case> Cases() {
     return cases;
 }
 
-// CodexAstraLocal: Compare only initialized architectural fields, never padding
+// Compare only initialized architectural fields, never padding
 // or emitter ownership. Distinct carry/banks remain live across every execution.
 std::vector<u32> StateWords(const ShaderUnit& unit) {
     std::vector<u32> result;
@@ -193,7 +193,7 @@ void Initialize(ShaderUnit& unit, bool condition, bool bank) {
     unit.output_bank = bank;
 }
 
-// CodexAstraLocal: FP control must survive a generated call; sticky status may
+// FP control must survive a generated call; sticky status may
 // gain arithmetic exceptions but must not lose the caller's pre-existing flags.
 u64 ReadFpcr() { u64 x; asm volatile("mrs %0, fpcr" : "=r"(x)); return x; }
 u64 ReadFpsr() { u64 x; asm volatile("mrs %0, fpsr" : "=r"(x)); return x; }
@@ -217,7 +217,7 @@ void CheckAbi(const Observation& o, u64 seed) {
     Check((o.after_fpsr & o.before_fpsr) == o.before_fpsr, "FP sticky status lost");
 }
 
-// CodexAstraLocal: Control/carry/output fields remain bit-exact except the two
+// Control/carry/output fields remain bit-exact except the two
 // existing polynomial helper results. Check their finite 0/1 fixtures within
 // 1e-5 before normalizing only those sixteen result words for the full comparison;
 // this is not a new accuracy bound for arbitrary EX2/LG2 inputs.
@@ -239,7 +239,7 @@ void CheckState(const ShaderUnit& actual, const std::vector<u32>& expected, bool
     Check(words == expected, "interpreter/JIT architectural state differs");
 }
 
-// CodexAstraLocal: Share only the compiled immutable program/live read-only
+// Share only the compiled immutable program/live read-only
 // uniforms. Four forced participants each own eight ShaderUnits; checks happen
 // after the synchronous join, so neither assertion accounting nor ABI recovery
 // globals are touched concurrently. No renderer or FIFO work is modeled here.

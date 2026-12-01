@@ -29,7 +29,7 @@ public:
         return &rasterizer;
     }
 
-    // CodexAstraLocal: Qt takes a stable copy; Android leases an immutable frame.
+    // Qt takes a stable copy; Android leases an immutable frame.
     [[nodiscard]] ScreenInfo Screen(VideoCore::ScreenId id) const;
     [[nodiscard]] std::shared_ptr<const SoftwareFrame> Snapshot() const;
 
@@ -46,7 +46,7 @@ private:
     mutable std::mutex frame_mutex;
     std::shared_ptr<const SoftwareFrame> published_frame;
 #ifdef ANDROID
-    // CodexAstraLocal: Only completed-screen textures/program are GPU resources.
+    // Only completed-screen textures/program are GPU resources.
     std::unique_ptr<SoftwarePresenter> presenter;
 #endif
 };

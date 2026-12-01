@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Execute actual advisory session/evaluator with real JSON/INI and host platform adapters."""
+"""Execute actual advisory session/evaluator with real JSON/INI and host platform adapters."""
 import argparse
 import hashlib
 import json
@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MODEL = ROOT / "src/android/app/src/main/java/org/citra/citra_emu/features/settings/model"
 TEST = ROOT / "tools/uberhar/tests/PerformanceTuningSessionHostTest.kt"
 
-# CodexAstraLocal: These adapters model platform/native boundaries only. No settings
+# These adapters model platform/native boundaries only. No settings
 # write API is supplied, so introducing one into the journal breaks host compilation.
 STUBS = {
     "Context.kt": '''package android.content
@@ -123,7 +123,7 @@ def main():
     run_command = [str(Path(args.java).resolve()), "-cp", str(jar) + os.pathsep + cp,
                    "org.citra.citra_emu.features.settings.model.PerformanceTuningSessionHostTestKt"]
     env = dict(os.environ, JAVA_HOME=str(Path(args.java).resolve().parent.parent))
-    proof = {"author": "CodexAstraLocal", "scope": "actual production session + evaluator; real JSON/INI; platform/native adapters",
+    proof = {"author": "Uberhar", "scope": "actual production session + evaluator; real JSON/INI; platform/native adapters",
              "sources": {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
              "dependencies": {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in dependencies},
              "compile_command": compile_command, "run_command": run_command}

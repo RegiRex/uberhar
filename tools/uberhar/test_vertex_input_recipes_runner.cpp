@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version. Refer to license.txt.
-// CodexAstraLocal: Synthetic whole-runner recipe gate. The same-source generic
+// Synthetic whole-runner recipe gate. The same-source generic
 // reference and actual legacy decoder independently check complete prepared input.
 // Production interpreter/JIT/FIFO/output/assembler execute; memory mapping is modeled.
 #include <array>
@@ -21,7 +21,7 @@
 #include "video_core/shader/shader_jit.h"
 #include "video_core/shader/shader_jit_x64_compiler.h"
 #include "inspector.h"
-// CodexAstraLocal: Suppress ordinary production logs in this host fixture, but
+// Suppress ordinary production logs in this host fixture, but
 // turn error-level messages into test failures so a hidden fallback cannot pass.
 namespace Common::Log {
 void Stop(){}
@@ -35,7 +35,7 @@ using Format=PipelineRegs::VertexAttributeFormat;using Topology=PipelineRegs::Tr
 using Semantic=RasterizerRegs::VSOutputAttributes::Semantic;
 u64 assertions{};
 void Check(bool condition,const char* text){++assertions;if(!condition)throw std::runtime_error(text);}
-// CodexAstraLocal: Use the production bytecode assembler for arithmetic; explicitly
+// Use the production bytecode assembler for arithmetic; explicitly
 // constructed flow words have finite forward targets. All programs are synthetic.
 struct Builder {
     ProgramCode program{};SwizzleData swizzle{};u32 pc{},words{};
@@ -99,7 +99,7 @@ void MakeProgram(ShaderSetup& setup,u32 kind) {
     setup.uniforms.b.fill(false);setup.uniforms.i.fill({0,0,0,0});
 }
 
-// CodexAstraLocal: Synthetic bytes use real retained format sequences, not copied
+// Synthetic bytes use real retained format sequences, not copied
 // game payloads. Layout4 introduces a live default; layout5 covers the missing sizes.
 // These format sequences establish existence, never title workload weighting.
 struct Fixture {
@@ -126,7 +126,7 @@ struct Fixture {
         for(u32 k=0;k<6;++k){std::array<u32,39> raw{};
             for(u32 a=0;a<attribute_counts[k];++a){auto[f,n]=descriptions[k][a];
                 raw[1+a/8]|=(u32(f)|((n-1)<<2))<<((a%8)*4);
-                // CodexAstraLocal: The four candidate layouts use actual retained
+                // The four candidate layouts use actual retained
                 // relative spacing, with synthetic bytes and fresh per-draw bases.
                 static constexpr std::array<u32,4> strides{28,70,20,24};
                 static constexpr std::array<std::array<u32,11>,4> offsets{{
@@ -139,7 +139,7 @@ struct Fixture {
             raw[2]|=(attribute_counts[k]-1)<<28;if(k==4)raw[2]|=1U<<(16+2);
             std::memcpy(&pipelines[k].vertex_attributes,raw.data(),sizeof(raw));
         }
-        // CodexAstraLocal: Initialize raw bytes independently of format; the same
+        // Initialize raw bytes independently of format; the same
         // live span is decoded differently in mixed/churn populations. Values remain finite.
         for(u32 b=0;b<2;++b)for(u32 v=0;v<Vertices;++v)for(u32 a=0;a<12;++a)for(u32 c=0;c<4;++c){
             float value=(float((v*13+a*7+c*3+b)%61)-30.f)/32.f;
@@ -161,7 +161,7 @@ struct Fixture {
             if(a<8)regs.input_attribute_to_register_map_low|=dst<<(a*4);
             else regs.input_attribute_to_register_map_high|=dst<<((a-8)*4);
             auto& loader=pipeline.vertex_attributes.attribute_loaders[a];
-            // CodexAstraLocal: Only correctness stress uses odd addresses/stride;
+            // Only correctness stress uses odd addresses/stride;
             // ordinary fixture cases change bank, base, offset and register identity per draw.
             loader.data_offset.Assign(pipelines[layout].vertex_attributes.attribute_loaders[a].data_offset+
                 (ordinal%2)*4+(stress&&ordinal%5==0?1:0));
@@ -176,7 +176,7 @@ struct Fixture {
         return{memory[bank].data()+(address-current_base),map_limit-(address-current_base)};}
 };
 
-// CodexAstraLocal: Keep the real virtual renderer boundary and source-extracted
+// Keep the real virtual renderer boundary and source-extracted
 // HardwareVertex/quaternion conversion; this sink stops before Vulkan upload.
 struct TriangleSink {virtual~TriangleSink()=default;virtual void AddTriangle(const OutputVertex&,const OutputVertex&,const OutputVertex&)=0;};
 struct Sink:TriangleSink{
@@ -186,7 +186,7 @@ struct Sink:TriangleSink{
     static_assert(sizeof(HardwareVertex)==88);
 };
 #include "hardware-bodies.inc"
-// CodexAstraLocal: Read serialized semantic state, never object/padding bytes.
+// Read serialized semantic state, never object/padding bytes.
 // Initialize both otherwise-unused slots first so complete-state comparisons are defined.
 void AppendVertex(std::vector<u32>& out, const OutputVertex& v) {
     const auto add = [&](const auto& field) {
@@ -224,7 +224,7 @@ std::vector<u32> StateWords(const ShaderUnit& unit){std::vector<u32> r;
     auto add=[&](const auto& v){auto n=r.size();r.resize(n+sizeof(v)/4);std::memcpy(r.data()+n,&v,sizeof(v));};
     add(unit.input);add(unit.temporary);add(unit.output);add(unit.address_registers);
     r.push_back(unit.conditional_code[0]);r.push_back(unit.conditional_code[1]);r.push_back(unit.output_bank);return r;}
-// CodexAstraLocal: The actual production aggregate branch runs after this complete
+// The actual production aggregate branch runs after this complete
 // draw; its new buckets are compared with independent traced legacy invocations.
 struct TransportTotals {
     u64 fused{}, legacy{};
@@ -233,10 +233,10 @@ struct TransportTotals {
 struct Capture {std::vector<u32> outputs,triangles,states,misses;u64 legacy{},selected{},maps{},rescued{};
     TransportTotals transport{};
     void Clear(){outputs.clear();triangles.clear();states.clear();misses.clear();legacy=selected=maps=rescued=0;transport={};}};
-// CodexAstraLocal: Semantic negative controls must change the whole-runner
+// Semantic negative controls must change the whole-runner
 // result; actual source mutations are compiled separately by the Python gate.
 enum class Mutant{None,StaleSource,StaleDefault,ReverseAlias,LoseW,BypassBound};
-// CodexAstraLocal: Build the actual loader/plan fresh, preserve live index-domain
+// Build the actual loader/plan fresh, preserve live index-domain
 // rescue and legacy escape, then execute one uninterrupted original FIFO draw.
 // Every invocation records semantic state; there is no dormant timing mode.
 template<bool Candidate>
@@ -255,7 +255,7 @@ __attribute__((noinline)) NativeVertexCounts OneDraw(ShaderEngine& engine,Fixtur
         if constexpr(Candidate)return inputs.Prepare(f.regs,loader.GetNumTotalAttributes(),f.current_base,maximum,describe,map,count!=0);
         else return inputs.Prepare(f.regs,loader.GetNumTotalAttributes(),f.current_base,maximum,describe,map);
     };
-    // CodexAstraLocal: The fixture stores actual live 8/16-bit index arrays; values
+    // The fixture stores actual live 8/16-bit index arrays; values
     // are not precomputed converted vertices. The later mutation intentionally escapes a rescued span.
     const auto& indices8=f.indices8;
     auto& indices16=f.indices16[escaped?2:pattern==1?0:1];
@@ -271,11 +271,11 @@ __attribute__((noinline)) NativeVertexCounts OneDraw(ShaderEngine& engine,Fixtur
     const auto context=count?engine.BindForDraw(setup):ShaderRunContext{};
     cap.Clear();cap.selected=InputPlanInspector::Selected(inputs);cap.maps=f.mappings-old_maps;cap.rescued=rescued;
     AttributeBuffer olddefaults{};std::array<u8,512> oldsource{};
-    // CodexAstraLocal: Only stale-data controls need pre-write snapshots;
+    // Only stale-data controls need pre-write snapshots;
     // ordinary correctness draws read live bytes and defaults directly.
     if(mutant==Mutant::StaleDefault)olddefaults=f.defaults;
     if(mutant==Mutant::StaleSource)std::memcpy(oldsource.data(),f.memory[f.bank].data(),oldsource.size());
-    u64 escaped_input_vertices=0; // CodexAstraLocal: Existing production escape count.
+    u64 escaped_input_vertices=0; // Existing production escape count.
     const auto vertex_at=[&](u32 i)->u32{if(escaped&&i==6)indices16[i]=127;
         return !indexed?offset+i:pattern==0?u32(indices8[i]):u32(indices16[i]);};
     const PrimitiveAssembler::TriangleHandler triangle=[&](const OutputVertex&a,const OutputVertex&b,const OutputVertex&c){
@@ -284,7 +284,7 @@ __attribute__((noinline)) NativeVertexCounts OneDraw(ShaderEngine& engine,Fixtur
         const auto shade=[&]<bool Sample>(u32 vertex,u32 index){static_assert(!Sample);
             if(stress){float value=.5f+float(index%7)/32.f;
                 std::memcpy(f.memory[f.bank].data(),&value,4);f.defaults[2].x=f24::FromFloat32(float(index+9));}
-            // CodexAstraLocal: Copy before input writes, then decode the identical
+            // Copy before input writes, then decode the identical
             // live bytes/defaults through the actual legacy loader. This oracle
             // checks all input lanes, including untouched lanes, independently of
             // the generic and recipe paths sharing the same Convert template.
@@ -322,7 +322,7 @@ __attribute__((noinline)) NativeVertexCounts OneDraw(ShaderEngine& engine,Fixtur
         NativeVertexSamples unused;return RunNativeVertexBatch<false>(count,indexed,vertex_at,shade,submit,unused);
     };
     const auto result=context?run([&](ShaderUnit& s){context.Run(s);}):run([&](ShaderUnit&s){engine.Run(setup,s);});
-    // CodexAstraLocal: Alias only names to execute the unchanged extracted
+    // Alias only names to execute the unchanged extracted
     // production branch. The baseline keeps its original two aggregates.
     const auto& input_plan=inputs;
     const auto& counts=result;
@@ -347,7 +347,7 @@ __attribute__((noinline)) NativeVertexCounts OneDraw(ShaderEngine& engine,Fixtur
     return result;
 }
 
-// CodexAstraLocal: Empty/tail batches compare without passing null data pointers
+// Empty/tail batches compare without passing null data pointers
 // to memcmp; nonempty hardware data still requires exact byte equality.
 bool Equal(const Capture&a,const Capture&b,const Sink&sa,const Sink&sb,PrimitiveAssembler&aa,PrimitiveAssembler&ab,
            NativeVertexCounts na,NativeVertexCounts nb){
@@ -357,7 +357,7 @@ bool Equal(const Capture&a,const Capture&b,const Sink&sa,const Sink&sb,Primitive
         AssemblerState(aa)==AssemblerState(ab)&&sa.vertex_batch.size()==sb.vertex_batch.size()&&
         (sa.vertex_batch.empty()||std::memcmp(sa.vertex_batch.data(),sb.vertex_batch.data(),sa.vertex_batch.size()*sizeof(Sink::HardwareVertex))==0);
 }
-// CodexAstraLocal: Semantic comparisons cover both real engines; explicit shape
+// Semantic comparisons cover both real engines; explicit shape
 // selection assertions stop a candidate that accidentally always takes fallback.
 Json Correctness(Fixture& f){u64 comparisons=0,selected=0;Json negatives=Json::array();
     for(bool jit:{false,true})for(u32 pop=0;pop<8;++pop)for(u32 pattern=0;pattern<4;++pattern){
@@ -385,7 +385,7 @@ Json Correctness(Fixture& f){u64 comparisons=0,selected=0;Json negatives=Json::a
         Check(!Equal(c0,c1,s0,s1,a0,a1,n0,n1),"required negative control escaped");
         negatives.push_back({{"mutant",u32(m)},{"rejected",true},{"reference_legacy",c0.legacy},{"mutant_legacy",c1.legacy}});
     }
-    // CodexAstraLocal: Escaping a rescued bound is also a positive whole-runner
+    // Escaping a rescued bound is also a positive whole-runner
     // comparison, with real legacy decoding and original mapped input transport.
     {auto e0=CreateEngine(true),e1=CreateEngine(true);NativeVertexPlanCache p0,p1;Sink s0,s1;Capture c0,c1;
         auto a0=NewAssembler(Topology::Shader),a1=NewAssembler(Topology::Shader);
@@ -395,7 +395,7 @@ Json Correctness(Fixture& f){u64 comparisons=0,selected=0;Json negatives=Json::a
     return{{"named_families",64},{"whole_draw_comparisons",comparisons},{"selected_draws",selected},{"negative_controls",negatives}};
 }
 
-// CodexAstraLocal: Direct same-object sequences prove that selection belongs to
+// Direct same-object sequences prove that selection belongs to
 // the current prepared ops, including false nonempty gates and early failures.
 Json InputContracts(Fixture& f){u64 checked=0;ShaderRegs regs{};regs.max_input_attribute_index.Assign(0);
     AttributeBuffer defaults{};std::array<u8,64> data{};NativeVertexInputPlan p;NativeVertexInputPlanReference reference;
@@ -427,7 +427,7 @@ Json InputContracts(Fixture& f){u64 checked=0;ShaderRegs regs{};regs.max_input_a
         Check(bool(InputPlanInspector::Selected(p))==(pop<4),"sequence selected wrong complete shape");
         Check(p.RecipeSlot()==(pop<4?pop+1:0),"sequence selected wrong recipe tag");
         compare(0);compare(17);
-        // CodexAstraLocal: Selection stores no self pointer; value copies/moves
+        // Selection stores no self pointer; value copies/moves
         // must load their own copied ops while sharing only the pinned backing data.
         auto copied=p;auto moved=std::move(copied);ShaderUnit expected,moved_unit;
         reference.Load(expected,f.defaults,17);moved.Load(moved_unit,f.defaults,17);
@@ -447,11 +447,11 @@ Json InputContracts(Fixture& f){u64 checked=0;ShaderRegs regs{};regs.max_input_a
     return{{"conversion_and_lifetime_cases",checked},{"same_object_copy_move_failure_disable_retry",true}};
 }
 
-// CodexAstraLocal: The finite gate produces correctness evidence only; no timing
+// The finite gate produces correctness evidence only; no timing
 // option or full-workload extrapolation accompanies this synthetic population.
 int main(int argc,char**argv)try{
     if(argc!=2)throw std::runtime_error("report path required");
-    Json report{{"author","CodexAstraLocal"},
+    Json report{{"author","Uberhar"},
         {"scope","same-source generic reference plus actual legacy-input oracle; production software components with modeled raw mapping; no complete PicaCore/MemoryRef/GPU/Thor execution"}};
     Fixture fixture;
     report["input_contracts"]=InputContracts(fixture);

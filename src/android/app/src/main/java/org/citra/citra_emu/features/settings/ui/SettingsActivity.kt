@@ -204,7 +204,7 @@ class SettingsActivity :
     }
 
     fun onSettingsReset() {
-        // CodexAstraLocal: Even a restored legacy reset dialog cannot delete global
+        // Even a restored legacy reset dialog cannot delete global
         // configuration, controllers or console data from a title-scoped activity.
         if (settings.isPerGame) {
             resetPerGameSettings()
@@ -257,7 +257,7 @@ class SettingsActivity :
     }
 
     fun setToolbarTitle(title: String) {
-        // CodexAstraLocal: Preserve title scope on every submenu, not just the entry page.
+        // Preserve title scope on every submenu, not just the entry page.
         binding.toolbarSettingsLayout.title = if (settings.isPerGame) {
             getString(R.string.uberhar_game_settings_title, title, settings.gameId)
         } else {
@@ -265,7 +265,7 @@ class SettingsActivity :
         }
     }
 
-    // CodexAstraLocal: A destructive-looking whole-title action always asks before
+    // A destructive-looking whole-title action always asks before
     // changing the pending overrides; cancellation leaves both files and values intact.
     fun confirmResetPerGameSettings() {
         if (!settings.isPerGame) return
@@ -285,7 +285,7 @@ class SettingsActivity :
         settingsFragment?.loadSettingsList()
     }
 
-    // CodexAstraLocal: Recheck at confirmation time as well as row binding, because
+    // Recheck at confirmation time as well as row binding, because
     // a restored dialog must not reset frozen renderer options in a running game.
     private fun canResetPerGameSettings(): Boolean {
         if (!EmulationActivity.isRunning()) return true

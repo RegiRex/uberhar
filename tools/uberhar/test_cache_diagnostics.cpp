@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// AstraEH: Exercise production read-only inventory and reuse labels against real
+// Exercise production read-only inventory and reuse labels against real
 // temporary files, including ambiguity that must never be reported as empty.
 #include <chrono>
 #include <fstream>
@@ -57,7 +57,7 @@ int main() {
     Require(capped.capped && !capped.complete && capped.examined == 1, "scan bound not enforced");
     state.generic = capped;
     Require(std::string_view{state.State()} == "unknown", "partial scan claimed empty or warm");
-    // CodexAstraLocal: Optional warm modules/recipes have a separate namespace;
+    // Optional warm modules/recipes have a separate namespace;
     // their presence is not a validated warm hit and temporary writes do not count.
     const auto optional = pipeline / "0000000000000001-uber-opt-full-3.spv";
     const auto recipes = pipeline / "0000000000000001-uber-opt-recipes.bin";

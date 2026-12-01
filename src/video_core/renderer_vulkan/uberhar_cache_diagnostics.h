@@ -9,7 +9,7 @@
 #include <system_error>
 
 namespace Vulkan::UberharCacheDiagnostics {
-// AstraEH: Read-only, title-scoped startup inventory. File presence is distinct
+// Read-only, title-scoped startup inventory. File presence is distinct
 // from compatible module reuse; opaque driver-internal caches remain unknown.
 struct Inventory {
     std::uint64_t files{}, bytes{}, examined{};
@@ -43,7 +43,7 @@ inline Inventory InspectFile(const std::filesystem::path& path) {
     return result;
 }
 
-// AstraEH: Scan metadata once before any cache loading/writing, with a hard entry
+// Scan metadata once before any cache loading/writing, with a hard entry
 // cap. An inaccessible/truncated scan must never claim that a cache was empty.
 inline Inventory InspectGeneric(const std::filesystem::path& directory, std::string_view title,
                                 std::size_t limit = 8192, bool optional = false) {
@@ -67,7 +67,7 @@ inline Inventory InspectGeneric(const std::filesystem::path& directory, std::str
         }
         ++result.examined;
         const auto name = it->path().filename().string();
-        // CodexAstraLocal: Optional records/recipes are visible separately from
+        // Optional records/recipes are visible separately from
         // generic modules, so a warm optional cache cannot be labeled empty.
         if (name.starts_with(prefix) && name.starts_with(prefix + "opt-") == optional &&
             (name.ends_with(".spv") || (optional && name.ends_with("recipes.bin"))))
@@ -92,7 +92,7 @@ struct Snapshot {
         active.Add(optional);
         if (specialized_active)
             active.Add(specialized);
-        // AstraEH: Preserve uncertainty even when some files were successfully counted.
+        // Preserve uncertainty even when some files were successfully counted.
         if (!active.complete)
             return "unknown";
         return active.bytes == 0 ? "empty_files" : "present_files";
@@ -109,7 +109,7 @@ inline Snapshot Inspect(const std::filesystem::path& pipeline_directory,
     result.specialized_active = specialized_active;
     if (!enabled)
         return result;
-    // AstraEH: An unavailable virtual-filesystem mapping is not an empty directory.
+    // An unavailable virtual-filesystem mapping is not an empty directory.
     if (pipeline_directory.empty() || driver_file.empty() || transferable_directory.empty()) {
         result.generic.complete = result.driver.complete = result.specialized.complete = false;
         return result;
@@ -124,7 +124,7 @@ inline Snapshot Inspect(const std::filesystem::path& pipeline_directory,
     return result;
 }
 
-// AstraEH: Observed reuse only, never a claim about unseen families or driver hits.
+// Observed reuse only, never a claim about unseen families or driver hits.
 inline const char* ReuseState(bool enabled, std::uint64_t hits, std::uint64_t misses) {
     if (!enabled)
         return "disabled";

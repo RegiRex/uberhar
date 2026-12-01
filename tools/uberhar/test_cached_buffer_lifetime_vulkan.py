@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Real Vulkan UBO/LUT consumers challenge cached-ring reuse."""
+"""Real Vulkan UBO/LUT consumers challenge cached-ring reuse."""
 import argparse
 import hashlib
 import json
@@ -22,7 +22,7 @@ def main():
     repo = args.source_root.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix='run-', dir=args.output.resolve()))
-    proof = {'author': 'CodexAstraLocal', 'status': 'INCOMPLETE', 'inputs': {}, 'commands': [], 'variants': [],
+    proof = {'author': 'Uberhar', 'status': 'INCOMPLETE', 'inputs': {}, 'commands': [], 'variants': [],
              'scope': 'Actual source-extracted ring methods and marker; real integer fragment output and fences. '
                       'Controlled command-owner seam, not full emulator/title execution or performance.'}
 
@@ -35,7 +35,7 @@ def main():
         return path.read_text()
 
     environment = os.environ.copy()
-    # CodexAstraLocal: Explicit ICD selection and its hash prevent a silent
+    # Explicit ICD selection and its hash prevent a silent
     # switch between a software renderer and a host hardware driver.
     environment['VK_ICD_FILENAMES'] = str(args.icd.resolve())
     environment['VK_DRIVER_FILES'] = str(args.icd.resolve())
@@ -65,7 +65,7 @@ def main():
         marker = definition(raster, 'void RasterizerVulkan::MarkCachedShaderBuffersUsed()')
         stub = output / 'stub/video_core/renderer_vulkan/vk_common.h'
         stub.parent.mkdir(parents=True)
-        stub.write_text('''// CodexAstraLocal: Thin real Vulkan endpoints for the production ring.
+        stub.write_text('''// Thin real Vulkan endpoints for the production ring.
 #pragma once
 #include <vulkan/vulkan.h>
 #include <cstdlib>
@@ -88,7 +88,7 @@ struct Device {
 };
 }
 ''')
-        # CodexAstraLocal: Three independent shader inputs and a draw ordinal
+        # Three independent shader inputs and a draw ordinal
         # expose incorrect cached bytes and recording order without tolerance.
         shaders = {
             'vert': '''#version 450

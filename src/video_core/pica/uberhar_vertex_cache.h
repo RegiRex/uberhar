@@ -6,7 +6,7 @@
 #include "common/common_types.h"
 
 namespace Pica {
-// AstraEH: Index the existing 64-slot FIFO without changing its hit/eviction order.
+// Index the existing 64-slot FIFO without changing its hit/eviction order.
 // Fixed bucket chains avoid a 64-entry scan per index and allocate no heap memory.
 // Payloads remain with the caller; this index is reset for every draw batch.
 class VertexCacheIndex {

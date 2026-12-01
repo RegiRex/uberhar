@@ -1,7 +1,5 @@
 # Scoped ARM64 vertex-output independence
 
-<!-- CodexAstraLocal: Document the consumer proof behind the 0.1.36 candidate,
-including what future backend or observer changes must revalidate. -->
 
 The selected-output contract lets Native and Combo distribute more CPU vertex
 work without changing selected vertex bytes or primitive order. It is a separate
@@ -17,8 +15,6 @@ shaders, debug/timing observers and unknown instruction effects remain excluded.
 The new proof requires every lane of every selected output register to be
 independent of carried state, even if the current output mapping uses fewer lanes.
 
-<!-- CodexAstraLocal: State the induction across arbitrary prior invocations;
-finite synthetic examples alone cannot authorize a general shader. -->
 
 The analyzer first finds every possibly written mutable lane in the reachable
 control-flow graph. Those lanes start tainted, representing arbitrary values left
@@ -36,8 +32,6 @@ live output substitution or draw omission follows from this certificate. Unused
 final temporary bytes and incidental host status can differ, and the tests report
 those differences explicitly. They are not claimed to match standalone shader state.
 
-<!-- CodexAstraLocal: Host FP status is distinct from guest CPU status and FP
-controls. The actual constructed backends, not settings, identify the proof scope. -->
 
 `ARM_Dynarmic` opts into host-status isolation only on ARM64. Before returning host
 callbacks, its A32 backend spills active guest FPSR. Callback-only memory uses the
@@ -61,8 +55,6 @@ trap and concurrent-memory guards. A settings change cannot authorize a differen
 engine. Missing capabilities retain the original proof. Standalone shader Run,
 geometry state and guest save formats are unchanged.
 
-<!-- CodexAstraLocal: Identify cache identity, ordered consumers and evidence
-that must remain coupled when maintaining this route. -->
 
 The cache key includes contract, entry, Boolean uniforms and output mask alongside
 exact source snapshots and source revision binding. A same-revision contract switch

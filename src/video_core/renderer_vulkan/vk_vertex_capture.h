@@ -17,7 +17,7 @@ class StreamBuffer;
 
 namespace VertexCapture {
 
-// CodexAstraLocal: Owned values from the final successful optional-ready bind;
+// Owned values from the final successful optional-ready bind;
 // dynamic offsets describe actual UBO transport, not current PICA intentions.
 struct BindingState {
     PipelineInfo pipeline{};
@@ -31,7 +31,7 @@ struct BindingState {
 
 struct Store;
 
-// CodexAstraLocal: Only this small owner is queued. Payload and descriptor rows
+// Only this small owner is queued. Payload and descriptor rows
 // remain alive if preparation is canceled or the rasterizer is destroyed.
 class Token {
 public:
@@ -45,7 +45,7 @@ private:
     u64 tick{};
 };
 
-// CodexAstraLocal: One opt-in configuration, one finite window and one artifact.
+// One opt-in configuration, one finite window and one artifact.
 // All public operations fail closed for diagnostics without changing a draw.
 class Session {
 public:
@@ -77,5 +77,5 @@ private:
     std::unique_ptr<Impl> impl;
 };
 
-} // CodexAstraLocal: namespace VertexCapture
+} // namespace VertexCapture
 } // namespace Vulkan

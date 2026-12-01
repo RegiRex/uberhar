@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// CodexAstraLocal: Exercise the recovered output guard with production CPU
+// Exercise the recovered output guard with production CPU
 // execution, output packing and GLSL generation. The extracted admission uses
 // modeled device/cache plumbing; these tests do not establish title correctness.
 #include <array>
@@ -23,7 +23,7 @@
 #include "video_core/shader/generator/shader_gen.h"
 #include "video_core/shader/shader_interpreter.h"
 
-// CodexAstraLocal: Count the actual bounded INFO calls and fail unexpected errors.
+// Count the actual bounded INFO calls and fail unexpected errors.
 namespace TestLog {
 u32 records{};
 }
@@ -36,13 +36,13 @@ void FmtLogMessageImpl(Class, Level level, const char*, unsigned int, const char
     if (level == Level::Info)
         ++TestLog::records;
 }
-} // CodexAstraLocal: namespace Common::Log
+} // namespace Common::Log
 
-// CodexAstraLocal: The renderer shell observes work reached after real admission.
+// The renderer shell observes work reached after real admission.
 // Shader words, register layouts, input guards and hash invalidation remain real.
 namespace Vulkan {
 struct RasterizerVulkan {
-    // CodexAstraLocal: Existing admission fixtures leave capture disabled; a
+    // Existing admission fixtures leave capture disabled; a
     // separate production-session regression exercises diagnostic ownership.
     struct DisabledCapture {
         template <typename... T> void BeginDraw(T&&...) {}
@@ -94,7 +94,7 @@ struct RasterizerVulkan {
 };
 
 #include "gpu_output_admission.inc"
-} // CodexAstraLocal: namespace Vulkan
+} // namespace Vulkan
 
 namespace {
 using namespace Pica;
@@ -110,7 +110,7 @@ void Check(bool result, const char* reason) {
         throw std::runtime_error(reason);
 }
 
-// CodexAstraLocal: Assemble actual guest programs and preserve untouched words.
+// Assemble actual guest programs and preserve untouched words.
 void Assemble(ShaderSetup& setup, std::initializer_list<nihstro::InlineAsm> assembly) {
     const auto binary = nihstro::InlineAsm::CompileToRawBinary(assembly);
     for (u32 i = 0; i < binary.program.size(); ++i)
@@ -119,7 +119,7 @@ void Assemble(ShaderSetup& setup, std::initializer_list<nihstro::InlineAsm> asse
         setup.UpdateSwizzleData(i, binary.swizzle_table[i].hex);
 }
 
-// CodexAstraLocal: Use an eligible unlit list with a nonzero physical output index,
+// Use an eligible unlit list with a nonzero physical output index,
 // avoiding accidental reliance on a packed index being the same register number.
 void InitFixture(Vulkan::RasterizerVulkan& renderer, bool writes_w) {
     auto& regs = renderer.regs;
@@ -143,14 +143,14 @@ void InitFixture(Vulkan::RasterizerVulkan& renderer, bool writes_w) {
               {O::END}});
 }
 
-// CodexAstraLocal: Preserve the inherited two-stage output transport as the oracle.
+// Preserve the inherited two-stage output transport as the oracle.
 OutputVertex CpuOutput(ShaderUnit& unit, const RegsInternal& regs) {
     AttributeBuffer packed{};
     unit.WriteOutput(regs.vs, packed);
     return OutputVertex{regs.rasterizer, packed};
 }
 
-// CodexAstraLocal: This is the old-behavior regression. Missing physical W stays
+// This is the old-behavior regression. Missing physical W stays
 // zero for three invocations of one real CPU unit, but the generated GPU default
 // is one. Require the production admission to reject before index/cache/uploads.
 void TestDefaultAndAdmission(const std::filesystem::path& directory) {
@@ -208,7 +208,7 @@ void TestDefaultAndAdmission(const std::filesystem::path& directory) {
     }
     manifest << "\n]\n";
 
-    // CodexAstraLocal: Native/Custom and an unconsumed W bypass memoization.
+    // Native/Custom and an unconsumed W bypass memoization.
     Vulkan::RasterizerVulkan bypass;
     InitFixture(bypass, false);
     bypass.pica.combo = false;
@@ -220,7 +220,7 @@ void TestDefaultAndAdmission(const std::filesystem::path& directory) {
           "unconsumed W caused shader scanning or fallback");
 }
 
-// CodexAstraLocal: Compare the guard to real CPU packing/conversion rather than
+// Compare the guard to real CPU packing/conversion rather than
 // another implementation of last-writer mapping. Vary only one physical W from
 // zero to one, then observe which nonpadding OutputVertex semantics change.
 void TestSemanticMapping() {
@@ -260,7 +260,7 @@ void TestSemanticMapping() {
               "guard disagrees with production semantic overwrite order");
     }
 
-    // CodexAstraLocal: Explicit boundaries supplement the randomized production oracle.
+    // Explicit boundaries supplement the randomized production oracle.
     RegsInternal regs{};
     regs.vs.output_mask.Assign(0xffff8008U);
     regs.rasterizer.vs_output_total.Assign(2);
@@ -283,7 +283,7 @@ void TestSemanticMapping() {
           "incomplete transport was assigned a narrow absence verdict");
 }
 
-// CodexAstraLocal: Cover common versus MAD layouts, all destination lanes,
+// Cover common versus MAD layouts, all destination lanes,
 // temporary registers, descriptor boundaries and reserved opcodes independently
 // of nihstro GetInfo's destination flags, which the production guard itself uses.
 void TestInstructionDecoding() {
@@ -330,7 +330,7 @@ void TestInstructionDecoding() {
             }
         }
     }
-    // CodexAstraLocal: Neither condition/address writes nor flow words prove an output write.
+    // Neither condition/address writes nor flow words prove an output write.
     swizzles.fill(15);
     for (u32 opcode : {0x12U, 0x2eU, 0x2fU, 0x20U, 0x21U, 0x22U, 0x23U, 0x24U,
                       0x25U, 0x26U, 0x27U, 0x28U, 0x29U, 0x2aU, 0x2bU, 0x2cU, 0x2dU}) {
@@ -344,7 +344,7 @@ void TestInstructionDecoding() {
     }
 }
 
-// CodexAstraLocal: A possible conditional write is deliberately outside the
+// A possible conditional write is deliberately outside the
 // absence proof. Show real per-invocation carry so nobody interprets admission
 // as full CPU/GPU equivalence; an unreachable write likewise prevents rejection.
 void TestProofLimits() {
@@ -386,10 +386,10 @@ void TestProofLimits() {
 
     setup.UpdateProgramCode(0, static_cast<u32>(O::END) << 26);
     Check(renderer.AccelerateDrawBatchReady(false), "unreachable possible write was ignored");
-    // CodexAstraLocal: A first-word END is insufficient; no entry-point traversal is promised.
+    // A first-word END is insufficient; no entry-point traversal is promised.
     Check(renderer.ready_vertex_output_rejections == 0, "proof-limit fixture was rejected");
 
-    // CodexAstraLocal: Unknown stale words after END suppress the absence proof,
+    // Unknown stale words after END suppress the absence proof,
     // even when the executed CPU program still leaves its consumed output W zero.
     Vulkan::RasterizerVulkan unknown_tail;
     InitFixture(unknown_tail, false);
@@ -397,7 +397,7 @@ void TestProofLimits() {
     Check(unknown_tail.AccelerateDrawBatchReady(false), "unknown tail was treated as no output write");
 }
 
-// CodexAstraLocal: Hashes are hints. Force collisions and mutate caller storage,
+// Hashes are hints. Force collisions and mutate caller storage,
 // including normally unused tails, then exercise exact-hit reuse and FIFO eviction.
 void TestMemoization() {
     ProgramCode program{};
@@ -426,7 +426,7 @@ void TestMemoization() {
         Check(memo.Get(program, swizzles, 7, 9) == 0, "hot memo verdict changed");
     Check(memo.Scans() == 4 && memo.Hits() == 1001, "hot memo repeated the instruction scan");
 
-    // CodexAstraLocal: Verify the production default capacity, not only the small test cache.
+    // Verify the production default capacity, not only the small test cache.
     OutputWriteMemo<> bounded;
     for (u32 id = 0; id < 130; ++id) {
         swizzles.back() = id;
@@ -434,10 +434,10 @@ void TestMemoization() {
     }
     Check(bounded.Size() == 128 && bounded.Scans() == 130, "production memo storage was unbounded");
 }
-} // CodexAstraLocal: anonymous test namespace
+} // anonymous test namespace
 
 int main(int argc, char** argv) {
-    // CodexAstraLocal: Fail independently at real admission before the larger decoder corpus.
+    // Fail independently at real admission before the larger decoder corpus.
     Check(argc == 2, "expected fixture output directory");
     TestDefaultAndAdmission(argv[1]);
     TestSemanticMapping();

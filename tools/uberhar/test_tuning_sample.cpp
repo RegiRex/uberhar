@@ -5,7 +5,7 @@
 #include <iostream>
 #include "common/uberhar_tuning_sample.h"
 
-// CodexAstraLocal: Exercise the same recorder used by Android with synthetic
+// Exercise the same recorder used by Android with synthetic
 // host/guest clocks; this detects polluted comparisons without requiring a game.
 int main() {
     using Recorder = Common::UberharTuningSample;

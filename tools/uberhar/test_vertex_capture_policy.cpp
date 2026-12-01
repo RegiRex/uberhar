@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// CodexAstraLocal: Exercise diagnostic boundaries independently of the renderer.
+// Exercise diagnostic boundaries independently of the renderer.
 // Evidence may be absent or censored; it must never fabricate a submitted draw.
 #include <array>
 #include <cstdio>
@@ -22,7 +22,7 @@ void Check(bool condition, const char* failure) {
         throw std::runtime_error(failure);
 }
 
-// CodexAstraLocal: Sparse indices can have few elements but require an enormous
+// Sparse indices can have few elements but require an enormous
 // upload; compact high-base meshes instead need only their rebased span.
 void CheckBounds() {
     Check(ValidShape(3, 60000, 60002), "compact high-base mesh rejected");
@@ -57,7 +57,7 @@ void CheckBounds() {
           "metadata/payload budget separation lost");
 }
 
-// CodexAstraLocal: Recording, queue acceptance and completion are distinct facts.
+// Recording, queue acceptance and completion are distinct facts.
 // A later high-water cannot rescue a packet whose actual draw never executed.
 void CheckSubmissionEvidence() {
     RecordedState unassigned;
@@ -80,7 +80,7 @@ void CheckSubmissionEvidence() {
     RecordedState canceled;
     canceled.tick = 17;
     Check(!canceled.Accepted(1000), "canceled command rescued by later submission");
-    // CodexAstraLocal: Separate owner instances cannot inherit another session's
+    // Separate owner instances cannot inherit another session's
     // flag; production integration must also scope the supplied tick high-water.
     RecordedState another_session;
     another_session.tick = 17;
@@ -92,7 +92,7 @@ void CheckSubmissionEvidence() {
     Check(worker_packet.Accepted(31), "worker execution was not visible to owner");
 }
 
-// CodexAstraLocal: Test real phase tokens so startup-generation changes, already
+// Test real phase tokens so startup-generation changes, already
 // Gameplay state and a short finite swap interval cannot silently arm/rearm.
 void CheckPhaseAndWindow() {
     using namespace Common::UberharActivity;
@@ -155,7 +155,7 @@ void CheckPhaseAndWindow() {
         canceled.NextSwap(i % 2 ? Gameplay : 0, false);
     Check(canceled.CurrentState() == Window::State::Closed, "closed window rearmed");
 }
-} // CodexAstraLocal: private policy regression fixtures.
+} // private policy regression fixtures.
 
 int main() {
     try {

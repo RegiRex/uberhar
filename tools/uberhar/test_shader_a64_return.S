@@ -1,4 +1,4 @@
-// CodexAstraLocal: A test-only ABI boundary saves its real caller, seeds every
+// A test-only ABI boundary saves its real caller, seeds every
 // callee-saved register, and recovers its own SP from fixed private storage even
 // when the old shader returns before its epilogue. No signal or device hook.
 .text
@@ -57,7 +57,7 @@ InvokeWithAbiCheck:
     movi v15.16b, #15
     blr x16
 returned:
-    // CodexAstraLocal: Capture before repairing SP; using fixed globals avoids
+    // Capture before repairing SP; using fixed globals avoids
     // following the corrupted test stack or mistaking recovery for JIT success.
     adrp x16, bridge_observation
     ldr x16, [x16, :lo12:bridge_observation]

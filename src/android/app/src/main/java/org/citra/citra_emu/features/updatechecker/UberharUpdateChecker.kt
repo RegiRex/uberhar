@@ -14,7 +14,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-// CodexAstraUlt-2: Main Uberhar releases include alphas; only the release policy
+// Main Uberhar releases include alphas; only the release policy
 // can turn this bounded, unauthenticated metadata request into an update offer.
 object UberharUpdateChecker {
     private const val RELEASES_URL =
@@ -23,7 +23,7 @@ object UberharUpdateChecker {
     private const val NETWORK_TIMEOUT_MS = 5000
     private val requestBudgetNanos = TimeUnit.SECONDS.toNanos(15)
 
-    // CodexAstraUlt-2: The internal connection seam lets offline regressions
+    // The internal connection seam lets offline regressions
     // exercise actual response bounds and cleanup without contacting GitHub.
     internal suspend fun findUpdate(
         currentVersion: String,
@@ -32,7 +32,7 @@ object UberharUpdateChecker {
         }
     ): UberharReleasePolicy.Update? =
         withContext(Dispatchers.IO) {
-            // CodexAstraUlt-2: This never blocks the launcher thread. Failures
+            // This never blocks the launcher thread. Failures
             // stay quiet; the foreground-only schedule bounds later retries.
             var connection: HttpURLConnection? = null
             try {
@@ -52,7 +52,7 @@ object UberharUpdateChecker {
                     return@withContext null
                 }
 
-                // CodexAstraUlt-2: Bound bytes and elapsed reads even when a
+                // Bound bytes and elapsed reads even when a
                 // server omits Content-Length or slowly streams a large body.
                 val body = ByteArrayOutputStream()
                 connection.inputStream.use { input ->

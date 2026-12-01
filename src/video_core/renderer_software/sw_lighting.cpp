@@ -71,7 +71,7 @@ std::pair<Common::Vec4<u8>, Common::Vec4<u8>> ComputeFragmentsColors(
     Common::Vec4f diffuse_sum = {0.0f, 0.0f, 0.0f, 1.0f};
     Common::Vec4f specular_sum = {0.0f, 0.0f, 0.0f, 1.0f};
 
-    // CodexAstraLocal: Every light consumes the same normalized view. Compute
+    // Every light consumes the same normalized view. Compute
     // it at the first original use and reuse the exact scalar result thereafter.
     Common::Vec3f norm_view{};
     for (u32 light_index = 0; light_index <= lighting.max_light_index; ++light_index) {
@@ -96,7 +96,7 @@ std::pair<Common::Vec4<u8>, Common::Vec4<u8>> ComputeFragmentsColors(
             norm_view = view.Normalized();
         }
         Common::Vec3f half_vector = norm_view + light_vector;
-        // CodexAstraLocal: Several LUTs may request the same half-vector.
+        // Several LUTs may request the same half-vector.
         // Normalize on its first actual use, preserving zero/NaN behavior and
         // avoiding both repeated square roots and unused speculative work.
         Common::Vec3f normalized_half{};

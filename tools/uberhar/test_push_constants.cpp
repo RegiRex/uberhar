@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// AstraEH: Execute queued draws against an independent command-state model.
+// Execute queued draws against an independent command-state model.
 // This tests actual production value reuse, not Vulkan driver speed or GPU pixels.
 #include <array>
 #include <cstring>
@@ -24,7 +24,7 @@ bool Equal(const Value& a, const Value& b) {
     return std::memcmp(&a, &b, sizeof(Value)) == 0;
 }
 
-// AstraEH: Model the API state independently. A foreign partial write changes
+// Model the API state independently. A foreign partial write changes
 // values/layout; new command buffers start undefined. Compute/descriptor binds
 // leave fragment values alone. No model state is used to decide cache reuse.
 struct DriverModel {
@@ -74,7 +74,7 @@ struct Producer {
     }
 };
 
-// AstraEH: Delayed execution is deliberate: all later register changes have
+// Delayed execution is deliberate: all later register changes have
 // happened before the first command runs, so reference-capture mistakes matter.
 void Execute(const Producer& producer, Cache& cache, DriverModel& driver) {
     for (const auto& command : producer.commands) {
@@ -116,7 +116,7 @@ int main() {
     driver.Draw(original);
     Require(!cache.UploadIfChanged(original, [&](const Value& v) { driver.Upload(v); }),
             "Equal full block uploaded twice");
-    // AstraEH: Every ABI byte, including high lighting words, must cause an upload.
+    // Every ABI byte, including high lighting words, must cause an upload.
     for (std::size_t byte = 0; byte < sizeof(Value); ++byte) {
         auto changed = original;
         reinterpret_cast<unsigned char*>(&changed)[byte] ^= 0x80;
@@ -127,7 +127,7 @@ int main() {
                 "Repeated changed block uploaded twice");
         cache.UploadIfChanged(original, [&](const Value& v) { driver.Upload(v); });
     }
-    // AstraEH: Failed emission must not commit the new shadow value.
+    // Failed emission must not commit the new shadow value.
     auto changed = original;
     changed.lighting_ops_hi = 1;
     bool failed{};
@@ -147,7 +147,7 @@ int main() {
     Producer directed;
     directed.Draw(original, true);
     directed.Draw(original, true);
-    // AstraEH: Foreign state -> specialized winner -> generic is the subtle case:
+    // Foreign state -> specialized winner -> generic is the subtle case:
     // specialization consumes the dirty flag but must leave the shadow invalid.
     directed.Event(Kind::ForeignWrite);
     directed.Draw(changed, false);
@@ -166,7 +166,7 @@ int main() {
     Require(cache.Stats().uploads == 5 && cache.Stats().reuses == 2,
             "Directed invalidation/selection sequence changed");
 
-    // AstraEH: Reproducible mixed streams include chunk-like reports (no reset),
+    // Reproducible mixed streams include chunk-like reports (no reset),
     // new buffers, foreign layout writes, repeated bytes and selected-path changes.
     u32 rng = 0x160916;
     const auto next = [&] {
@@ -198,7 +198,7 @@ int main() {
     const auto stats = cache.Stats();
     Require(stats.requests == stats.uploads + stats.reuses && stats.reuses > 100000,
             "Mixed stream did not exercise exact suppression");
-    // AstraEH: Simulate a fully drained title switch. Equal bytes still need the
+    // Simulate a fully drained title switch. Equal bytes still need the
     // first new upload, and counters start over with the new title.
     cache.Reset();
     driver = {};

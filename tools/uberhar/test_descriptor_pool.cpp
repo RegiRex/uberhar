@@ -1,7 +1,7 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
 
-// CodexAstraLocal: The driver inserts the actual ResourcePool/DescriptorHeap
+// The driver inserts the actual ResourcePool/DescriptorHeap
 // definitions below. Vulkan-Hpp and its unique-owner deleters stay real; only
 // the Vulkan endpoints, device counters and GPU-completion source are modeled.
 #include <algorithm>
@@ -56,7 +56,7 @@ struct Driver {
     }
 } driver;
 
-// CodexAstraLocal: Enforce both maxSets and every descriptor-type/array budget;
+// Enforce both maxSets and every descriptor-type/array budget;
 // permissive software Vulkan drivers did not expose the original 64/16 defect.
 VKAPI_ATTR VkResult VKAPI_CALL CreateLayout(VkDevice, const VkDescriptorSetLayoutCreateInfo* info,
                                            const VkAllocationCallbacks*, VkDescriptorSetLayout* out) {
@@ -137,7 +137,7 @@ std::string Terminal(F&& operation) {
 } // namespace
 
 namespace Vulkan {
-// CodexAstraLocal: Synthetic completion values exercise the real fence search;
+// Synthetic completion values exercise the real fence search;
 // instance counters independently track successful ownership publication/free.
 class MasterSemaphore {
 public:
@@ -157,7 +157,7 @@ public:
     void RecordDescriptorSetAllocation(u64 n) const noexcept { sets += n; set_allocations += n; }
     void RecordDescriptorSetFree(u64 n) const noexcept { sets -= n; set_frees += n; }
 };
-// CodexAstraLocal: Debug naming is disabled in this endpoint fixture; its adapter
+// Debug naming is disabled in this endpoint fixture; its adapter
 // accepts the real call shape without creating a logging/debug-utils dependency.
 template <typename... T> void SetObjectName(T&&...) {}
 #define ASSERT(condition) Check(condition, "production allocation batch invariant")
@@ -165,7 +165,7 @@ template <typename... T> void SetObjectName(T&&...) {}
 // UBERHAR_DESCRIPTOR_METHODS
 #undef ASSERT
 
-// CodexAstraLocal: Inspect the protected fence contract through an ordinary
+// Inspect the protected fence contract through an ordinary
 // derived owner, without exposing DescriptorHeap internals or modeling its loop.
 class FaultPool final : public ResourcePool {
 public:
@@ -217,13 +217,13 @@ void CheckContract(std::span<const vk::DescriptorSetLayoutBinding> bindings, u32
     Check(instance.pools == 0 && instance.sets == 0, "successful owners and sets retired exactly");
 }
 void ProductionContracts() {
-    // CodexAstraLocal: Exact binding declarations and hint expressions are
+    // Exact binding declarations and hint expressions are
     // inserted from actual graphics, rectangle, blit and presentation owners.
     // UBERHAR_OWNER_CONTRACTS
 }
 
 void FailureControls() {
-    // CodexAstraLocal: Failure after existing live batches may not remove their
+    // Failure after existing live batches may not remove their
     // pools/ticks or leave resized null slots available to a subsequent Commit.
     for (const auto result : {VK_ERROR_OUT_OF_HOST_MEMORY, VK_ERROR_OUT_OF_DEVICE_MEMORY,
                               VK_ERROR_DEVICE_LOST, VK_ERROR_UNKNOWN}) {
@@ -286,7 +286,7 @@ void FailureControls() {
               "rollback and final retirement have balanced publication counters");
     }
 
-    // CodexAstraLocal: A later retained pool can succeed after fragmentation;
+    // A later retained pool can succeed after fragmentation;
     // recovery must not create a fresh pool or discard previously live sets.
     Reset();
     {
@@ -301,7 +301,7 @@ void FailureControls() {
               driver.creations == 2, "second retained pool succeeds without another fresh owner");
     }
 
-    // CodexAstraLocal: Driver creation failures are also typed, finite and do
+    // Driver creation failures are also typed, finite and do
     // not publish null owners, even when a previous descriptor set is live.
     for (bool layout : {true, false}) {
         Reset();
@@ -351,7 +351,7 @@ int main() {
     dispatcher.vkAllocateDescriptorSets = AllocateSets;
     try {
         ProductionContracts();
-        // CodexAstraLocal: Surviving consumers use hints of at least 16. Exercise
+        // Surviving consumers use hints of at least 16. Exercise
         // the shared 64-set minimum with a nonzero small hint before zero, so
         // removing that minimum fails its capacity assertion before overflow math.
         for (const u32 hint : {4U, 0U, 1U, 16U, 32U, 1024U})
@@ -362,7 +362,7 @@ int main() {
         arrays[2].descriptorType = vk::DescriptorType::eUniformBuffer;
         arrays[2].descriptorCount = 5;
         CheckContract(arrays, 4, 64);
-        // CodexAstraLocal: Invalid arithmetic fails before any Vulkan allocation;
+        // Invalid arithmetic fails before any Vulkan allocation;
         // individual arrays and the sum of same-type bindings are both checked.
         for (unsigned kind = 0; kind < 3; ++kind) {
             Reset();

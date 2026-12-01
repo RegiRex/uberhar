@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// AstraPro: Exercise production admission, PICA assembly and Vulkan topology
+// Exercise production admission, PICA assembly and Vulkan topology
 // mapping. Simulated promotion tests order/state, NOT game GPU shader precision.
 #include <array>
 #include <cstdio>
@@ -11,7 +11,7 @@
 #include "video_core/renderer_vulkan/uberhar_gpu_vertex_policy.h"
 #include "video_core/renderer_vulkan/pica_to_vk.h"
 #include "video_core/rasterizer_cache/framebuffer_base.h"
-// CodexAstraLocal: Exercise the production format-aware depth/stencil write predicate.
+// Exercise the production format-aware depth/stencil write predicate.
 #include "video_core/renderer_vulkan/vk_graphics_pipeline.h"
 
 namespace Common::Log {
@@ -42,10 +42,10 @@ public:
     void InvalidateRegion(PAddr address, u32 bytes, SurfaceId owner) {
         if (address != 4096 || bytes != 64) throw std::runtime_error("Bad invalidation");
         ++invalidations;
-        // CodexAstraLocal: Retain exact owners/order to catch lost color writes.
+        // Retain exact owners/order to catch lost color writes.
         owners.push_back(owner);
     }
-    // CodexAstraLocal: Use the real saturating counters at the recording boundary.
+    // Use the real saturating counters at the recording boundary.
     void RecordFramebufferDepthInvalidation(bool writes) { depth_stats.Record(writes); }
     FramebufferDepthInvalidationStats depth_stats;
     std::vector<SurfaceId> owners;
@@ -60,7 +60,7 @@ void Check(bool value, const char* why) {
 using Topology = Pica::PipelineRegs::TriangleTopology;
 using Triangle = std::array<u32, 3>;
 
-// AstraPro: Execute the real persistent CPU assembler, including partial tails
+// Execute the real persistent CPU assembler, including partial tails
 // and GS winding. Keep the independent GPU triangle-list model separate below.
 void Submit(Pica::PrimitiveAssembler& assembler, const std::vector<u32>& indices,
             std::vector<Triangle>& triangles) {
@@ -119,7 +119,7 @@ int main() {
     }
     Check(gpu + cpu == 200000 && gpu && cpu, "Dropped or duplicated model draw");
 
-    // AstraPro: Differential mixed-route sequences against uninterrupted CPU
+    // Differential mixed-route sequences against uninterrupted CPU
     // assembly. Promotion leaves the persistent assembler untouched. Include
     // incomplete draws, winding left by an earlier emitter, duplicate indices,
     // deferred/failed pipelines, and topology reconfiguration/reset boundaries.
@@ -166,7 +166,7 @@ int main() {
     }
     Check(shader_promoted && promoted < assembly_draws, "Missing Shader promotion or CPU recovery");
 
-    // AstraPro: REAL production RAII helper, not a replacement ownership model.
+    // REAL production RAII helper, not a replacement ownership model.
     VideoCore::RasterizerCache<FakeBackend> cache;
     FakeBackend::Framebuffer fb;
     Pica::RasterizerRegs regs{};
@@ -176,7 +176,7 @@ int main() {
         h.CancelInvalidation();
     }
     Check(cache.reads == 0 && cache.invalidations == 0, "Abandoned candidate dirtied framebuffer");
-    // CodexAstraLocal: Canceled preparation must not inflate either exit population.
+    // Canceled preparation must not inflate either exit population.
     Check(cache.depth_stats.invalidated == 0 && cache.depth_stats.read_only == 0,
           "Canceled candidate entered depth exit counters");
     { const VideoCore::FramebufferHelper<FakeBackend> h{&cache,&fb,false,regs,area}; }
@@ -186,7 +186,7 @@ int main() {
     Check(cache.depth_stats.invalidated == 2 && cache.depth_stats.read_only == 0,
           "Conservative default depth ownership was not counted");
 
-    // CodexAstraLocal: Named permissions exercise the real Vulkan predicate and
+    // Named permissions exercise the real Vulkan predicate and
     // helper destructor together. All stencil actions intentionally remain Keep:
     // nonzero writable masks stay conservative regardless of operation analysis.
     using Format = VideoCore::PixelFormat;
@@ -243,7 +243,7 @@ int main() {
             }
         }
     }
-    // CodexAstraLocal: Diagnostic totals remain bounded without wrapping into
+    // Diagnostic totals remain bounded without wrapping into
     // plausible small populations on an arbitrarily long renderer lifetime.
     VideoCore::FramebufferDepthInvalidationStats saturated{
         std::numeric_limits<u64>::max(), std::numeric_limits<u64>::max()};

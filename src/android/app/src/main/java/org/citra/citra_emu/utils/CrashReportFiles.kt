@@ -7,7 +7,7 @@ import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.io.IOException
 
-// AstraEH: Reports live in the user's existing log folder, not an in-app crash browser.
+// Reports live in the user's existing log folder, not an in-app crash browser.
 // Android's existing document permission suffices; inaccessible storage keeps private evidence.
 object CrashReportFiles {
     fun publish(context: Context, reports: List<File>): Int {
@@ -37,7 +37,7 @@ object CrashReportFiles {
                 if (!file.renameTo(name)) throw IOException("Cannot finish crash file")
             }
         }
-        // AstraEH: One damaged destination must not block unrelated preserved reports.
+        // One damaged destination must not block unrelated preserved reports.
         var failure: Exception? = null
         reports.forEach {
             try {

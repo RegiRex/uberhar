@@ -5,7 +5,7 @@
 #pragma once
 
 #include <optional>
-#include <memory> // CodexAstraLocal: Queued coherent uploads retain their allocation.
+#include <memory> // Queued coherent uploads retain their allocation.
 #include <span>
 #include <tuple>
 #include <vector>
@@ -25,12 +25,12 @@ class Scheduler;
 class StreamBuffer final {
     static constexpr std::size_t MAX_BUFFER_VIEWS = 3;
 
-    // CodexAstraLocal: One allocation owner is shared only with deferred upload
+    // One allocation owner is shared only with deferred upload
     // commands. GPU retirement still uses the existing scheduler/tick contract.
     class Allocation;
 
 public:
-    // CodexAstraLocal: A reservation is bound to one stream and Map generation;
+    // A reservation is bound to one stream and Map generation;
     // ring wrap cannot turn an old offset into a valid current reservation.
     class DeferredMapping final {
     private:
@@ -43,7 +43,7 @@ public:
         u64 generation;
     };
 
-    // CodexAstraLocal: A move-only command payload captures a sealed range. Only
+    // A move-only command payload captures a sealed range. Only
     // the ordered Vulkan worker publishes bytes; it never mutates ring cursors.
     class DeferredUpload final {
     public:
@@ -80,23 +80,23 @@ public:
     /// Ensures that "size" bytes of memory are available to the GPU, potentially recording a copy.
     void Commit(u32 size);
 
-    // CodexAstraLocal: Cached shader ranges can be consumed without a new
+    // Cached shader ranges can be consumed without a new
     // Commit. The owner calls this after the actual draw enqueue, at its final
     // tick, so wrap cannot overwrite bytes still referenced by that draw.
     void MarkDrawUse() noexcept;
 
-    // CodexAstraLocal: Admission must happen before Map. The normal owner Map
+    // Admission must happen before Map. The normal owner Map
     // reserves the range; seal it after final pipeline binding at the draw tick.
     // Noncoherent/download buffers retain synchronous Commit and are not admitted.
     bool CanDeferUpload() const noexcept;
     std::optional<DeferredMapping> MapDeferredUpload(u32 size, u64 alignment);
-    // CodexAstraLocal: Immediately after an ordinary Map, optionally retain its
+    // Immediately after an ordinary Map, optionally retain its
     // exact generation for a late selected owned CPU upload. This does not Map,
     // advance the ring or wait; ordinary fallback can still Commit directly.
     std::optional<DeferredMapping> SnapshotDeferredMapping(u32 size) const noexcept;
     std::optional<DeferredUpload> CommitDeferredUpload(const DeferredMapping& reservation);
 
-    // CodexAstraLocal: Copy bounded already-written upload bytes for an armed
+    // Copy bounded already-written upload bytes for an armed
     // diagnostic. This never maps, invalidates, flushes, commits or waits.
     bool CopyHostWrittenBytes(u64 read_offset, std::span<u8> destination) const noexcept;
 
@@ -104,7 +104,7 @@ public:
         return buffer;
     }
 
-    // CodexAstraLocal: The retired independent producer no longer queries private upload capacity.
+    // The retired independent producer no longer queries private upload capacity.
 
 private:
     struct Watch {
@@ -115,7 +115,7 @@ private:
     /// Creates Vulkan buffer handles committing the required the required memory.
     void CreateBuffers(u64 prefered_size);
 
-    // CodexAstraUlt: Release partial failed attempts and complete owned buffers
+    // Release partial failed attempts and complete owned buffers
     // through the same ordered cleanup, including their raw allocation ledger.
     void DestroyBuffers() noexcept;
 
@@ -132,11 +132,11 @@ private:
     vk::Buffer buffer;        ///< Mapped buffer.
     vk::DeviceMemory memory;  ///< Memory allocation.
     u8* mapped{};             ///< Pointer to the mapped memory
-    // CodexAstraLocal: Raw aliases above preserve ordinary ring operations;
+    // Raw aliases above preserve ordinary ring operations;
     // complete allocations are released by this owner after the last command lease.
     std::shared_ptr<Allocation> allocation;
     u64 stream_buffer_size{}; ///< Stream buffer size.
-    // CodexAstraUlt: Actual VkDeviceMemory requirement size, not requested buffer
+    // Actual VkDeviceMemory requirement size, not requested buffer
     // capacity; VMA does not own these allocations.
     u64 allocation_bytes{};
     vk::BufferUsageFlags usage{};
@@ -145,11 +145,11 @@ private:
     u32 offset{};       ///< Buffer iterator.
     u32 mapped_size{};  ///< Size reserved for the current copy.
     bool is_coherent{}; ///< True if the buffer is coherent
-    // CodexAstraLocal: Saturation permanently closes deferred admission instead
+    // Saturation permanently closes deferred admission instead
     // of allowing a stale reservation to become current after integer wrap.
     u64 mapping_generation{};
 
-    // CodexAstraLocal: A conservative last-consumer fence protects every cached
+    // A conservative last-consumer fence protects every cached
     // range in this ring generation. Unmarked geometry/upload rings are unchanged.
     u64 last_draw_use_tick{};
 

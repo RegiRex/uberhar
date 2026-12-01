@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CodexAstraLocal: Test actual parallel-memory admission predicates in modeled owners."""
+"""Test actual parallel-memory admission predicates in modeled owners."""
 import argparse
 import hashlib
 import json
@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 
 
-# CodexAstraLocal: Extract complete production definitions, rejecting ambiguous
+# Extract complete production definitions, rejecting ambiguous
 # seams. The fixture supplies dependency shells rather than reimplementing gates.
 def definition(text, signature):
     if text.count(signature) != 1:
@@ -45,14 +45,14 @@ def main():
         "directory": "src/core/hle/service/fs/directory.cpp",
         "script": "tools/uberhar/test_parallel_memory.py",
         "fixture": "tools/uberhar/test_parallel_memory.cpp",
-        # CodexAstraLocal: Bind every actual capability and its Pica consumer.
+        # Bind every actual capability and its Pica consumer.
         "cpu_default": "src/core/arm/arm_interface.h",
         "cpu_jit": "src/core/arm/dynarmic/arm_dynarmic.h",
         "shader_default": "src/video_core/shader/shader.h",
         "shader_jit": "src/video_core/shader/shader_jit.h",
         "pica": "src/video_core/pica/pica_core.cpp",
         "contract": "src/video_core/pica/uberhar_parallel_vertex.h",
-        # CodexAstraLocal: Pin the actual sink contract and both implementation
+        # Pin the actual sink contract and both implementation
         # families; software submission can synchronously change guest inputs.
         "raster_default": "src/video_core/rasterizer_interface.h",
         "raster_accelerated": "src/video_core/rasterizer_accelerated.h",
@@ -66,7 +66,7 @@ def main():
                 for value in paths.values()}
 
     proof = {
-        "author": "CodexAstraLocal", "sources_before": hashes(), "variants": [],
+        "author": "Uberhar", "sources_before": hashes(), "variants": [],
         "scope": "Actual getters and atomic counter methods in modeled owner/dependency shells; "
                  "no full DSP/core/target execution or scheduling-cost measurement",
     }
@@ -80,7 +80,7 @@ def main():
             "begin_end": definition(sources["kernel"], "void ReportAsyncState(bool state)"),
             "pending": definition(sources["kernel"], "bool AreAsyncOperationsPending()"),
         }
-        # CodexAstraLocal: Execute the current domain selector and capability
+        # Execute the current domain selector and capability
         # bodies, substituting only the fixture's owner for the global singleton.
         for key, signature in (
             ("cpu_default", "virtual bool IsHostFpStatusIsolated() const"),
@@ -89,7 +89,7 @@ def main():
             ("shader_jit", "bool SupportsObservableVertexContract() const override")):
             blocks[key] = definition(sources[key], signature)
         blocks["fp_system"] = definition(sources["core"], "bool System::IsHostFpStatusIsolated() const")
-        # CodexAstraLocal: Exercise the production submission guard with unknown
+        # Exercise the production submission guard with unknown
         # and accelerated sinks instead of inferring safety from a graphics setting.
         blocks["raster_default"] = definition(sources["raster_default"],
             "virtual bool DefersGuestMemoryWritesUntilDraw() const")
@@ -111,7 +111,7 @@ def main():
         if blocks["selector"] == selector:
             raise RuntimeError("Actual owner lookup seam changed")
 
-        # CodexAstraLocal: Bind the source scheduling facts outside the modeled
+        # Bind the source scheduling facts outside the modeled
         # owners: increment before dispatch and decrement after owner completion.
         # A real asynchronous directory write makes this guard materially needed.
         async_def = definition(sources["ipc"], "void RunAsync(AsyncFunctor async_section,")
@@ -127,7 +127,7 @@ def main():
             "constructed_lle_mode": "multithread(multithread)" in sources["lle"],
             "directory_worker_writes": directory.index("async_data->buffer->Write(entries.data(), 0,") < directory.index("IPC::RequestBuilder"),
             "actual_runtime_not_settings": "Settings::" not in blocks["core"] + blocks["lle"],
-            # CodexAstraLocal: Bind the default-refusing software declaration
+            # Bind the default-refusing software declaration
             # and ensure the actual guard precedes any parallel batch execution.
             "software_retains_default": "DefersGuestMemoryWritesUntilDraw" not in sources["raster_software"],
             "submission_guard_before_parallel": sources["pica"].index(blocks["raster_guard"]) < sources["pica"].index("counts = parallel.batch.Run("),
@@ -147,14 +147,14 @@ def main():
         proof["extracted"] = blocks
         variants = [("baseline-no-rpc", source, False, None),
                     ("baseline-rpc", source, True, None)]
-        # CodexAstraLocal: Cross both compiled host branches independently of
+        # Cross both compiled host branches independently of
         # the execution machine; the separate NDK/QEMU gate proves ARM64 status.
         arm64_source = source.replace("#define UBERHAR_FP_HOST 0", "#define UBERHAR_FP_HOST 1")
         if arm64_source == source:
             raise RuntimeError("Fixture architecture seam changed")
         variants += [("baseline-a64-no-rpc", arm64_source, False, None),
                      ("baseline-a64-rpc", arm64_source, True, None)]
-        # CodexAstraLocal: Every deliberate unsafe predicate must compile and fail
+        # Every deliberate unsafe predicate must compile and fail
         # its named runtime assertion; a parser/compiler error is not a passed mutant.
         mutations = [
             ("unknown-dsp", blocks["dsp"], blocks["dsp"].replace("return true;", "return false;"), "unknown DSP must refuse"),
@@ -168,7 +168,7 @@ def main():
                 raise RuntimeError(f"Nonunique mutation: {name}")
             variants.append((name, source.replace(old, new), True, message))
 
-        # CodexAstraLocal: Deliberate opt-ins must reach a named domain assertion;
+        # Deliberate opt-ins must reach a named domain assertion;
         # omitted engine checks or lifetime guards cannot masquerade as coverage.
         capability_mutations = [
             ("unknown-cpu-status", blocks["cpu_default"], blocks["cpu_default"].replace("return false;", "return true;"), "unknown CPU status must refuse"),
@@ -176,7 +176,7 @@ def main():
             ("missing-cpu-capability", "system.IsHostFpStatusIsolated()\n", "true\n", "empty CPU selector must refuse"),
             ("missing-shader-capability", "shader_engine->SupportsObservableVertexContract() &&", "true &&", "both actual engines must opt in"),
             ("empty-owners-optin", blocks["fp_system"], "bool System::IsHostFpStatusIsolated() const { return true; }", "empty CPU owners must refuse"),
-            # CodexAstraLocal: Unsafe default opt-in and a missing consumer guard
+            # Unsafe default opt-in and a missing consumer guard
             # must both fail at runtime, not merely trigger a source-text check.
             ("unknown-submission-optin", blocks["raster_default"], blocks["raster_default"].replace("return false;", "return true;"), "immediate submission must refuse"),
             ("missing-submission-guard", blocks["raster_guard"], "", "immediate submission must refuse"),
@@ -186,7 +186,7 @@ def main():
                 raise RuntimeError(f"Nonunique capability mutation: {name}")
             variants.append((name, arm64_source.replace(old, new), True, message))
 
-        # CodexAstraLocal: This is a predicate/lifetime oracle, not a microbenchmark.
+        # This is a predicate/lifetime oracle, not a microbenchmark.
         # Avoid optimizer-specific speculative devirtualization warnings in minimal
         # dependency shells; full production translation units use normal build flags.
         flags = shlex.split(os.environ.get("CXX", "c++")) + [

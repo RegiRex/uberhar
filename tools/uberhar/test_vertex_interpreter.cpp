@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version. Refer to license.txt.
-// AstraEH: Exercise production interpreter control flow and prove ordinary Run
+// Exercise production interpreter control flow and prove ordinary Run
 // calls allocate no heap storage. This is not a benchmark of a Thor game workload.
 #include <cstdio>
 #include <cstdlib>

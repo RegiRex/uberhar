@@ -19,7 +19,7 @@ import org.citra.citra_emu.features.settings.model.UberharTuningEngine
 import org.json.JSONObject
 import java.util.Locale
 
-/** CodexAstraLocal: Opt-in advice only. Every profile edit and launch remains a manual owner
+/** Opt-in advice only. Every profile edit and launch remains a manual owner
  * action; the UI can mark/collect a native sample but cannot apply or restore preferences. */
 class PerformanceTuningController(
     private val parent: LinearLayout,
@@ -106,7 +106,7 @@ class PerformanceTuningController(
             add(R.string.tuning_recommend) { act(true) { store.recommend(); open() } }
         }
         add(R.string.tuning_evidence) { message(evidence(value)) }
-        // CodexAstraLocal: Export text contains evidence only; Android's chooser leaves
+        // Export text contains evidence only; Android's chooser leaves
         // destination and sharing to the owner. No profile or preference is applied.
         actions += "Export measured comparisons" to {
             act {
@@ -132,7 +132,7 @@ class PerformanceTuningController(
                 "prepare", "ready" -> context.getString(R.string.tuning_next_step, store.step(value))
                 else -> context.getString(R.string.tuning_results_ready)
             }
-        // CodexAstraLocal: Keep the title compact; long scene/condition details belong in
+        // Keep the title compact; long scene/condition details belong in
         // the scrollable action list and a separate message, not an oversized dialog header.
         actions.add(0, context.getString(R.string.tuning_session_details,
             if (currentContext) state else context.getString(R.string.tuning_stale_status)) to { message(summary); Unit })
@@ -265,7 +265,7 @@ class PerformanceTuningController(
             }
             if (value.getString("state") == "invalid") lines += context.getString(R.string.tuning_stale)
         }
-        // CodexAstraLocal: Primary changes always use the matching measured bracket.
+        // Primary changes always use the matching measured bracket.
         // Secondary changes appear only after explicit accepted recommendation.
         val report = requireNotNull(session).comparisonReport(value)
         val rows = report.getJSONArray("rows")

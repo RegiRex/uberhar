@@ -23,11 +23,7 @@ namespace Service::SOC {
 
 /// Holds information about a particular socket
 struct SocketHolder {
-#ifdef _WIN32
-    using SOCKET = unsigned long long;
-#else
     using SOCKET = int;
-#endif // _WIN32
 
     SOCKET socket_fd;     ///< The socket descriptor
     bool blocking = true; ///< Whether the socket is blocking or not.

@@ -1,7 +1,7 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
 
-// AstraEH: Exercise the production family canonicalizer against generated GLSL,
+// Exercise the production family canonicalizer against generated GLSL,
 // including states that must stay distinct. A logging failure aborts the probe.
 #include <cstring>
 #include <stdexcept>
@@ -25,7 +25,7 @@ using Framebuffer = Pica::FramebufferRegs;
 using Texture = Pica::TexturingRegs::TextureConfig;
 using Fog = Pica::TexturingRegs::FogMode;
 
-// AstraEH: Comparing the full representation also verifies deterministic keys,
+// Comparing the full representation also verifies deterministic keys,
 // not just the extremely likely absence of a hash collision in a small corpus.
 bool Equal(const FSConfig& a, const FSConfig& b) {
     return std::memcmp(&a, &b, sizeof(FSConfig)) == 0;
@@ -64,7 +64,7 @@ void CheckPair(const FSConfig& a, const FSConfig& b, const Profile& profile, boo
     same ? ++aliases : ++distinctions;
 }
 
-// AstraEH: Keep an independent copy of the pre-0.1.7 admission predicate. Reason
+// Keep an independent copy of the pre-0.1.7 admission predicate. Reason
 // diagnostics must not widen coverage or silently alter the established fallback.
 bool LegacySupport(const FSConfig& c, const UserConfig& u) {
     if (c.UsesSpirvIncompatibleConfig() || c.texture.texture0_type == Texture::Shadow2D ||
@@ -126,7 +126,7 @@ void CheckSupportReasons() {
     verify(c, {}, Reason::LightingLut);
     c.lighting.enable.Assign(0);
     verify(c, {}, Reason::Ready);
-    // AstraEH: Alpha AddSigned is ignored under Dot3_RGBA. Test every TEV slot.
+    // Alpha AddSigned is ignored under Dot3_RGBA. Test every TEV slot.
     for (u32 slot = 0; slot < 6; ++slot) {
         c = base;
         Pica::TexturingRegs::TevStageConfig stage = c.texture.tev_stages[slot];
@@ -139,7 +139,7 @@ void CheckSupportReasons() {
         stage.color_op.Assign(Op::Dot3_RGBA); c.texture.tev_stages[slot].ops_raw = stage.ops_raw;
         verify(c, {}, Reason::Ready);
     }
-    // AstraEH: Mixed-invalid cases verify first-reason precedence against the
+    // Mixed-invalid cases verify first-reason precedence against the
     // original boolean gate without constructing or executing invalid shaders.
     for (u32 bits = 0; bits < 1024; ++bits) {
         c = base;
@@ -169,7 +169,7 @@ void CheckSupportReasons() {
 
 int main() {
     CheckSupportReasons();
-    // AstraEH: Cross device profiles and live fog/lighting/blending choices so
+    // Cross device profiles and live fog/lighting/blending choices so
     // aliases are checked in both simple and more expensive fragment families.
     for (u32 flags = 0; flags < 32; ++flags) {
         Profile profile{};
@@ -184,7 +184,7 @@ int main() {
         regs.texturing.fog_mode.Assign((flags & 16) ? Fog::Fog : Fog::None);
         const FSConfig base{regs};
 
-        // AstraEH: All six wrap axes now share source; active border checks move
+        // All six wrap axes now share source; active border checks move
         // into per-draw data rather than being dropped from the actual behavior.
         for (u32 axis = 0; axis < 6; ++axis) {
             for (u32 mode = 1; mode < 8; ++mode) {
@@ -205,7 +205,7 @@ int main() {
             }
         }
 
-        // AstraEH: Native Vulkan blending retains its own pipeline key. Its
+        // Native Vulkan blending retains its own pipeline key. Its
         // requested equations/factors must not fragment the fragment-module cache.
         if (base.framebuffer.alphablend_enable) {
             for (u32 equation = 0; equation < 5; ++equation) {
@@ -222,7 +222,7 @@ int main() {
             }
         }
 
-        // AstraEH: Active shader-emulated clear/set operations must survive;
+        // Active shader-emulated clear/set operations must survive;
         // unsupported emulated logic operations are not introduced by this test.
         for (u32 operation = 0; operation < 16; ++operation) {
             const auto op = static_cast<Framebuffer::LogicOp>(operation);
@@ -252,14 +252,14 @@ int main() {
         variant.texture.texture0_type.Assign(Texture::TextureType::TextureCube);
         CheckPair(base, variant, profile, false, "Texture resource type collapsed");
 
-        // AstraEH: TEV instructions and buffer writes are runtime inputs in both
+        // TEV instructions and buffer writes are runtime inputs in both
         // paths. Canonicalizing them must not mutate the caller's push constants.
         variant = base;
         variant.texture.tev_stages[2].sources_raw = 0x000f000f;
         variant.texture.combiner_buffer_input.Assign(255);
         CheckPair(base, variant, profile, true, "Runtime TEV data entered the family key");
     }
-    // AstraEH: Each runtime lighting dimension must alias without changing
+    // Each runtime lighting dimension must alias without changing
     // source; structural lighting changes must remain distinct. Numerical
     // behavior is independently checked against specialized rendering by the full
     // fragment corpus.
@@ -319,7 +319,7 @@ int main() {
                 }
             }
         }
-        // AstraEH: Exhaust all global LUT enable masks and configurations. An
+        // Exhaust all global LUT enable masks and configurations. An
         // independent support matrix checks packing, including spotlight's dummy
         // enable and red fallback channels; the render corpus checks their values.
         constexpr std::array modes{0U, 1U, 2U, 3U, 4U, 5U, 6U, 8U};
@@ -362,7 +362,7 @@ int main() {
         variant = base;
         variant.lighting.lights[0].directional.Assign(1);
         CheckPair(base, variant, profile, true, "Runtime directional flag split a family");
-        // AstraEH: Cover both transport words and every slot bit independently;
+        // Cover both transport words and every slot bit independently;
         // compact/current keys merge these states while the 0.0.14 census does not.
         for (u32 count = 0; count <= 8; ++count) {
             for (u32 slot = 0; slot < 8; ++slot) {

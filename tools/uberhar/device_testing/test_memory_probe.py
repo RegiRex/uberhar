@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright 2026 Uberhar contributors
 # Licensed under GPLv2 or any later version; see license.txt.
-"""CodexAstraLocal: Offline parser/schedule controls with a fake client; never contacts ADB."""
+"""Offline parser/schedule controls with a fake client; never contacts ADB."""
 import argparse
 import hashlib
 import importlib.util
@@ -18,7 +18,7 @@ spec.loader.exec_module(probe)
 OUTPUT = None
 
 
-# CodexAstraLocal: Synthetic kernel replies exercise exact fixed framing and
+# Synthetic kernel replies exercise exact fixed framing and
 # independent file failures without claiming actual kernel or device execution.
 def reply(index=0, edits=None):
     values = {
@@ -40,7 +40,7 @@ def reply(index=0, edits=None):
 
 
 class FakeClock:
-    # CodexAstraLocal: Deterministic clock makes deadline and scheduling controls
+    # Deterministic clock makes deadline and scheduling controls
     # run immediately, including missed slots and delayed query completion.
     def __init__(self):
         self.now = 0.0
@@ -58,7 +58,7 @@ class FakeClock:
 
 
 class FakeClient:
-    # CodexAstraLocal: The interface models only observed replies/failures; the
+    # The interface models only observed replies/failures; the
     # existing LocalAdb wire implementation is reused, not re-proven by this fake.
     def __init__(self, clock, fail=None, rows=None, lag=0.1, listing="TEST device\n"):
         self.clock, self.fail, self.rows, self.lag = clock, fail, rows, lag
@@ -76,10 +76,10 @@ class FakeClient:
 
 
 class Tests(unittest.TestCase):
-    # CodexAstraLocal: Parser controls reject malformed units, incomplete records,
+    # Parser controls reject malformed units, incomplete records,
     # duplicates and resets rather than silently producing plausible zero values.
     def test_colocated_client_and_missing_explicit_root(self):
-        # CodexAstraLocal: Packaging must use the adjacent reviewed client while
+        # Packaging must use the adjacent reviewed client while
         # an invalid explicit root fails instead of selecting another transport.
         _, path = probe.load_probe()
         self.assertEqual(path.resolve(), (HERE / "device_probe.py").resolve())
@@ -185,7 +185,7 @@ class Tests(unittest.TestCase):
         row = probe.interval(a, b)
         self.assertIsNone(row["pressure_stall_us"]["some"]["delta"])
 
-    # CodexAstraLocal: Full collector controls preserve create-only artifacts,
+    # Full collector controls preserve create-only artifacts,
     # exact serial selection, failed observer bounds and a no-retry deadline.
     def run_collect(self, **kwargs):
         clock = kwargs.pop("clock", FakeClock())
@@ -245,7 +245,7 @@ class Tests(unittest.TestCase):
         self.assertEqual(result["samples"][1]["reason"], "scheduled_sample_missed_no_catchup")
 
     def test_full_opening_schedule_is_finite(self):
-        # CodexAstraLocal: Exercise the new maximum with the fake clock, retaining
+        # Exercise the new maximum with the fake clock, retaining
         # exactly 61 calls and 60 adjacent enclosures without a real five-minute wait.
         clock = FakeClock()
         client = FakeClient(clock)
@@ -271,14 +271,14 @@ class Tests(unittest.TestCase):
 
 
 def main():
-    # CodexAstraLocal: Retain finite source-bound synthetic results exclusively;
+    # Retain finite source-bound synthetic results exclusively;
     # this entry point instantiates no LocalAdb and runs no generated shell.
     global OUTPUT
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path,
                         default=Path("build/uberhar-probe/passive-memory"))
     args = parser.parse_args()
-    # CodexAstraLocal: Repeated host gates retain a distinct source-bound fixture;
+    # Repeated host gates retain a distinct source-bound fixture;
     # collection itself still requires a new capture directory.
     args.output.mkdir(parents=True, exist_ok=True)
     OUTPUT = Path(tempfile.mkdtemp(prefix="run-", dir=args.output))
@@ -289,12 +289,12 @@ def main():
     _, client_path = probe.load_probe()
     paths = [HERE / "memory_probe.py", Path(__file__), client_path]
     sources = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
-    # CodexAstraLocal: Retain the exact helper/test/client used by this offline
+    # Retain the exact helper/test/client used by this offline
     # proof so later packaging edits do not obscure its executed source.
     (OUTPUT / "sources").mkdir()
     for path in paths:
         (OUTPUT / "sources" / path.name).write_bytes(path.read_bytes())
-    report = {"author": "CodexAstraLocal", "scope": "synthetic_offline_no_device_or_socket",
+    report = {"author": "Uberhar", "scope": "synthetic_offline_no_device_or_socket",
               "tests": result.testsRun, "failures": len(result.failures),
               "errors": len(result.errors), "pass": result.wasSuccessful(), "sources": sources}
     (OUTPUT / "provenance.json").write_text(json.dumps(report, indent=2) + "\n")

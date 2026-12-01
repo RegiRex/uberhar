@@ -3,9 +3,9 @@
 // Refer to the license.txt file included.
 
 #include "common/alignment.h"
-#include <chrono> // CodexAstraLocal: Sparse inclusive indexed-output preparation cost.
-#include <cstring> // CodexAstraLocal: Exact owned CPU vertex bytes, no live renderer access.
-#include <type_traits> // CodexAstraLocal: Rollback destroys only trivial owned vertices.
+#include <chrono> // Sparse inclusive indexed-output preparation cost.
+#include <cstring> // Exact owned CPU vertex bytes, no live renderer access.
+#include <type_traits> // Rollback destroys only trivial owned vertices.
 #include "common/hash.h"
 #include "common/logging/log.h"
 #include "common/math_util.h"
@@ -14,7 +14,7 @@
 #include "core/memory.h"
 #include "video_core/pica/pica_core.h"
 #include "video_core/rasterizer_accelerated.h"
-#include "video_core/pica/uberhar_vertex_view.h" // CodexAstraLocal: Synchronous typed range.
+#include "video_core/pica/uberhar_vertex_view.h" // Synchronous typed range.
 
 namespace VideoCore {
 
@@ -22,7 +22,7 @@ DiskResourceLoadCallback RasterizerInterface::switch_disk_resources_callback{};
 
 using Pica::f24;
 
-// CodexAstraLocal: Each input emits at most one triangle, including persistent
+// Each input emits at most one triangle, including persistent
 // strip/fan tails. Reserve before any borrower or assembler mutation exists.
 bool RasterizerAccelerated::BeginVertexAppend(u32 inputs, std::size_t& checkpoint) {
     checkpoint = vertex_batch.size();
@@ -35,7 +35,7 @@ bool RasterizerAccelerated::BeginVertexAppend(u32 inputs, std::size_t& checkpoin
     return true;
 }
 
-// CodexAstraLocal: A prepared AddTriangle only appends to this reserved vector;
+// A prepared AddTriangle only appends to this reserved vector;
 // partial output is unpublished and can be discarded after all workers join.
 void RasterizerAccelerated::RollbackVertexAppend(std::size_t checkpoint) noexcept {
     static_assert(std::is_trivially_destructible_v<HardwareVertex>);
@@ -92,7 +92,7 @@ RasterizerAccelerated::RasterizerAccelerated(Memory::MemorySystem& memory_, Pica
           Settings::IsUberharTestProfile(Settings::values.uberhar_test_mode.GetValue()) &&
           Settings::values.uberhar_worker_cpu_upload.GetValue()} {}
 
-// CodexAstraLocal: Packing is deliberately unchanged in this first lane. The
+// Packing is deliberately unchanged in this first lane. The
 // sampled interval includes scratch growth, prefix/full keying, exact comparison
 // and the actual accepted OR fallback copy; no rejected-search cost is hidden.
 RasterizerAccelerated::CpuOutputUpload RasterizerAccelerated::UploadCpuOutput(
@@ -144,7 +144,7 @@ RasterizerAccelerated::CpuOutputUpload RasterizerAccelerated::UploadCpuOutput(
     return {plan ? plan.upload_bytes : bytes, plan ? plan.index_offset : 0, bool(plan)};
 }
 
-// CodexAstraLocal TEST-ONLY LOG: Called only by the existing sparse work-report
+// TEST-ONLY LOG: Called only by the existing sparse work-report
 // boundary and final teardown. Remove after the default-OFF experiment is
 // qualified. Counts are lifetime totals; timings include keying and upload copy,
 // but exclude original packing, stream reservation, GPU execution and joins.
@@ -163,7 +163,7 @@ void RasterizerAccelerated::ReportIndexedCpuOutput(bool final) {
         s.hashed_vertices, s.probes, indexed_cpu_output.ScratchBytes(), s.accepted_samples,
         s.accepted_ns, s.refused_samples, s.refused_ns, s.max_sample_ns, final);
     const auto worker = owned_vertex_upload.GetStatistics();
-    // CodexAstraLocal TEST-ONLY LOG: Separate producer acquisition and recorder
+    // TEST-ONLY LOG: Separate producer acquisition and recorder
     // copy samples; neither is GPU time or proof of a net speedup. Remove after
     // the default-OFF worker upload experiment is hardware-qualified.
     LOG_INFO(Render_Vulkan,
@@ -207,7 +207,7 @@ void RasterizerAccelerated::AddTriangle(const Pica::OutputVertex& v0, const Pica
     vertex_batch.emplace_back(v2, AreQuaternionsOpposite(v0.quat, v2.quat));
 }
 
-// CodexAstraLocal: The generic backend keeps its original callback semantics.
+// The generic backend keeps its original callback semantics.
 // No interface user needs to opt into the accelerated private-vector contract.
 void RasterizerInterface::AppendOrderedVertices(Pica::PrimitiveAssembler& assembler,
                                                const Pica::OrderedVertexView& vertices) {
@@ -215,7 +215,7 @@ void RasterizerInterface::AppendOrderedVertices(Pica::PrimitiveAssembler& assemb
         [this](const auto& a, const auto& b, const auto& c) { AddTriangle(a, b, c); });
 }
 
-// CodexAstraLocal: Keep primitive assembly and packing together so the compiler
+// Keep primitive assembly and packing together so the compiler
 // sees the concrete sink. The qualified call removes virtual dispatch per
 // triangle; quaternion decisions, conversion order, vector growth and exception
 // behavior use the original AddTriangle body, including reversible append.
@@ -227,7 +227,7 @@ void RasterizerAccelerated::AppendOrderedVertices(Pica::PrimitiveAssembler& asse
         });
 }
 
-// CodexAstraLocal: Preserve all three original quaternion decisions and field
+// Preserve all three original quaternion decisions and field
 // conversions. The packet's bounded preallocation removes allocation/error paths
 // from workers; no primitive order or guest-memory write moves to this function.
 void RasterizerAccelerated::WriteDeferredTriangles(
@@ -305,7 +305,7 @@ void RasterizerAccelerated::SyncDrawUniforms() {
     // that we don't depend on. So avoid the dirty table and check manually
     const bool is_flipped = regs.framebuffer.framebuffer.IsFlipped();
     const bool prev_flipped = std::exchange(vs_data.flip_viewport, is_flipped);
-    // AstraPro: Dirty means not uploaded, not merely changed in this sync. A
+    // Dirty means not uploaded, not merely changed in this sync. A
     // ready-GPU attempt can consume register dirtiness and return before
     // UploadUniforms; its CPU retry must retain pending clip/viewport data.
     // Only the existing upload path may clear this flag.

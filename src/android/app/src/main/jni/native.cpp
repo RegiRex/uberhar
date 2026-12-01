@@ -6,8 +6,8 @@
 #include <codecvt>
 #include <thread>
 #include <dlfcn.h>
-#include <sys/stat.h> // CodexAstraLocal: Actual custom-library identity without per-frame hashing.
-#include "common/uberhar_activity.h" // AstraEH: Explicit loading and user phase boundaries.
+#include <sys/stat.h> // Actual custom-library identity without per-frame hashing.
+#include "common/uberhar_activity.h" // Explicit loading and user phase boundaries.
 
 #include <android/api-level.h>
 #include <android/native_window_jni.h>
@@ -36,7 +36,7 @@
 #include "common/scm_rev.h"
 #include "common/scope_exit.h"
 #include "common/settings.h"
-#include "common/uberhar_tuning_sample.h" // CodexAstraLocal: Lifetime-safe opt-in measurement bridge.
+#include "common/uberhar_tuning_sample.h" // Lifetime-safe opt-in measurement bridge.
 #include "common/string_util.h"
 #include "core/core.h"
 #include "core/frontend/applets/default_applets.h"
@@ -101,7 +101,7 @@ std::unique_ptr<PlayTime::PlayTimeManager> play_time_manager;
 jlong ptm_current_title_id = std::numeric_limits<jlong>::max(); // Arbitrary default value
 
 std::atomic<bool> stop_run{true};
-// CodexAstraLocal: Track the booted frontend, not editable settings, when
+// Track the booted frontend, not editable settings, when
 // excluding Software presentation/stop callbacks from window destruction.
 std::atomic<bool> software_frontend{false};
 std::atomic<bool> pause_emulation{false};
@@ -189,7 +189,7 @@ static void TryShutdown() {
     system.Shutdown();
     system.EjectCartridge();
 
-    // CodexAstraLocal: The Software secondary borrows the primary EGL display
+    // The Software secondary borrows the primary EGL display
     // and presentation context; destroy its own surface/core context first.
     if (software_frontend.load(std::memory_order_acquire)) secondary_window.reset();
     window.reset();
@@ -257,7 +257,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
         }
     });
 
-    // CodexAstraLocal: Resolve persisted/per-title profiles before constructing
+    // Resolve persisted/per-title profiles before constructing
     // the frontend context; CPU Software needs EGL even after a prior Vulkan run.
     // Forces a config reload on game boot, if the user changed settings in the UI
     u64 program_id{};
@@ -267,10 +267,10 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
         app_loader->ReadProgramId(program_id);
         system.RegisterAppLoaderEarly(app_loader);
     }
-    // CodexAstraLocal: Resolve global/title/testing layers before choosing a frontend API or workers.
+    // Resolve global/title/testing layers before choosing a frontend API or workers.
     Config{program_id};
     SCOPE_EXIT({
-        // CodexAstraLocal: Cleanup runs on every return, including frontend initialization failures.
+        // Cleanup runs on every return, including frontend initialization failures.
         // Later shutdown guards run first; only then can the next title inherit clean global state.
         if (!system.IsPoweredOn()) Config{};
     });
@@ -284,7 +284,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
     try {
     switch (graphics_api) {
 #ifdef ENABLE_OPENGL
-    // CodexAstraLocal: CPU PICA output uses the existing EGL surface/context
+    // CPU PICA output uses the existing EGL surface/context
     // lifecycle only for its final screen copy, never OpenGL guest rendering.
 #ifdef ENABLE_SOFTWARE_RENDERER
     case Settings::GraphicsAPI::Software:
@@ -327,7 +327,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
     }
 
     } catch (const VideoCore::ShaderRecoveryError& error) {
-        // CodexAstraLocal: Software presentation can fail before system.Load's
+        // Software presentation can fail before system.Load's
         // contained renderer boundary. Release partial windows without fallback.
         secondary_window.reset();
         window.reset();
@@ -362,7 +362,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
 
     InputManager::Init();
 
-    // CodexAstraLocal: A strict Software pbuffer bind can fail before Load;
+    // A strict Software pbuffer bind can fail before Load;
     // carry that through the same normal frontend cleanup as a failed Load.
     Core::System::ResultStatus load_result;
     try {
@@ -377,9 +377,9 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
     // At this point, the surface has already been used, so the mutex can be unlocked.
     surface_lock.unlock();
 
-    // CodexAstraUlt-2: Cache-loading failures need the same shutdown as gameplay failures.
+    // Cache-loading failures need the same shutdown as gameplay failures.
     // Install cleanup before loading resources, and clear startup/running state on every exit.
-    // CodexAstraLocal: Install this guard before the initial-load result check too.
+    // Install this guard before the initial-load result check too.
     // Load cleans the partial core on refusal; its already-created frontend
     // windows/input still require TryShutdown after the surface lock is released.
     SCOPE_EXIT({
@@ -395,23 +395,23 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
     stop_run = false;
     pause_emulation = false;
 
-    // AstraEH: This frontend progress screen is known non-interactive loading.
+    // This frontend progress screen is known non-interactive loading.
     Common::UberharActivity::SetStartup(true);
     const auto loading_start = std::chrono::steady_clock::now();
-    // AstraEH Log Line: Exactly two startup markers per successful launch.
+    // Log line: Exactly two startup markers per successful launch.
     LOG_INFO(Frontend, "Uberhar loading: session={} event=begin source=frontend_cache",
              Common::UberharActivity::Capture().run);
     LoadDiskCacheProgress(VideoCore::LoadCallbackStage::Prepare, 0, 0, "");
 
     std::unique_ptr<Frontend::GraphicsContext> cpu_context;
     try {
-        // CodexAstraUlt-2: Profile changes may drain renderer work too; include
+        // Profile changes may drain renderer work too; include
         // them in the same terminal startup boundary as disk resource loading.
         system.GPU().ApplyPerProgramSettings(program_id);
         system.GPU().Renderer().Rasterizer()->LoadDefaultDiskResources(stop_run,
                                                                       &LoadDiskCacheProgress);
     } catch (const VideoCore::ShaderRecoveryError& error) {
-        // CodexAstraUlt-2 Log Line: One terminal startup record; never launch gameplay
+        // Log line: One terminal startup record; never launch gameplay
         // with an unusable shader or let this typed worker failure cross JNI.
         LOG_CRITICAL(Render_Vulkan, "Uberhar renderer stopped during cache loading: {}", error.what());
         Common::Log::Flush();
@@ -419,7 +419,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
     }
 
     LoadDiskCacheProgress(VideoCore::LoadCallbackStage::Complete, 0, 0, "");
-    // AstraEH Log Line: Startup cache work is distinct from unclassified in-game screens.
+    // Log line: Startup cache work is distinct from unclassified in-game screens.
     LOG_INFO(
         Frontend, "Uberhar loading: session={} event=end source=frontend_cache wall_ms={:.3f}",
         Common::UberharActivity::Capture().run,
@@ -436,7 +436,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
             try {
                 result = system.RunLoop();
             } catch (const VideoCore::ShaderRecoveryError& error) {
-                // AstraEH Log Line: Stop this title, preserve the error, then use normal shutdown.
+                // Log line: Stop this title, preserve the error, then use normal shutdown.
                 // Never continue with a missing draw or catch unrelated native failures here.
                 LOG_CRITICAL(Render_Vulkan, "Uberhar renderer stopped: {}", error.what());
                 Common::Log::Flush();
@@ -445,7 +445,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
             if (result == Core::System::ResultStatus::Success) {
                 continue;
             }
-            // CodexAstraLocal: Restore refusal and failed resets cannot enter a
+            // Restore refusal and failed resets cannot enter a
             // continue dialog or access performance state destroyed by shutdown.
             if (result == Core::System::ResultStatus::ShutdownRequested ||
                 result == Core::System::ResultStatus::ErrorRendererRecovery ||
@@ -456,7 +456,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
                 if (handler) {
                     handler->DisableSensors();
                 }
-                // AstraEH: Modal error waits must not masquerade as rendering hitches.
+                // Modal error waits must not masquerade as rendering hitches.
                 system.perf_stats->BeginUberharPause("core_error");
                 const bool continue_emulation = HandleCoreError(result, system.GetStatusDetails());
                 system.perf_stats->EndUberharPause();
@@ -476,7 +476,7 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
             Settings::values.volume = 0;
 
             std::unique_lock pause_lock{paused_mutex};
-            // AstraEH: Record the actual core-loop wait, not merely a UI pause request.
+            // Record the actual core-loop wait, not merely a UI pause request.
             system.perf_stats->BeginUberharPause("frontend");
             running_cv.wait(pause_lock, [] { return !pause_emulation || stop_run; });
             system.perf_stats->EndUberharPause();
@@ -487,11 +487,11 @@ static Core::System::ResultStatus RunCitra(const std::string& filepath) {
     return Core::System::ResultStatus::Success;
 }
 
-// CodexAstraLocal: Return 0 for refused/failed, 1 for system, 2 for custom so UI reports real fallback.
+// Return 0 for refused/failed, 1 for system, 2 for custom so UI reports real fallback.
 int InitializeGpuDriver(const std::string& hook_lib_dir, const std::string& custom_driver_dir,
                          const std::string& custom_driver_name,
                          const std::string& file_redirect_dir) {
-    // CodexAstraLocal: RunCitra owns this lock through renderer/window destruction,
+    // RunCitra owns this lock through renderer/window destruction,
     // including the interval after IsPoweredOn becomes false. Never replace its driver early.
     std::unique_lock lifecycle_lock{running_mutex, std::try_to_lock};
     if (!lifecycle_lock.owns_lock()) {
@@ -516,7 +516,7 @@ int InitializeGpuDriver(const std::string& hook_lib_dir, const std::string& cust
             custom_driver_dir.c_str(), custom_driver_name.c_str(), file_redirect_dir_, nullptr);
     }
 
-    // CodexAstraLocal: Record actual library fallback, distinct from a prepared archive selection.
+    // Record actual library fallback, distinct from a prepared archive selection.
     const bool custom_loaded = handle != nullptr;
     // Try to load the system driver.
     if (!handle) {
@@ -529,7 +529,7 @@ int InitializeGpuDriver(const std::string& hook_lib_dir, const std::string& cust
         return false;
     }
     vulkan_library = std::make_shared<Common::DynamicLibrary>(handle);
-    // CodexAstraLocal: Preserve actual fallback and immutable per-title archive
+    // Preserve actual fallback and immutable per-title archive
     // directory identity. Size/mtime additionally detect replacing a global
     // library in place; this metadata is not described as a cryptographic hash.
     std::string tuning_library = "System";
@@ -631,7 +631,7 @@ void Java_org_citra_citra_1emu_NativeLibrary_secondarySurfaceDestroyed(
         s_secondary_surface = nullptr;
     }
 
-    // CodexAstraLocal: A detached optional Software surface must stop being
+    // A detached optional Software surface must stop being
     // presented even though its shared core context remains alive.
     if (software_frontend.load(std::memory_order_acquire) && secondary_window)
         secondary_window->OnSurfaceChanged(nullptr);
@@ -654,7 +654,7 @@ void Java_org_citra_citra_1emu_NativeLibrary_surfaceDestroyed([[maybe_unused]] J
 
 void Java_org_citra_citra_1emu_NativeLibrary_doFrame([[maybe_unused]] JNIEnv* env,
                                                      [[maybe_unused]] jobject obj) {
-    // CodexAstraLocal: Software owns a CPU frame publication plus shared GL
+    // Software owns a CPU frame publication plus shared GL
     // presentation resources. Exclude its UI callback from surface/renderer
     // teardown, including the boot interval before a backend is published.
     // This short frontend lock never spans CPU rasterization or a worker join.
@@ -687,7 +687,7 @@ void Java_org_citra_citra_1emu_NativeLibrary_notifyOrientationChange([[maybe_unu
 void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]] JNIEnv* env,
                                                                [[maybe_unused]] jobject obj,
                                                                jboolean is_portrait_mode) {
-    // CodexAstraLocal: Layout and window lifetime share Software's UI boundary.
+    // Layout and window lifetime share Software's UI boundary.
     std::scoped_lock lifecycle_lock{surface_mutex};
     auto& system = Core::System::GetInstance();
     if (system.IsPoweredOn()) {
@@ -698,7 +698,7 @@ void Java_org_citra_citra_1emu_NativeLibrary_updateFramebuffer([[maybe_unused]] 
 void Java_org_citra_citra_1emu_NativeLibrary_swapScreens([[maybe_unused]] JNIEnv* env,
                                                          [[maybe_unused]] jobject obj,
                                                          jboolean swap_screens, jint rotation) {
-    // CodexAstraLocal: Do not mutate a Software layout during presentation/reset.
+    // Do not mutate a Software layout during presentation/reset.
     std::scoped_lock lifecycle_lock{surface_mutex};
     Settings::values.swap_screen = swap_screens;
     auto& system = Core::System::GetInstance();
@@ -995,7 +995,7 @@ void Java_org_citra_citra_1emu_NativeLibrary_unPauseEmulation([[maybe_unused]] J
     }
 }
 
-// AstraEH: Session-only annotation. It cannot change emulation, cache or draw policy.
+// Session-only annotation. It cannot change emulation, cache or draw policy.
 jint Java_org_citra_citra_1emu_NativeLibrary_getTestPhase(JNIEnv*, jobject) {
     return Common::UberharActivity::ManualPhase();
 }
@@ -1014,7 +1014,7 @@ void Java_org_citra_citra_1emu_NativeLibrary_pauseEmulation([[maybe_unused]] JNI
 
 void Java_org_citra_citra_1emu_NativeLibrary_stopEmulation([[maybe_unused]] JNIEnv* env,
                                                            [[maybe_unused]] jobject obj) {
-    // CodexAstraLocal: Keep both frontend windows alive through StopPresenting
+    // Keep both frontend windows alive through StopPresenting
     // before the emulation thread can observe stop_run and destroy them.
     std::scoped_lock lifecycle_lock{surface_mutex};
     if (stop_run.exchange(true)) {
@@ -1043,20 +1043,20 @@ jlong Java_org_citra_citra_1emu_NativeLibrary_getRunningTitleId([[maybe_unused]]
     return static_cast<jlong>(title_id);
 }
 
-// CodexAstraLocal: The Testing UI must display the launch request during live resolution edits,
+// The Testing UI must display the launch request during live resolution edits,
 // without confusing this setting with the title compatibility gate or actual skipped work.
 jboolean Java_org_citra_citra_1emu_NativeLibrary_getRequestedRightEyeRenderDisabled(
     [[maybe_unused]] JNIEnv* env, [[maybe_unused]] jobject obj) {
     return static_cast<jboolean>(Settings::values.disable_right_eye_render.GetValue());
 }
 
-// CodexAstraLocal: Both UI and config use the same version gate, independent of build flavor.
+// Both UI and config use the same version gate, independent of build flavor.
 jboolean Java_org_citra_citra_1emu_NativeLibrary_isAlphaTestingAvailable(
     [[maybe_unused]] JNIEnv* env, [[maybe_unused]] jobject obj) {
     return static_cast<jboolean>(Common::g_uberhar_alpha_testing);
 }
 
-// CodexAstraLocal: Launch-owned values are shown only for a matching running title.
+// Launch-owned values are shown only for a matching running title.
 jboolean Java_org_citra_citra_1emu_NativeLibrary_getEffectiveTestingBoolean(
     JNIEnv* env, [[maybe_unused]] jobject obj, jstring key) {
     const auto name = GetJString(env, key);
@@ -1087,7 +1087,7 @@ jint Java_org_citra_citra_1emu_NativeLibrary_getEffectiveRenderThreadDelayUs(
     return static_cast<jint>(Settings::values.delay_game_render_thread_us.GetValue());
 }
 
-// CodexAstraLocal: Preserve the guest slider launch snapshot during resolution reloads.
+// Preserve the guest slider launch snapshot during resolution reloads.
 jint Java_org_citra_citra_1emu_NativeLibrary_getEffectiveStereoDepth(
     [[maybe_unused]] JNIEnv* env, [[maybe_unused]] jobject obj) {
     return static_cast<jint>(Settings::values.factor_3d.GetValue());
@@ -1202,15 +1202,15 @@ void Java_org_citra_citra_1emu_NativeLibrary_createConfigFile([[maybe_unused]] J
 void Java_org_citra_citra_1emu_NativeLibrary_createLogFile([[maybe_unused]] JNIEnv* env,
                                                            [[maybe_unused]] jobject obj,
                                                            jboolean rotate) {
-    // AstraEH: Use the original text writer only. If incident recovery failed, append to
+    // Use the original text writer only. If incident recovery failed, append to
     // the existing current log so the next launch can retry without losing its source.
     Common::Log::Initialize({}, rotate);
     Common::Log::Start();
-    // AstraEH Log Line: One startup record for the sole rotating text writer.
+    // Log line: One startup record for the sole rotating text writer.
     LOG_INFO(Frontend, "Logging backend initialised");
 }
 
-// AstraEH: Read on the startup thread after Config has loaded; worker captures this decision.
+// Read on the startup thread after Config has loaded; worker captures this decision.
 jboolean Java_org_citra_citra_1emu_NativeLibrary_androidCrashReportsEnabled(JNIEnv*, jobject) {
     return Settings::values.android_crash_reports.GetValue();
 }
@@ -1226,7 +1226,7 @@ void Java_org_citra_citra_1emu_NativeLibrary_logUserDirectory(JNIEnv* env,
 void Java_org_citra_citra_1emu_NativeLibrary_reloadSettings([[maybe_unused]] JNIEnv* env,
                                                             [[maybe_unused]] jobject obj) {
     Core::System& system{Core::System::GetInstance()};
-    // CodexAstraLocal: In-game edits retain the same title scope and preserve restart-only resources.
+    // In-game edits retain the same title scope and preserve restart-only resources.
     u64 program_id{};
     if (system.IsPoweredOn()) system.GetAppLoader().ReadProgramId(program_id);
     Config{program_id};
@@ -1259,7 +1259,7 @@ jdoubleArray Java_org_citra_citra_1emu_NativeLibrary_getPerfStats(JNIEnv* env,
     return j_stats;
 }
 
-// CodexAstraLocal: The static recorder survives core teardown. UI reads cannot
+// The static recorder survives core teardown. UI reads cannot
 // race a freed PerfStats or consume the ordinary performance overlay's counters.
 jboolean Java_org_citra_citra_1emu_NativeLibrary_beginTuningSample(
     [[maybe_unused]] JNIEnv* env, [[maybe_unused]] jobject obj, jint frames) {
@@ -1280,7 +1280,7 @@ jstring Java_org_citra_citra_1emu_NativeLibrary_getTuningSample(
         "uberhar_changed_state_only", "uberhar_reuse_contained_pass",
         "uberhar_typed_primitive_append", "uberhar_include_scissor",
         "uberhar_adaptive_cpu_workers", "uberhar_prepare_displayed_eye_only"};
-    // CodexAstraLocal: Driver/device strings are external input; escape JSON
+    // Driver/device strings are external input; escape JSON
     // rather than inserting them into a document interpreted by the tuning UI.
     const auto quote = [](const std::string& value) {
         std::string escaped = "\"";
