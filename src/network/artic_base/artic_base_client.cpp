@@ -206,8 +206,6 @@ Client::~Client() {
     if (ping_thread.joinable()) {
         ping_thread.join();
     }
-
-    SocketManager::DisableSockets();
 }
 
 bool Client::Connect() {

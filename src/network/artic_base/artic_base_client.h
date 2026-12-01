@@ -3,6 +3,7 @@
 // Refer to the license.txt file included.
 
 #pragma once
+#include "atomic"
 #include "condition_variable"
 #include "cstring"
 #include "functional"
@@ -15,7 +16,6 @@
 #include "utility"
 
 #include "artic_base_common.h"
-#include "network/socket_manager.h"
 
 using SocketHolder = int;
 
@@ -111,9 +111,7 @@ public:
     };
     friend class UDPStream;
 
-    Client(const std::string& _address, u16 _port) : address(_address), port(_port) {
-        SocketManager::EnableSockets();
-    }
+    Client(const std::string& _address, u16 _port) : address(_address), port(_port) {}
     ~Client();
 
     bool Connect();

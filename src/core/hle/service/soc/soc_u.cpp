@@ -19,7 +19,6 @@
 #include "core/hle/kernel/shared_memory.h"
 #include "core/hle/result.h"
 #include "core/hle/service/soc/soc_u.h"
-#include "network/socket_manager.h"
 
 #include <cerrno>
 #include <arpa/inet.h>
@@ -2103,13 +2102,10 @@ SOC_U::SOC_U() : ServiceFramework("soc:U", 18) {
     };
 
     RegisterHandlers(functions);
-
-    Network::SocketManager::EnableSockets();
 }
 
 SOC_U::~SOC_U() {
     CloseAndDeleteAllSockets();
-    Network::SocketManager::DisableSockets();
 }
 
 std::optional<SOC_U::InterfaceInfo> SOC_U::GetDefaultInterfaceInfo() {

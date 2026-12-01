@@ -13,8 +13,6 @@ add_library(network STATIC EXCLUDE_FROM_ALL
     room.h
     room_member.cpp
     room_member.h
-    socket_manager.cpp
-    socket_manager.h
     verify_user.cpp
     verify_user.h
 )
