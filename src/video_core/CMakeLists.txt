@@ -289,10 +289,6 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
 set_source_files_properties(pica/uberhar_vertex_timing.cpp PROPERTIES
     COMPILE_DEFINITIONS "UBERHAR_TIMING_VERSION=\"${UBERHAR_TIMING_VERSION}\"")
 
-if(ENABLE_SDL2)
-    target_link_libraries(video_core PRIVATE SDL2::SDL2)
-endif()
-
 add_dependencies(video_core host_shaders)
 target_include_directories(video_core PRIVATE ${HOST_SHADERS_INCLUDE})
 

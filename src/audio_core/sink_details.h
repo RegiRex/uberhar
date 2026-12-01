@@ -19,7 +19,8 @@ enum class SinkType : u32 {
     Null = 1,
     Cubeb = 2,
     OpenAL = 3,
-    SDL2 = 4,
+    // FableAi: 4 was the SDL2 sink, removed with the desktop frontends. The number
+    // stays unused so a saved setting of 4 falls back to automatic selection.
 };
 
 struct SinkDetails {
