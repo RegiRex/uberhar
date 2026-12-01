@@ -46,11 +46,9 @@ inert `Retired.056.Testing[.<title>]` metadata and removed from active Testing a
 successful persistence; failure retains the legacy data. Beta/full builds do not
 perform this alpha migration or apply stale Testing layers.
 
-Removed sections are [archived per feature](reference/retired/quick-testing-hardware-and-filtering/README.md)
-outside built/packaged source, with
-origin commit `0723b003d92d20df45778b046672c77739e78599`, original paths/copyright,
-GPLv2-or-later license, retirement reason and restoration dependencies. Native
-renderer internals are not deleted merely because the quick experiment retired.
+Removed sections are in the git history (origin commit
+`0723b003d92d20df45778b046672c77739e78599`). Native renderer internals are not
+deleted merely because the quick experiment retired.
 The [frame workload census guide](UBERHAR_FRAME_WORKLOAD_CENSUS.md) documents its
 bounded output, missing-data rules and integration/measurement limits.
 

@@ -82,4 +82,4 @@ The old development certificate fingerprint remains in its historical pin file:
 `078cba1dd4b9f194d2f34b687a0440f7a706eeb7df294444e40315be1f65207c`.
 An APK or public certificate cannot reconstruct its private key. The owner chose
 the new permanent key rather than waiting for recovery. The retired automatic
-key-generation block is preserved in [the signing archive](reference/retired/signing-cache-key-generation/README.md).
+key-generation step is in the git history.

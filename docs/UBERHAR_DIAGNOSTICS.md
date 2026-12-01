@@ -402,8 +402,7 @@ In 0.0.13, the separate `Uberhar run` record in `PerfStats` still says
 `diagnostics=9`; the renderer startup correctly says `diagnostics=10` and ABI 3.
 Use the build revision plus renderer ABI to identify that build. 0.0.14 fixes
 the ambiguity with `frame_diagnostics=1`; the stale 0.0.13 label does not alter
-recorded timings. See the
-[0.0.13 device analysis](UBERHAR_LOG_ANALYSIS_0.0.13.md).
+recorded timings.
 
 
 ## Runtime lighting enables/configurations (0.0.14)

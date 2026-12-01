@@ -34,7 +34,7 @@ an obsolete rule must not destroy the user's saved preference.
 
 Known test ID: USA `00040000000B3500`. A published MMJ configuration also lists
 Europe `000400000008FC00`; verify each affected revision/region before applying a
-rule. Source links and qualifications are in the [0.1.0 analysis](UBERHAR_LOG_ANALYSIS_0.1.0.md).
+rule.
 
 ## Evidence required before shipping a rule
 
