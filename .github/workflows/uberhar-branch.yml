@@ -19,6 +19,7 @@ on:
       - UBERHAR_VERSION
       - tools/uberhar/**
       - .github/workflows/uberhar-branch.yml
+      - .github/workflows/uberhar-shaders.yml
 
 permissions:
   contents: read
