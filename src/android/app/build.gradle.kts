@@ -34,6 +34,12 @@ val abiFilter = if (providers.gradleProperty("uberharArm64Only").orNull == "true
     listOf("arm64-v8a", "x86_64")
 }
 
+// Uberhar: An optional side-by-side build name (letters only, e.g. "cleanup"). When
+// set, the uberhar flavor gets its own application ID suffix and launcher label so
+// a branch build installs next to the main Uberhar app instead of replacing it.
+val uberharSideBySide = providers.gradleProperty("uberharSideBySide").orNull?.trim().orEmpty()
+require(uberharSideBySide.matches(Regex("[a-z]*"))) { "uberharSideBySide must be lowercase letters" }
+
 val downloadedJniLibsPath = "${layout.buildDirectory.get().asFile.path}/downloadedJniLibs"
 
 android {
@@ -205,6 +211,18 @@ android {
             applicationId = "org.uberhar.uberhar_emu"
             // AstraEH: Keep the display version exactly numeric; versionCode still increases by time.
             versionName = uberharVersion
+            // Uberhar: The launcher label comes from this placeholder (see the flavor
+            // manifest) so a side-by-side build is distinguishable on the home screen.
+            manifestPlaceholders["uberharLabel"] = "Uberhar Beta"
+            if (uberharSideBySide.isNotEmpty()) {
+                // Uberhar: A different application ID is what lets Android keep both
+                // apps installed; the update checker stays off because it only runs
+                // for the exact main application ID.
+                applicationIdSuffix = ".$uberharSideBySide"
+                versionNameSuffix = "-$uberharSideBySide"
+                manifestPlaceholders["uberharLabel"] =
+                    "Uberhar ${uberharSideBySide.replaceFirstChar { it.uppercase() }}"
+            }
         }
     }
 
