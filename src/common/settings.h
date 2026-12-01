@@ -489,7 +489,6 @@ struct Values {
     std::vector<TouchFromButtonMap> touch_from_button_maps;
     Setting<bool> use_artic_base_controller{false, Keys::use_artic_base_controller};
 
-    SwitchableSetting<bool> enable_gamemode{true, Keys::enable_gamemode};
 
     // Core
     Setting<bool> use_cpu_jit{true, Keys::use_cpu_jit};

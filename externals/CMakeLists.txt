@@ -323,10 +323,6 @@ endif()
 target_compile_options(httplib INTERFACE -DCPPHTTPLIB_OPENSSL_SUPPORT)
 target_link_libraries(httplib INTERFACE ${OPENSSL_LIBRARIES})
 
-if (UNIX AND NOT APPLE)
-    add_subdirectory(gamemode EXCLUDE_FROM_ALL)
-endif()
-
 # cpp-jwt
 if (ENABLE_WEB_SERVICE)
     if (USE_SYSTEM_CPP_JWT)

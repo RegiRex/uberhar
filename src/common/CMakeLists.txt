@@ -117,15 +117,6 @@ add_library(citra_common STATIC EXCLUDE_FROM_ALL
 
 target_include_directories(citra_common PUBLIC ${CMAKE_BINARY_DIR}/src)
 
-if (UNIX)
-  target_sources(citra_common PRIVATE
-    linux/gamemode.cpp
-    linux/gamemode.h
-  )
-
-  target_link_libraries(citra_common PRIVATE gamemode)
-endif()
-
 if (ANDROID)
   target_sources(citra_common PRIVATE
     android_utils.cpp

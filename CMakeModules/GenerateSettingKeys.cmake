@@ -7,7 +7,6 @@
 # Shared setting keys (multi-platform)
 foreach(KEY IN ITEMS
     "use_artic_base_controller"
-    "enable_gamemode"
     "use_cpu_jit"
     "cpu_clock_percentage"
     "is_new_3ds"
