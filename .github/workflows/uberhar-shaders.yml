@@ -47,7 +47,7 @@ jobs:
         # Catch fixture with native tests without building the full guest core.
         # The settings-layer fixture uses the same INI parser as Android.
         # Compatibility fixtures use pinned real crypto/seekable code.
-        run: git submodule update --init --depth 1 externals/fmt externals/xxHash externals/boost externals/nihstro externals/vulkan-headers externals/microprofile externals/xbyak externals/libretro-common/libretro-common externals/glslang externals/catch2 externals/inih/inih externals/cryptopp externals/zstd externals/sirit/sirit externals/spirv-headers
+        run: git submodule update --init --depth 1 externals/fmt externals/xxHash externals/boost externals/nihstro externals/vulkan-headers externals/microprofile externals/xbyak externals/glslang externals/catch2 externals/inih/inih externals/cryptopp externals/zstd externals/sirit/sirit externals/spirv-headers
       - name: Install validation tools
         # The cached-buffer lifetime gate submits real Vulkan
         # draws through an explicitly selected software ICD and real fences.
