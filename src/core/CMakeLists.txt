@@ -494,9 +494,6 @@ add_library(citra_core STATIC EXCLUDE_FROM_ALL
     savestate.h
     system_titles.cpp
     system_titles.h
-    tracer/citrace.h
-    tracer/recorder.cpp
-    tracer/recorder.h
 )
 
 if (ENABLE_BUILTIN_KEYBLOB)

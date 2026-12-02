@@ -10,7 +10,6 @@
 #include "common/android_utils.h"
 #include "common/logging/log.h"
 #include "common/settings.h"
-#include "input_common/main.h"
 #include "jni/emu_window/emu_window.h"
 #include "jni/id_cache.h"
 #include "jni/input_manager.h"

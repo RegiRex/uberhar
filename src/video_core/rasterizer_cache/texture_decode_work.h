@@ -41,7 +41,9 @@ public:
         // TEST-ONLY LOG: Sample small uploads and measure all large
         // ones, retaining counts beside wall times. Remove these clocks/counters
         // after the serial/parallel Thor comparison fixes the admission threshold.
-        const bool measure = pixels >= MinPixels || calls % 64 == 0;
+        // FableAi: Only time uploads when parallel decoding is on. With it off (the
+        // default Custom mode) there is nothing to compare, so skip the clock reads.
+        const bool measure = enabled && (pixels >= MinPixels || calls % 64 == 0);
         const auto start = measure ? Clock::now() : Clock::time_point{};
         Common::Uberhar::ParallelWork::Result work{};
         bool admitted = false;
@@ -91,6 +93,8 @@ public:
     }
 
     void Report(bool final = false) {
+        // FableAi: Called every frame; a disabled decoder has nothing to report.
+        if (!enabled) return;
         const auto now = Clock::now();
         if (!final && now - last_report < std::chrono::seconds{5}) return;
         last_report = now;

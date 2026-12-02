@@ -59,7 +59,6 @@ option(ENABLE_GDBSTUB "Enable GDB stub for emulated applications" ON)
 option(ENABLE_CUBEB "Enables the cubeb audio backend" ON)
 option(ENABLE_OPENAL "Enables the OpenAL audio backend" ON)
 
-option(ENABLE_LIBUSB "Enable libusb for GameCube Adapter support" ON)
 
 # Android now presents completed CPU-rendered frames through
 # its existing EGL window; the guest rasterizer itself does not require a GPU.
@@ -311,10 +310,6 @@ if (NOT USE_SYSTEM_BOOST)
     add_library(Boost::boost ALIAS boost)
     add_library(Boost::serialization ALIAS boost_serialization)
     add_library(Boost::iostreams ALIAS boost_iostreams)
-endif()
-
-if (ENABLE_LIBUSB AND USE_SYSTEM_LIBUSB)
-    find_package(LibUSB)
 endif()
 
 if (USE_SYSTEM_SOUNDTOUCH)

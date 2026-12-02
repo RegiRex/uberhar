@@ -598,8 +598,14 @@ void RenderManager::EndRendering(PassEndReason reason) {
     // The Mali guide recommends flushing at the end of each major renderpass
     // Testing has shown this has a significant effect on rendering performance
     if (num_draws > MinDrawsToFlush && ShouldFlushPass()) {
-        scheduler.Flush();
-        if (diagnostics_enabled) ++diagnostic_flushes;
+        // FableAi: A pass that ends because the scheduler is already submitting must
+        // not ask for another flush. The nested flush submitted the real work under
+        // the next tick and left the outer one to submit an empty buffer under the
+        // earlier tick, so the timeline semaphore was signalled out of order.
+        if (reason != PassEndReason::Submission) {
+            scheduler.Flush();
+            if (diagnostics_enabled) ++diagnostic_flushes;
+        }
         num_draws = 0;
     }
 }

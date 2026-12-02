@@ -35,10 +35,14 @@ public:
 
     // Feed actual transformed output, preserving streaming order across chunk boundaries.
     bool Update(u64 offset, std::span<const u8> data) {
-        if (offset > content_size || data.size() > content_size - offset) {
-            failed = true;
-            return false;
+        // FableAi: Bytes past the size in the NCCH header are padding that no hash
+        // covers. A CIA whose listed content size is larger than its NCCH (padded
+        // content) is valid, so ignore the padding instead of failing the install.
+        if (offset >= content_size) {
+            return !failed;
         }
+        data = data.first(static_cast<std::size_t>(
+            std::min<u64>(data.size(), content_size - offset)));
         for (auto& region : regions) {
             const u64 begin = std::max(offset, region.offset);
             const u64 end = std::min(offset + data.size(), region.offset + region.size);

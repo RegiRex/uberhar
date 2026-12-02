@@ -53,7 +53,13 @@ public:
     template <typename Rep, typename Period>
     bool PopWaitFor(T& t, std::stop_token token,
                     const std::chrono::duration<Rep, Period>& timeout) {
-        std::stop_callback wake{token, [this] { consumer_cv.notify_all(); }};
+        // FableAi: Notify under the consumer mutex. Without it, a stop request landing
+        // between the predicate check and the sleep below was lost, and stopping the
+        // logger then waited out the whole timeout (up to a second at shutdown).
+        std::stop_callback wake{token, [this] {
+                                    std::scoped_lock notify_lock{consumer_cv_mutex};
+                                    consumer_cv.notify_all();
+                                }};
         {
             std::unique_lock lock{consumer_cv_mutex};
             consumer_cv.wait_for(lock, timeout, [this, token] {

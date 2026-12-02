@@ -1002,7 +1002,10 @@ RasterizerVulkan::DeferredHardwareWriter RasterizerVulkan::PrepareDeferredVertic
         ready_vertex_attempt || !vertex_batch.empty() || !scheduler.HasWorkerThread() ||
         !stream_buffer.CanDeferUpload())
         return nullptr;
-    if (compute_rect) {
+    // FableAi: Only give these draws up to the compute rectangle path when that path
+    // can actually run. In Native it is constructed but never initialized, so the old
+    // test made such draws shade synchronously for a renderer that would never take them.
+    if (compute_rect && compute_rect->Ready()) {
         constexpr u32 expandable = (1U << unsigned(ComputeRectReject::ColorWrite)) |
                                     (1U << unsigned(ComputeRectReject::Blend));
         const u32 raw = ComputeRectStateRejections(regs);

@@ -513,6 +513,10 @@ bool BlitHelper::ConvertDS24S8ToRGBA8(Surface& source, Surface& dest,
                                    vk::PipelineStageFlagBits::eTransfer,
                                vk::DependencyFlagBits::eByRegion, {}, {}, post_barriers);
     });
+    // FableAi: The dispatch above pushed compute constants with a different layout,
+    // which invalidates the fragment push constants. Mark them dirty so the next draw
+    // uploads its TEV constants again instead of skipping an "unchanged" block.
+    scheduler.MakeDirty(StateFlags::FragmentConstants);
     // TEST-ONLY LOG: Include the queued reinterpretation
     // dispatch in compute transitions; remove after pass qualification.
     renderpass_cache.RecordComputeDispatch(PassCounters::ComputeKind::Utility);
@@ -593,6 +597,10 @@ bool BlitHelper::DepthToBuffer(Surface& source, vk::Buffer buffer,
                                    vk::PipelineStageFlagBits::eTransfer,
                                vk::DependencyFlagBits::eByRegion, {}, {}, post_barrier);
     });
+    // FableAi: The dispatch above pushed compute constants with a different layout,
+    // which invalidates the fragment push constants. Mark them dirty so the next draw
+    // uploads its TEV constants again instead of skipping an "unchanged" block.
+    scheduler.MakeDirty(StateFlags::FragmentConstants);
     // TEST-ONLY LOG: Depth extraction also queues compute work;
     // remove after pass qualification, retaining all existing barriers.
     renderpass_cache.RecordComputeDispatch(PassCounters::ComputeKind::Utility);

@@ -197,13 +197,6 @@ endif()
 set(BUILD_TESTING OFF CACHE BOOL "")
 add_subdirectory(teakra EXCLUDE_FROM_ALL)
 
-# libusb
-if (ENABLE_LIBUSB AND NOT USE_SYSTEM_LIBUSB)
-    add_subdirectory(libusb EXCLUDE_FROM_ALL)
-    set(LIBUSB_INCLUDE_DIR "" PARENT_SCOPE)
-    set(LIBUSB_LIBRARIES usb PARENT_SCOPE)
-endif()
-
 # Zstandard
 if(USE_SYSTEM_ZSTD)
     find_package(zstd REQUIRED)
@@ -322,20 +315,6 @@ else()
 endif()
 target_compile_options(httplib INTERFACE -DCPPHTTPLIB_OPENSSL_SUPPORT)
 target_link_libraries(httplib INTERFACE ${OPENSSL_LIBRARIES})
-
-# cpp-jwt
-if (ENABLE_WEB_SERVICE)
-    if (USE_SYSTEM_CPP_JWT)
-        find_package(cpp-jwt REQUIRED)
-        add_library(cpp-jwt INTERFACE)
-        target_link_libraries(cpp-jwt INTERFACE cpp-jwt::cpp-jwt)
-    else()
-        add_library(cpp-jwt INTERFACE)
-        target_include_directories(cpp-jwt INTERFACE ./cpp-jwt/include)
-        target_disable_warnings(cpp-jwt)
-        target_compile_definitions(cpp-jwt INTERFACE CPP_JWT_USE_VENDORED_NLOHMANN_JSON)
-    endif()
-endif()
 
 # lodepng
 if(USE_SYSTEM_LODEPNG)

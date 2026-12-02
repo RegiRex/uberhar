@@ -223,7 +223,10 @@ public:
 
     /// Returns a copy of the upscaled image handle, used for feedback loops.
     // Supported graphics feedback reads the sampled color snapshot.
-    vk::ImageView CopyImageView() noexcept;
+    // FableAi: Not noexcept. It records scheduler commands, and Record throws once a
+    // worker failure is latched; that must reach the clean renderer-recovery stop
+    // instead of terminating the process.
+    vk::ImageView CopyImageView();
 
     /// Returns the framebuffer view of the surface image
     vk::ImageView FramebufferView() noexcept {

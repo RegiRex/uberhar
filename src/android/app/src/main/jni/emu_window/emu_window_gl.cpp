@@ -14,7 +14,6 @@
 #include "common/settings.h"
 #include "common/scope_exit.h" // Release partial startup/UI context on all exits.
 #include "core/core.h"
-#include "input_common/main.h"
 #include "jni/emu_window/emu_window_gl.h"
 #include "video_core/gpu.h"
 #include "video_core/renderer_base.h"

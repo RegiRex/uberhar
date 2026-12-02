@@ -75,6 +75,23 @@ object GpuDriverHelper {
         )
     }
 
+    // FableAi: Opens the Vulkan library for the game about to start, waiting for a
+    // previous game that is still shutting down. Native refuses (returns 0) while the
+    // old run holds its lifecycle lock; treating that refusal as a failed driver made a
+    // quick relaunch (launcher shortcut, or quit then start) close the screen with no
+    // message. Called on the emulation thread only, so sleeping here blocks no UI.
+    // A real load failure also returns 0 and is reported after the same bounded wait.
+    private fun openDriverWhenIdle(directory: String?, libraryName: String?): Int {
+        val deadline = SystemClock.elapsedRealtime() + 10_000
+        while (true) {
+            val outcome = NativeLibrary.initializeGpuDriver(
+                hookLibPath, directory, libraryName, fileRedirectionPath
+            )
+            if (outcome != 0 || SystemClock.elapsedRealtime() >= deadline) return outcome
+            Thread.sleep(50)
+        }
+    }
+
     // Resolve a title's driver before native creation without overwriting the global install.
     @Synchronized
     fun prepareDriverForGame(titleId: String): Boolean {
@@ -100,9 +117,7 @@ object GpuDriverHelper {
                 Log.warning("GPU driver preparation fallback: title=$titleId requested=${requested.label} reason=${error.message}")
             }
         }
-        var outcome = NativeLibrary.initializeGpuDriver(
-            hookLibPath, directory, metadata.libraryName, fileRedirectionPath
-        )
+        var outcome = openDriverWhenIdle(directory, metadata.libraryName)
         // Native reports the actual library outcome. A title driver that fails
         // to load retries the saved global choice before settling on the system driver.
         if (outcome == 1 && metadata.libraryName != null) {
@@ -110,9 +125,7 @@ object GpuDriverHelper {
             if (requested != null && requested.driver != DriverSettings.SYSTEM && directory != globalDirectory) {
                 directory = globalDirectory
                 metadata = globalMetadata
-                outcome = NativeLibrary.initializeGpuDriver(
-                    hookLibPath, directory, metadata.libraryName, fileRedirectionPath
-                )
+                outcome = openDriverWhenIdle(directory, metadata.libraryName)
             }
         }
         val ready = outcome != 0

@@ -7,6 +7,7 @@
 // Refer to the license.txt file included.
 
 #include <algorithm>
+#include <chrono>
 #include <cstring> // Bounded read-only upload snapshot.
 #include <limits>
 #include "common/alignment.h"
@@ -153,6 +154,14 @@ StreamBuffer::StreamBuffer(const Instance& instance_, Scheduler& scheduler_,
 }
 
 StreamBuffer::~StreamBuffer() {
+    // FableAi: One summary line per ring that ever stalled on a wrap; nothing otherwise.
+    if (wrap_waits) {
+        LOG_INFO(Render_Vulkan,
+                 "Uberhar stream ring wrap waits: buffer={} size_kib={} waits={} total_ms={:.3f} "
+                 "average_ms={:.3f}",
+                 BufferTypeName(type), stream_buffer_size / 1024, wrap_waits, wrap_wait_ns / 1e6,
+                 wrap_wait_ns / 1e6 / wrap_waits);
+    }
     // Share complete teardown with partial-attempt recovery so
     // raw Vulkan allocations have exactly one release and accounting decrement.
     DestroyBuffers();
@@ -206,7 +215,17 @@ std::tuple<u8*, u32, bool> StreamBuffer::Map(u32 size, u64 alignment) {
         // watches. Complete their last actual draw before exposing reused bytes;
         // non-wrapping maps keep the original per-range waiting behavior.
         if (last_draw_use_tick) {
+            // FableAi: This wait usually targets the current, unsubmitted tick, so it
+            // flushes and then blocks until the GPU has finished everything queued. It
+            // is correct but can be a mid-frame stall each time the ring wraps. Count
+            // it (two clock reads per wrap, not per draw) so one session log shows
+            // whether it is worth replacing with per-block tracking or a second ring.
+            const auto wait_start = std::chrono::steady_clock::now();
             scheduler.Wait(last_draw_use_tick);
+            wrap_wait_ns += static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                 std::chrono::steady_clock::now() - wait_start)
+                                                 .count());
+            ++wrap_waits;
             last_draw_use_tick = 0;
         }
         // The buffer would overflow, save the amount of used watches and reset the state.

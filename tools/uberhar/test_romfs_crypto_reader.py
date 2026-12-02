@@ -72,7 +72,7 @@ def main():
                 b"FAIL large encrypted bytes\n"))
             variants.append(("cache-truncated-page", replace_once(methods,
                 "            cache.clear();", ""),
-                b"FAIL short final page is not reused\n"))
+                b"FAIL truncated read is not cached\n"))
         library = args.cryptopp_library.resolve()
         proof["cryptopp"] = {"library": str(library), "sha256": hashlib.sha256(library.read_bytes()).hexdigest(),
                               "headers": str(args.cryptopp_include.resolve())}

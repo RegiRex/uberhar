@@ -132,7 +132,9 @@ int main() {
     ReadExact(reader, plain, plain.size() - 20, 100, "EOF encrypted bytes");
     const auto before_eof_repeat = endpoint->reads;
     ReadExact(reader, plain, plain.size() - 10, 30, "EOF repeat bytes");
-    Check(endpoint->reads == before_eof_repeat + 1, "short final page is not reused");
+    // FableAi: The final page is short only because the file ends there. It was read in
+    // full, so a repeat read is a cache hit; a truncated source (below) still retries.
+    Check(endpoint->reads == before_eof_repeat, "complete final page is reused");
     ReadExact(reader, plain, plain.size(), 19, "EOF offset returns no bytes");
     ReadExact(reader, plain, std::numeric_limits<std::size_t>::max(), 1, "huge offset returns no bytes");
     const auto before_zero = endpoint->reads;

@@ -114,7 +114,11 @@ void RightEyeDisabler::ReportEndFrame() {
     // also runs from a pending command-list fallback, so its count is not completed frames.
     ++end_frame_callbacks;
     if (enabled) enable_for_frame = Settings::values.disable_right_eye_render.GetValue();
-    ReportDiagnostics();
+    // FableAi: These diagnostics describe the Native/Combo experiments. In Custom mode
+    // they only cost a clock read every frame and a log line every five seconds.
+    if (Settings::values.uberhar_test_mode.GetValue() != Settings::UberharTestMode::Custom) {
+        ReportDiagnostics();
+    }
     if (!enabled)
         return;
 

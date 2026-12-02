@@ -290,11 +290,17 @@ class CrashLogStoreTest {
         assertEquals(3, fixture.store.reports().size)
     }
 
-    @Test fun damagedMarkerIsNotSilentlyDiscarded() = withFixture { fixture ->
+    // FableAi: A damaged marker is moved aside with its bytes intact, and the launch
+    // still gets a working log session instead of failing forever.
+    @Test fun damagedMarkerIsQuarantinedNotDiscarded() = withFixture { fixture ->
         fixture.store.root.mkdirs()
         fixture.marker.writeText("broken")
-        assertThrows(IllegalArgumentException::class.java) { fixture.prepare() }
-        assertEquals("broken", fixture.marker.readText())
+        fixture.prepare()
+        val quarantined = fixture.store.root.listFiles().orEmpty().filter {
+            it.name.startsWith("damaged_marker_")
+        }
+        assertEquals(1, quarantined.size)
+        assertEquals("broken", quarantined.single().readText())
     }
 
     @Test fun errorTextIsBoundedAndActiveMarkerCannotBeDeleted() = withFixture { fixture ->

@@ -166,9 +166,6 @@ object SettingKeys {
     external fun last_artic_base_addr(): String
     external fun motion_device(): String
     external fun touch_device(): String
-    external fun udp_input_address(): String
-    external fun udp_input_port(): String
-    external fun udp_pad_index(): String
     external fun record_frame_times(): String
     external fun web_api_url(): String
     external fun network_token(): String

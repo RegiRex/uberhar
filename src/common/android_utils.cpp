@@ -335,8 +335,12 @@ std::string TranslateFilePath(const std::string& filepath) {
     return "";
 }
 
+// FableAi: Always true. This used to ask Kotlin for the build flavor through JNI on
+// every file operation (open, stat, list, delete...) to rule out the Google Play
+// flavor, which no longer exists. Each of those calls also leaked a Java string and
+// its UTF-8 copy. Uberhar always has direct file access.
 bool CanUseRawFS() {
-    return AndroidUtils::GetBuildFlavor() != AndroidBuildFlavors::GOOGLEPLAY;
+    return true;
 }
 
 #define FR(FunctionName, ReturnValue, JMethodID, Caller, JMethodName, Signature)                   \

@@ -571,6 +571,11 @@ void CIAFile::EnableExternalInstall(bool ticket_fixup_required) {
     decryption_authorized = true;
 }
 
+// FableAi: Stores the per-content inner-encryption flags read up front by InstallCIA.
+void CIAFile::SetExternalInnerEncryption(std::vector<bool> inner_encrypted) {
+    external_inner_encrypted = std::move(inner_encrypted);
+}
+
 void CIAFile::AuthorizeDecryptionFromHLE() {
     decryption_authorized = true;
 }
@@ -825,9 +830,21 @@ ResultVal<std::size_t> CIAFile::WriteContentData(u64 offset, std::size_t length,
                     // installs.
                     encrypted_output = (container.GetTitleMetadata().GetContentTypeByIndex(i) &
                                         FileSys::TMDContentTypeFlag::Encrypted) != 0;
-                    // A short first chunk cannot identify inner encryption yet; retain unique storage safely.
-                    encrypted_output |= available_to_write < sizeof(NCCH_Header);
-                    if (!encrypted_output && available_to_write >= sizeof(NCCH_Header)) {
+                    // FableAi: Prefer the flag read from the input file before streaming.
+                    // The old rule treated any content whose first bytes fell at the end
+                    // of a read chunk as encrypted, which made some plaintext CIAs fail to
+                    // install on devices without console-unique keys (the encrypted
+                    // output file cannot be opened there). The chunk-based guess below is
+                    // kept only for callers that did not supply the flags.
+                    if (i < external_inner_encrypted.size()) {
+                        encrypted_output = encrypted_output || external_inner_encrypted[i];
+                    } else {
+                        // A short first chunk cannot identify inner encryption yet; retain
+                        // unique storage safely.
+                        encrypted_output |= available_to_write < sizeof(NCCH_Header);
+                    }
+                    if (i >= external_inner_encrypted.size() && !encrypted_output &&
+                        available_to_write >= sizeof(NCCH_Header)) {
                         NCCH_Header header{};
                         std::memcpy(&header, buffer + (range_min - offset), sizeof(header));
                         encrypted_output = header.magic == FileUtil::MakeMagic('N', 'C', 'C', 'H') &&
@@ -1503,6 +1520,8 @@ InstallStatus InstallCIA(const std::string& path,
         }
         std::set<u32> content_ids;
         std::set<u16> content_indices;
+        // FableAi: One flag per content: true when it is an NCCH carrying its own crypto.
+        std::vector<bool> inner_encrypted(tmd.GetContentCount(), false);
         for (std::size_t i = 0; i < tmd.GetContentCount(); ++i) {
             // Repeated destinations/bitmap indices would overwrite staged data
             // ambiguously.
@@ -1516,6 +1535,16 @@ InstallStatus InstallCIA(const std::string& path,
                  size % HW::AES::AES_BLOCK_SIZE != 0)) {
                 LOG_ERROR(Service_AM, "CIA content {} has an invalid extent or AES block size", i);
                 return InstallStatus::ErrorInvalid;
+            }
+            // FableAi: Read the NCCH header of a content that the title key does not
+            // encrypt, at its exact offset, so the output format is decided from the
+            // real header instead of from where a read chunk happens to end.
+            if (!(tmd.GetContentTypeByIndex(i) & FileSys::TMDContentTypeFlag::Encrypted) &&
+                size >= sizeof(NCCH_Header)) {
+                NCCH_Header header{};
+                inner_encrypted[i] =
+                    in_file->ReadAtBytes(&header, sizeof(header), content_end) == sizeof(header) &&
+                    header.magic == FileUtil::MakeMagic('N', 'C', 'C', 'H') && !header.no_crypto;
             }
             content_end += size;
         }
@@ -1534,6 +1563,10 @@ InstallStatus InstallCIA(const std::string& path,
             return InstallStatus::ErrorEncrypted;
         }
         installFile.EnableExternalInstall(needs_title_key);
+        installFile.SetExternalInnerEncryption(std::move(inner_encrypted));
+        // FableAi: The header reads above are positional, but restore the stream
+        // position explicitly so the sequential copy below always starts at byte 0.
+        in_file->Seek(0, SEEK_SET);
 
         std::vector<u8> buffer;
         buffer.resize(0x10000);

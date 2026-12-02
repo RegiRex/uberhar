@@ -82,7 +82,6 @@ add_subdirectory(core)
 add_subdirectory(video_core)
 add_subdirectory(audio_core)
 add_subdirectory(network)
-add_subdirectory(input_common)
 
 if (ENABLE_TESTS)
     add_subdirectory(tests)

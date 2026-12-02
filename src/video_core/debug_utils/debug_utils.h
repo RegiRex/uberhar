@@ -15,10 +15,6 @@
 #include "common/common_types.h"
 #include "video_core/pica/regs_rasterizer.h"
 
-namespace CiTrace {
-class Recorder;
-}
-
 namespace Pica {
 
 struct ShaderRegs;
@@ -150,8 +146,6 @@ public:
     std::array<BreakPoint, (int)Event::NumEvents> breakpoints;
     Event active_breakpoint;
     bool at_breakpoint = false;
-
-    std::shared_ptr<CiTrace::Recorder> recorder = nullptr;
 
 private:
     /**

@@ -3,6 +3,7 @@
 #pragma once
 
 #include <atomic>
+#include <algorithm>
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
@@ -69,7 +70,8 @@ public:
 
     void Submitted(std::uint64_t tick) {
         std::scoped_lock lock{mutex};
-        submitted = tick;
+        // FableAi: Never move backwards; waiters compare against this value.
+        submitted = std::max(submitted, tick);
         condition.notify_all();
     }
 

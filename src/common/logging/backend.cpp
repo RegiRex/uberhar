@@ -3,6 +3,7 @@
 // Refer to the license.txt file included.
 
 #include <chrono>
+#include <thread>
 #include <mutex> // Serialize worker and explicit synchronous sink access.
 #include <boost/regex.hpp>
 
@@ -300,10 +301,18 @@ public:
         auto done = barrier.flush_request->get_future();
         // Both queue locks are attempted without waiting, so a stalled
         // producer cannot block crash handling before the five-second barrier timeout.
-        if (!instance->message_queue.TryEmplace(std::move(barrier))) {
-            return false;
+        // FableAi: TryEmplace also fails when another thread merely holds a queue lock
+        // for an instant, not only when the queue is full. One failed attempt used to
+        // abandon the flush, so a log export could miss its tail. Retry within the same
+        // five-second budget; a failed attempt leaves the barrier intact (it is copied).
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+        while (!instance->message_queue.TryEmplace(barrier)) {
+            if (std::chrono::steady_clock::now() >= deadline) {
+                return false;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds{1});
         }
-        return done.wait_for(std::chrono::seconds{5}) == std::future_status::ready;
+        return done.wait_until(deadline) == std::future_status::ready;
     }
 
     Impl(const Impl&) = delete;

@@ -153,6 +153,11 @@ private:
     // range in this ring generation. Unmarked geometry/upload rings are unchanged.
     u64 last_draw_use_tick{};
 
+    // FableAi: How often and for how long a ring wrap made the render thread flush and
+    // wait for the GPU (see Map). Reported once when the buffer is destroyed.
+    u64 wrap_waits{};
+    u64 wrap_wait_ns{};
+
     std::vector<Watch> current_watches;           ///< Watches recorded in the current iteration.
     std::size_t current_watch_cursor{};           ///< Count of watches, reset on invalidation.
     std::optional<std::size_t> invalidation_mark; ///< Number of watches used in the previous cycle.

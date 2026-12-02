@@ -59,6 +59,12 @@ class CitraDirectoryHelper(
                             .setMessage(R.string.uberhar_separate_folder_description)
                             .setPositiveButton(android.R.string.ok, null)
                             .show()
+                        // FableAi: The folder was refused, so give back the access taken
+                        // above; Android limits how many persisted grants an app may hold.
+                        runCatching {
+                            fragmentActivity.contentResolver
+                                .releasePersistableUriPermission(path, takeFlags)
+                        }
                         ViewModelProvider(fragmentActivity)[HomeViewModel::class.java]
                             .setPickingUserDir(false)
                         buttonState()

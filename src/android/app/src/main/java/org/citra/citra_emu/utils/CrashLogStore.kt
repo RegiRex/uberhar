@@ -29,6 +29,19 @@ class CrashLogStore(val root: File) {
         current = null
         recoveryBlockedId = null
         root.mkdirs()
+        // FableAi: A marker that cannot be parsed (empty or truncated after the process
+        // was killed mid-write) used to throw here on every launch, which disabled log
+        // rotation for good and showed a storage warning each time. Move it aside
+        // instead: the damaged bytes are kept for inspection and this launch can start a
+        // fresh session. If the move fails, fall through to the strict check below.
+        if (marker.exists()) {
+            val parsed = runCatching {
+                validId.matches(readProperties(marker).getProperty("id", ""))
+            }.getOrDefault(false)
+            if (!parsed) {
+                marker.renameTo(File(root, "damaged_marker_${stamp(nowMs)}.properties"))
+            }
+        }
         if (marker.exists()) {
             val previous = readProperties(marker)
             val id = previous.getProperty("id", "")

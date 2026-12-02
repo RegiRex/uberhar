@@ -280,6 +280,11 @@ public:
     void AuthorizeDecryptionFromHLE();
     // Only explicit frontend file installs enable staged supplied-key decryption.
     void EnableExternalInstall(bool ticket_fixup_required);
+    // FableAi: Tells an external install, per content index, whether the content is an
+    // NCCH with its own (inner) encryption. The installer reads each header from the
+    // input file before streaming, so the answer never depends on how the 64 KiB read
+    // chunks happen to line up with content boundaries. Called from the install thread.
+    void SetExternalInnerEncryption(std::vector<bool> inner_encrypted);
 
 private:
     friend void AuthorizeCIAFileDecryption(CIAFile* cia_file, Kernel::HLERequestContext& ctx);
@@ -293,6 +298,8 @@ private:
     std::unique_ptr<FileSys::CIAInstallTransaction> external_transaction;
     bool close_success = true;
     bool external_ticket_fixup_required = false;
+    // FableAi: See SetExternalInnerEncryption. Empty when the caller did not supply it.
+    std::vector<bool> external_inner_encrypted;
 
     Core::System& system;
 

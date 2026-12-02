@@ -59,6 +59,12 @@ void MasterSemaphoreTimeline::Wait(u64 tick) {
         if (result == vk::Result::eSuccess) {
             break;
         }
+        // FableAi: Mali reports eErrorInitializationFailed when a signal interrupts the
+        // wait (vk_present_window.cpp retries the same quirk). It is not a device
+        // failure, so wait again instead of throwing out of the renderer.
+        if (result == vk::Result::eErrorInitializationFailed) {
+            continue;
+        }
         // Preserve terminal device failure handling without renderer-specific tracking.
         if (static_cast<int>(result) < 0) {
             throw vk::SystemError{vk::make_error_code(result), "Vulkan timeline wait"};

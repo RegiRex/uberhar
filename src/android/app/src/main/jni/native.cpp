@@ -658,8 +658,13 @@ void Java_org_citra_citra_1emu_NativeLibrary_doFrame([[maybe_unused]] JNIEnv* en
     // presentation resources. Exclude its UI callback from surface/renderer
     // teardown, including the boot interval before a backend is published.
     // This short frontend lock never spans CPU rasterization or a worker join.
-    std::scoped_lock lifecycle_lock{surface_mutex};
-    if (stop_run || pause_emulation) {
+    // FableAi: Only try the lock. This runs on the Android UI thread every vsync, while
+    // the emulation thread holds surface_mutex for the whole of game loading and
+    // shutdown. Waiting here froze the loading screen and input, and could trigger an
+    // "app not responding" dialog on a slow load. Skipping one present is harmless:
+    // it is a repeated display frame, not a guest draw.
+    std::unique_lock lifecycle_lock{surface_mutex, std::try_to_lock};
+    if (!lifecycle_lock.owns_lock() || stop_run || pause_emulation) {
         return;
     }
     if (window) {

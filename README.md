@@ -51,7 +51,7 @@ cd uberhar/src/android
 
 This needs JDK 17, Android SDK platform 35, NDK 27.3.13750724 and CMake 3.30.
 The same code also configures as a plain Linux CMake project
-(`-DENABLE_SDL2=OFF -DENABLE_TESTS=ON`), which exists only to compile and run the
+(`-DENABLE_TESTS=ON`), which exists only to compile and run the
 C++ tests; there is no desktop frontend.
 
 | Workflow | What it does |

@@ -72,7 +72,10 @@ std::size_t DirectRomFSReader::ReadFile(std::size_t offset, std::size_t length, 
                     copy_amount);
         read_progress += copy_amount;
         // A short underlying read must not turn stale cache tail bytes into a hit.
-        if (read_size < cache_line_size) {
+        // FableAi: The last page of the file is always short; that is not an error and
+        // must not throw away the whole cache on every read near the end of the RomFS.
+        // Reads are already clamped to GetSize(), so its unread tail is never returned.
+        if (read_size < cache_line_size && page + read_size < GetSize()) {
             cache.clear();
         }
         if (copy_amount < seg.second) {
