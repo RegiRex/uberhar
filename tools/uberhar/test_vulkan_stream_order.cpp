@@ -2,6 +2,7 @@
 // with recording endpoints. No Vulkan driver, device, shader or pixel executes.
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <cstring>
@@ -443,6 +444,9 @@ public:
     // Actual Map now has an opt-in cached-range fence;
     // this geometry-only fixture leaves it unmarked, preserving its old scope.
     u64 last_draw_use_tick{};
+    // FableAi: Mirrors the production wrap-wait counters that the extracted Map updates.
+    u64 wrap_waits{};
+    u64 wrap_wait_ns{};
     std::shared_ptr<Allocation> allocation;
 
     StreamBuffer(const Instance&, Scheduler&, u32);

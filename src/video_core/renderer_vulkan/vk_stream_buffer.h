@@ -84,6 +84,7 @@ public:
     // Commit. The owner calls this after the actual draw enqueue, at its final
     // tick, so wrap cannot overwrite bytes still referenced by that draw.
     void MarkDrawUse() noexcept;
+    void ReportWrapWaits() const;
 
     // Admission must happen before Map. The normal owner Map
     // reserves the range; seal it after final pipeline binding at the draw tick.
@@ -154,7 +155,7 @@ private:
     u64 last_draw_use_tick{};
 
     // FableAi: How often and for how long a ring wrap made the render thread flush and
-    // wait for the GPU (see Map). Reported once when the buffer is destroyed.
+    // wait for the GPU (see Map). Reported by ReportWrapWaits at renderer teardown.
     u64 wrap_waits{};
     u64 wrap_wait_ns{};
 

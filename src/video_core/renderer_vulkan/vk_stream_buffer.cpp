@@ -153,8 +153,9 @@ StreamBuffer::StreamBuffer(const Instance& instance_, Scheduler& scheduler_,
     }
 }
 
-StreamBuffer::~StreamBuffer() {
-    // FableAi: One summary line per ring that ever stalled on a wrap; nothing otherwise.
+// FableAi: Writes one summary line if this ring ever stalled on a wrap (see Map), and
+// nothing otherwise. Called once by the rasterizer, on the render thread, at teardown.
+void StreamBuffer::ReportWrapWaits() const {
     if (wrap_waits) {
         LOG_INFO(Render_Vulkan,
                  "Uberhar stream ring wrap waits: buffer={} size_kib={} waits={} total_ms={:.3f} "
@@ -162,6 +163,9 @@ StreamBuffer::~StreamBuffer() {
                  BufferTypeName(type), stream_buffer_size / 1024, wrap_waits, wrap_wait_ns / 1e6,
                  wrap_wait_ns / 1e6 / wrap_waits);
     }
+}
+
+StreamBuffer::~StreamBuffer() {
     // Share complete teardown with partial-attempt recovery so
     // raw Vulkan allocations have exactly one release and accounting decrement.
     DestroyBuffers();

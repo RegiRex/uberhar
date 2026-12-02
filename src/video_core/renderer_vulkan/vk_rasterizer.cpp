@@ -165,6 +165,10 @@ RasterizerVulkan::RasterizerVulkan(Memory::MemorySystem& memory, Pica::PicaCore&
 
 RasterizerVulkan::~RasterizerVulkan() {
     ReportWorkReduction(true);
+    // FableAi: Session totals of mid-frame stalls caused by uniform/LUT ring wraps.
+    uniform_buffer.ReportWrapWaits();
+    texture_buffer.ReportWrapWaits();
+    texture_lf_buffer.ReportWrapWaits();
     // TEST-ONLY LOG: Retain queued teardown work as a partial
     // interval, never another frame. Remove after render-pass qualification.
     const auto pass_activity = Common::UberharActivity::Capture();
@@ -1002,10 +1006,7 @@ RasterizerVulkan::DeferredHardwareWriter RasterizerVulkan::PrepareDeferredVertic
         ready_vertex_attempt || !vertex_batch.empty() || !scheduler.HasWorkerThread() ||
         !stream_buffer.CanDeferUpload())
         return nullptr;
-    // FableAi: Only give these draws up to the compute rectangle path when that path
-    // can actually run. In Native it is constructed but never initialized, so the old
-    // test made such draws shade synchronously for a renderer that would never take them.
-    if (compute_rect && compute_rect->Ready()) {
+    if (compute_rect) {
         constexpr u32 expandable = (1U << unsigned(ComputeRectReject::ColorWrite)) |
                                     (1U << unsigned(ComputeRectReject::Blend));
         const u32 raw = ComputeRectStateRejections(regs);
