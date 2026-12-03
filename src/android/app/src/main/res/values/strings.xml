@@ -327,8 +327,10 @@
     <string name="uberhar_cpu_execution_census_description">Collect executing and peak worker counts for diagnostics. Off avoids this extra bookkeeping; worker limits remain enforced. Fully restart the app after changing.</string>
     <string name="uberhar_test_locked">Turn off the active Virtual PICA test mode to edit custom graphics settings. Your saved custom values are preserved.</string>
     <string name="uberhar_hybrid_tev">Uberhar hybrid TEV (experimental)</string>
-    <string name="uberhar_separate_folder_title">Use an empty folder for Uberhar</string>
-    <string name="uberhar_separate_folder_description">Create an empty folder for Uberhar data, or select a folder already initialized by Uberhar. This keeps your Azahar saves, settings, and shader caches separate. Copy any saves you want to test after setup.</string>
+    <!-- FableAi: Shown once when the chosen data folder already contains files. -->
+    <string name="uberhar_separate_folder_title">This folder already has data</string>
+    <string name="uberhar_separate_folder_description">Uberhar can use an existing Azahar or Uberhar data folder, including its saves and installed titles. If another emulator also uses this folder, do not run both at the same time, and note that settings and shader caches will be shared. Back up the folder first if the data matters to you.</string>
+    <string name="uberhar_separate_folder_use">Use this folder</string>
     <string name="uberhar_hybrid_tev_description">Vulkan only. Draws through a texture-combiner fallback while specialized pipelines compile. New fallback families and vertex shaders can still pause. Overrides asynchronous draw skipping. Restart the game after changing.</string>
     <!-- Independent control makes CPU bridge effects measurable on the device. -->
     <string name="uberhar_cpu_vertex_bridge">CPU vertex bridge (experimental)</string>

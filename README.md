@@ -34,8 +34,10 @@ pause in every mode.
 
 1. Download the ARM64 APK from the releases page and install it on a device running
    Android 10 or newer with a working Vulkan driver.
-2. Select an empty data folder for Uberhar. The app ID is `org.uberhar.uberhar_emu`,
-   so it installs next to Azahar; keep the two data folders separate.
+2. Select a data folder: an empty one for a fresh start, or an existing Azahar or
+   Uberhar folder to keep its saves and installed titles (the app asks once before
+   sharing a folder that already has data). The app ID is `org.uberhar.uberhar_emu`,
+   so it installs next to Azahar; do not run both on the same folder at once.
 
 Hardware targets: the Retroid Pocket Duo class (eight cores, 8 GB) is the planning
 baseline and the AYN Thor is the main test device. These are development targets,

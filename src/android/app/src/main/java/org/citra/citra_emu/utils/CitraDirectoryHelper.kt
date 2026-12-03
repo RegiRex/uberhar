@@ -10,7 +10,6 @@ import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import org.citra.citra_emu.BuildConfig
 import org.citra.citra_emu.R
 import org.citra.citra_emu.fragments.CitraDirectoryDialogFragment
 import org.citra.citra_emu.fragments.CopyDirProgressDialogFragment
@@ -45,22 +44,55 @@ class CitraDirectoryHelper(
                     path,
                     takeFlags
                 )
-                // Isolate experimental saves/config/cache from a populated Azahar folder.
-                // An existing Uberhar marker permits reusing this app's own directory.
-                if (BuildConfig.FLAVOR == "uberhar" && path != previous) {
-                    val directory = DocumentFile.fromTreeUri(fragmentActivity, path)
-                    val marker = directory?.findFile("uberhar-data.txt")
-                    val isEmpty = directory?.listFiles()?.isEmpty() == true
-                    if (directory == null || (marker == null && !isEmpty) ||
-                        (marker == null && directory.createFile("text/plain", "uberhar-data.txt") == null)
-                    ) {
-                        MaterialAlertDialogBuilder(fragmentActivity)
-                            .setTitle(R.string.uberhar_separate_folder_title)
-                            .setMessage(R.string.uberhar_separate_folder_description)
-                            .setPositiveButton(android.R.string.ok, null)
-                            .show()
-                        // FableAi: The folder was refused, so give back the access taken
-                        // above; Android limits how many persisted grants an app may hold.
+                // FableAi: Applies the chosen folder. Runs on the UI thread, either directly
+                // or after the user confirms the shared-folder warning below.
+                val applyFolder = {
+                    if (!moveData || previous.toString().isEmpty()) {
+                        initializeCitraDirectory(path)
+                        buttonState()
+                        val viewModel =
+                            ViewModelProvider(fragmentActivity)[HomeViewModel::class.java]
+                        viewModel.setUserDir(fragmentActivity, path.path!!)
+                        viewModel.setPickingUserDir(false)
+                    } else {
+                        // If user check move data, show copy progress dialog.
+                        CopyDirProgressDialogFragment.newInstance(
+                            fragmentActivity,
+                            previous,
+                            path,
+                            callback
+                        )
+                            ?.show(
+                                fragmentActivity.supportFragmentManager,
+                                CopyDirProgressDialogFragment.TAG
+                            )
+                    }
+                }
+                // FableAi: A folder that already holds data (for example an Azahar or
+                // older Uberhar user folder) used to be refused outright, which made
+                // existing saves unusable. It is now allowed after one confirmation that
+                // explains the risk of two emulators sharing a folder. An empty folder,
+                // or one Uberhar has already marked with uberhar-data.txt, needs no prompt.
+                val directory = DocumentFile.fromTreeUri(fragmentActivity, path)
+                val marked = directory?.findFile("uberhar-data.txt") != null
+                val isEmpty = directory?.listFiles()?.isEmpty() == true
+                if (path == previous || directory == null || marked || isEmpty) {
+                    if (directory != null && !marked) {
+                        directory.createFile("text/plain", "uberhar-data.txt")
+                    }
+                    applyFolder()
+                    return@Listener
+                }
+                MaterialAlertDialogBuilder(fragmentActivity)
+                    .setTitle(R.string.uberhar_separate_folder_title)
+                    .setMessage(R.string.uberhar_separate_folder_description)
+                    .setPositiveButton(R.string.uberhar_separate_folder_use) { _, _ ->
+                        directory.createFile("text/plain", "uberhar-data.txt")
+                        applyFolder()
+                    }
+                    .setNegativeButton(android.R.string.cancel) { _, _ ->
+                        // Give back the access taken above; Android limits how many
+                        // persisted grants an app may hold.
                         runCatching {
                             fragmentActivity.contentResolver
                                 .releasePersistableUriPermission(path, takeFlags)
@@ -68,29 +100,9 @@ class CitraDirectoryHelper(
                         ViewModelProvider(fragmentActivity)[HomeViewModel::class.java]
                             .setPickingUserDir(false)
                         buttonState()
-                        return@Listener
                     }
-                }
-                if (!moveData || previous.toString().isEmpty()) {
-                    initializeCitraDirectory(path)
-                    buttonState()
-                    val viewModel = ViewModelProvider(fragmentActivity)[HomeViewModel::class.java]
-                    viewModel.setUserDir(fragmentActivity, path.path!!)
-                    viewModel.setPickingUserDir(false)
-                    return@Listener
-                }
-
-                // If user check move data, show copy progress dialog.
-                CopyDirProgressDialogFragment.newInstance(
-                    fragmentActivity,
-                    previous,
-                    path,
-                    callback
-                )
-                    ?.show(
-                        fragmentActivity.supportFragmentManager,
-                        CopyDirProgressDialogFragment.TAG
-                    )
+                    .setCancelable(false)
+                    .show()
             }
         )
         citraDirectoryDialog.show(
