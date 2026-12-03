@@ -1,3 +1,20 @@
+# CURRENT — 0.1.59-a existing user-data folder compatibility
+
+<!-- CodexAstraUlt-2: The owner requests a compatible rebuild after reinstalling, retaining old external settings and saves. -->
+Rebuild 0.1.59 as 0.1.59-a. Allow explicit adoption of recognizable existing
+Uberhar user data, including folders without the newer marker. Never copy fresh
+defaults into a populated destination; reload its settings after selection.
+Preserve emulator/rendering behavior, the current package and permanent signing
+identity, and the published 0.1.59 assets. All new comments use CodexAstraUlt-2.
+Validate folder preservation, revision ordering and the existing release gates.
+Use a trusted manual unsigned CI handoff and local permanent-key finalization
+if secrets remain unavailable. A private draft may relay that exact CI artifact;
+only verified signed assets belong in the public version release. Finish through
+the background delivery worker without model-driven build polling. Do not operate
+the owner's device or claim recovery of app-private files deleted by uninstall.
+
+---
+
 # CURRENT — trusted unsigned handoff when CI secret access is unavailable
 
 <!-- CodexAstraUlt-2: The owner requests continued publication work while deferring GitHub secrets-access setup. -->

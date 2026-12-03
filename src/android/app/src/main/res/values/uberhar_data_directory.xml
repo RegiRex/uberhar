@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CodexAstraUlt-2: Reconnect an existing data folder after reinstalling without copying defaults over it. -->
+    <string name="uberhar_use_existing_data_title">Use existing data</string>
+    <string name="uberhar_use_existing_data_description">Continue with the settings and saves already in the selected folder.</string>
+    <string name="uberhar_use_existing_data">Use existing data</string>
+    <string name="uberhar_data_folder_unrecognized">Select your previous Uberhar data folder containing its config or save folders, or choose an empty folder for a new setup.</string>
+    <string name="uberhar_data_folder_unreadable">Uberhar could not read and write this folder, or its existing config.ini is empty or unreadable. Check the folder access and select it again.</string>
+    <string name="uberhar_data_folder_changed">The selected folder changed while the dialog was open. Select the folder again.</string>
+</resources>

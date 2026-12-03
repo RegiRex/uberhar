@@ -135,12 +135,13 @@ jobs:
             *) echo 'Invalid signing handoff mode' >&2; exit 1 ;;
           esac
 
-      # AstraEH: Share one numeric release.beta.alpha version across Gradle, assets and publication.
+      # CodexAstraUlt-2: Share the numeric base and optional maintenance letter
+      # across Gradle, assets and publication without reusing an existing tag.
       - name: Read release version
         id: version
         run: |
           UBERHAR_VERSION="$(cat UBERHAR_VERSION)"
-          [[ "$UBERHAR_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$UBERHAR_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z])?$ ]]
           test -f "docs/releases/$UBERHAR_VERSION.md"
           echo "value=$UBERHAR_VERSION" >> "$GITHUB_OUTPUT"
           echo "UBERHAR_VERSION=$UBERHAR_VERSION" >> "$GITHUB_ENV"
@@ -620,7 +621,118 @@ jobs:
             ~/.cache/ccache
           key: uberhar-android-v1-${{ github.run_id }}
 
-  # AstraEH: Only the publishing job can write releases; compilation keeps read-only permissions.
+  # CodexAstraUlt-2: Relay a fully gated unsigned build through an unpublished
+  # draft because the local signer cannot reach Actions' artifact blob service.
+  # This job never signs, publishes or replaces an existing delivery attempt.
+  handoff:
+    if: >-
+      github.repository == 'RegiRex/uberhar' &&
+      github.ref == 'refs/heads/uberhar/hybrid-shaders' &&
+      github.event_name == 'workflow_dispatch' && inputs.offline_signing
+    needs: [android, shaders]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      UBERHAR_VERSION: ${{ needs.android.outputs.version }}
+      UBERHAR_OFFLINE_SIGNING: ${{ inputs.offline_signing && 'true' || 'false' }}
+    steps:
+      - name: Validate unsigned delivery request
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = RegiRex/uberhar
+          test "$GITHUB_REF" = refs/heads/uberhar/hybrid-shaders
+          test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          test "$UBERHAR_OFFLINE_SIGNING" = true
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$UBERHAR_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-z])?$ ]]
+
+      - name: Download exact unsigned handoff
+        uses: actions/download-artifact@v8
+        with:
+          name: uberhar-${{ needs.android.outputs.version }}-unsigned-handoff-arm64
+          path: unsigned-handoff
+
+      - name: Create private unsigned delivery draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # CodexAstraUlt-2: Preserve every artifact file without adding the ZIP
+          # to its own input; reject stale-attempt identity before any remote write.
+          python3 - <<'PY'
+          import hashlib, json, os, zipfile
+          from pathlib import Path
+          source = Path('unsigned-handoff')
+          manifest = json.loads((source / 'unsigned-handoff.json').read_text())
+          expected = {
+              'status': 'unsigned_pending_local_signing',
+              'repository': os.environ['GITHUB_REPOSITORY'],
+              'ref': os.environ['GITHUB_REF'], 'event': os.environ['GITHUB_EVENT_NAME'],
+              'commit': os.environ['GITHUB_SHA'], 'run_id': os.environ['GITHUB_RUN_ID'],
+              'run_attempt': os.environ['GITHUB_RUN_ATTEMPT'],
+              'version': os.environ['UBERHAR_VERSION'],
+              'apk': f"uberhar-{os.environ['UBERHAR_VERSION']}-unsigned-arm64.apk",
+              'signature_verified': False, 'certificate_pin_verified': False,
+          }
+          if any(type(manifest.get(key)) is not type(value) or manifest.get(key) != value
+                 for key, value in expected.items()):
+              raise SystemExit('Unsigned delivery identity differs from this run/attempt.')
+          files = sorted(source.rglob('*'))
+          if source.is_symlink() or any(path.is_symlink() or
+                  not (path.is_dir() or path.is_file()) for path in files):
+              raise SystemExit('Unsigned delivery contains a linked or special file.')
+          with (source / expected['apk']).open('rb') as apk:
+              digest = hashlib.file_digest(apk, 'sha256').hexdigest()
+          if (manifest.get('unsigned_apk_sha256') != digest or
+              (source / 'unsigned-apk-sha256.txt').read_text().strip() !=
+                  f"{digest}  {expected['apk']}" or
+              (source / 'uberhar-commit.txt').read_text().strip() != expected['commit']):
+              raise SystemExit('Unsigned delivery checksum or source proof differs.')
+          archive = Path(f"uberhar-handoff-{expected['run_id']}-{expected['run_attempt']}.zip")
+          with zipfile.ZipFile(archive, 'x', zipfile.ZIP_STORED) as output:
+              for path in files:
+                  if path.is_file():
+                      output.write(path, path.relative_to(source).as_posix())
+          PY
+          handoff_tag="uberhar-handoff-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          # CodexAstraUlt-2: Authenticated listing includes drafts; API errors
+          # must stop delivery rather than masquerade as an absent release.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[].tag_name' > existing-handoff-tags.txt
+          if grep -Fxq "$handoff_tag" existing-handoff-tags.txt; then
+            echo 'This delivery attempt already has a release or draft; inspect it before retrying' >&2
+            exit 1
+          fi
+          gh release create "$handoff_tag" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Unsigned Uberhar $UBERHAR_VERSION CI handoff" \
+            --draft --prerelease --latest=false \
+            --notes 'Unsigned build transfer only. Signature verification and installation release remain pending.' \
+            "$handoff_tag.zip"
+          # CodexAstraUlt-2: Completion requires an uploaded asset on exactly one
+          # unpublished draft; only the protected local signer can finish release.
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > handoff-drafts.json
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          tag = f"uberhar-handoff-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"
+          matches = [release for page in json.loads(Path('handoff-drafts.json').read_text())
+                     for release in page if release.get('tag_name') == tag]
+          if len(matches) != 1 or matches[0].get('draft') is not True or \
+                  matches[0].get('target_commitish') != os.environ['GITHUB_SHA']:
+              raise SystemExit('Unsigned delivery draft identity or privacy check failed.')
+          assets = matches[0].get('assets', [])
+          if len(assets) != 1 or assets[0].get('name') != tag + '.zip' or \
+                  assets[0].get('state') != 'uploaded' or \
+                  assets[0].get('size') != Path(tag + '.zip').stat().st_size:
+              raise SystemExit('Unsigned delivery archive upload is incomplete.')
+          PY
+
+  # CodexAstraUlt-2: Draft delivery and publication alone can write releases;
+  # compilation keeps read-only permissions and the normal publisher stays gated.
   publish:
     # CodexAstraUlt: Comparison artifacts do not publish or reserve a shared version.
     # CodexAstraUlt-2: A handoff never publishes; local signature/pin verification
@@ -666,7 +778,10 @@ jobs:
           # Apply the same classification to draft creation and publication; all prior
           # correctness/signing/provenance gates and latest=false remain mandatory.
           release_prerelease=true
-          if [[ "${UBERHAR_VERSION##*.}" =~ ^0+$ ]]; then
+          # CodexAstraUlt-2: Revisions preserve their numeric base's alpha/full
+          # classification; only the immutable tag and displayed version change.
+          base_version="${UBERHAR_VERSION%%-*}"
+          if [[ "${base_version##*.}" =~ ^0+$ ]]; then
             release_prerelease=false
           fi
           gh release create "$release_tag" --repo "$GITHUB_REPOSITORY" \

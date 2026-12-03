@@ -84,6 +84,33 @@ class UberharReleasePolicyTest {
         assertNull(select(release("0.1.9"), current = "0.1.10"))
     }
 
+    // CodexAstraUlt-2: Maintenance builds are newer than their numeric base,
+    // but cannot outrank a later numeric release or repeat the installed revision.
+    @Test
+    fun maintenanceRevisionsPreserveNumericVersionOrdering() {
+        assertEquals("0.1.59-a", select(release("0.1.59-a"))?.version)
+        assertEquals(
+            "0.1.59-b",
+            select(release("0.1.59-a"), release("0.1.59-b"), current = "0.1.59-a")?.version
+        )
+        assertEquals(
+            "0.1.60",
+            select(release("0.1.59-z"), release("0.1.60"), current = "0.1.59-a")?.version
+        )
+        assertEquals("0.2.0-a", select(release("0.2.0-a"), current = "0.2.0")?.version)
+        assertNull(select(release("0.1.59"), release("0.1.59-a"), current = "0.1.59-a"))
+        assertNull(select(release("0.1.59-z"), current = "0.1.60"))
+    }
+
+    @Test
+    fun maintenanceRevisionRequiresItsOwnExactUploadedApk() {
+        assertNull(select(release("0.1.59-a", assetName = "uberhar-0.1.59-arm64.apk")))
+        assertEquals(
+            "https://github.com/RegiRex/uberhar/releases/tag/0.1.59-a",
+            select(release("0.1.59-a"))?.pageUrl
+        )
+    }
+
     @Test
     fun ordinaryStableReleaseAlsoQualifies() {
         assertEquals("0.2.0", select(release("0.2.0", prerelease = false))?.version)
@@ -139,7 +166,8 @@ class UberharReleasePolicyTest {
     fun invalidVersionFormsAndOverflowFailClosed() {
         val invalidVersions = listOf(
             "", "0.1", "0.1.60-r1", "v0.1.60", "0.01.60", "-1.0.0",
-            "0.1.2147483648", "9".repeat(100)
+            "0.1.2147483648", "9".repeat(100), "0.1.60-A", "0.1.60-aa",
+            "0.1.60-", "0.1.60-a-extra", "0.1.2147483648-a"
         )
         for (version in invalidVersions) {
             assertNull(version, select(release(version)))

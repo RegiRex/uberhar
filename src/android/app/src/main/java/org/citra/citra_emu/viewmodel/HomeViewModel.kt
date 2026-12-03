@@ -17,12 +17,15 @@ import androidx.preference.PreferenceManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.citra.citra_emu.BuildConfig
 import org.citra.citra_emu.CitraApplication
 import org.citra.citra_emu.R
+import org.citra.citra_emu.features.settings.model.SettingsViewModel
 import org.citra.citra_emu.features.updatechecker.UberharReleasePolicy
 import org.citra.citra_emu.features.updatechecker.UberharUpdateChecker
 import org.citra.citra_emu.features.updatechecker.UberharUpdateSchedule
 import org.citra.citra_emu.fragments.CitraDirectoryDialogFragment
+import org.citra.citra_emu.utils.DirectoryInitialization
 import org.citra.citra_emu.utils.GameHelper
 import org.citra.citra_emu.utils.PermissionsHandler
 
@@ -135,6 +138,12 @@ class HomeViewModel : ViewModel() {
     }
 
     fun setUserDir(activity: FragmentActivity, dir: String) {
+        // CodexAstraUlt-2: A folder switch also switches the stored settings.
+        // Reload before the launcher or an editor can save stale defaults over
+        // the existing configuration selected after reinstalling Uberhar.
+        if (BuildConfig.FLAVOR == "uberhar" && DirectoryInitialization.areCitraDirectoriesReady()) {
+            ViewModelProvider(activity)[SettingsViewModel::class.java].settings.loadSettings()
+        }
         ViewModelProvider(activity)[GamesViewModel::class.java].reloadGames(true)
         _userDir.value = dir
     }

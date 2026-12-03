@@ -18,25 +18,36 @@ object UberharReleasePolicy {
     data class Update(val version: String, val pageUrl: String)
 
     private const val REPOSITORY_URL = "https://github.com/RegiRex/uberhar"
-    private val versionPattern = Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)")
+    private val versionPattern =
+        Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-([a-z]))?")
 
     // CodexAstraUlt-2: Compare release/beta/alpha numerically, without subtraction
     // overflow or treating 0.1.9 as newer than 0.1.10. Unknown builds fail closed.
-    private data class Version(val release: Int, val beta: Int, val alpha: Int) :
+    // CodexAstraUlt-2: Maintenance letters follow their base build and precede
+    // the next numeric version: 0.1.59 < 0.1.59-a < 0.1.60.
+    private data class Version(
+        val release: Int,
+        val beta: Int,
+        val alpha: Int,
+        val revision: Int
+    ) :
         Comparable<Version> {
         override fun compareTo(other: Version): Int =
-            compareValuesBy(this, other, Version::release, Version::beta, Version::alpha)
+            compareValuesBy(
+                this, other, Version::release, Version::beta, Version::alpha, Version::revision
+            )
     }
 
     private fun parseVersion(value: String): Version? {
-        if (value.length > 32 || !versionPattern.matches(value)) {
+        if (value.length > 32) {
             return null
         }
-        val parts = value.split('.')
+        val parts = versionPattern.matchEntire(value)?.groupValues ?: return null
         return Version(
-            parts[0].toIntOrNull() ?: return null,
             parts[1].toIntOrNull() ?: return null,
-            parts[2].toIntOrNull() ?: return null
+            parts[2].toIntOrNull() ?: return null,
+            parts[3].toIntOrNull() ?: return null,
+            parts[4].firstOrNull()?.let { it - 'a' + 1 } ?: 0
         )
     }
 

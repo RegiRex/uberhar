@@ -23,7 +23,9 @@ plugins {
 val autoVersion = (((System.currentTimeMillis() / 1000) - 1451606400) / 10).toInt()
 // AstraEH: The owner's release.beta.alpha version is shared with APK names and GitHub releases.
 val uberharVersion = rootProject.file("../../UBERHAR_VERSION").readText().trim()
-require(uberharVersion.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")))
+// CodexAstraUlt-2: A single-letter maintenance revision labels packaging/setup
+// repairs while preserving the underlying release.beta.alpha identity.
+require(uberharVersion.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+(-[a-z])?")))
 // CodexAstraUlt-2: Explicit CI handoff builds remain unsigned until the owner's
 // local signature/pin gates run; absence of a key alone must retain normal behavior.
 val uberharUnsigned = providers.gradleProperty("uberharUnsigned").orNull == "true"
@@ -203,7 +205,8 @@ android {
         register("uberhar") {
             dimension = "version"
             applicationId = "org.uberhar.uberhar_emu"
-            // AstraEH: Keep the display version exactly numeric; versionCode still increases by time.
+            // CodexAstraUlt-2: Keep the revision visible; Android update ordering
+            // still uses the monotonically increasing time-based versionCode.
             versionName = uberharVersion
         }
     }

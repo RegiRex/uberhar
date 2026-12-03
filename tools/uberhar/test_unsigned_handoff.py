@@ -55,7 +55,7 @@ if name == 'git':
     else:
         sys.exit(99)
 elif name == 'aapt':
-    print("package: name='org.uberhar.uberhar_emu' versionName='0.1.59'")
+    print("package: name='org.uberhar.uberhar_emu' versionName='" + os.environ['UBERHAR_VERSION'] + "'")
     print("application-label:'Uberhar Beta'")
 elif name == 'apkanalyzer':
     print('<manifest package="org.uberhar.uberhar_emu"/>')
@@ -151,9 +151,9 @@ class HandoffTest(unittest.TestCase):
         # CodexAstraUlt-2: Native/manifest validators are unchanged and tested
         # elsewhere; their stubs make this fixture inspect workflow routing only.
         (self.tools / 'validate_apk.py').write_text("""
-import hashlib, shutil
+import hashlib, os, shutil
 from pathlib import Path
-destination = Path('artifacts/uberhar-0.1.59-arm64.apk')
+destination = Path('artifacts') / ('uberhar-' + os.environ['UBERHAR_VERSION'] + '-arm64.apk')
 shutil.copyfile('fixture.apk', destination)
 Path('artifacts/apk-sha256.txt').write_text(hashlib.sha256(destination.read_bytes()).hexdigest() + '  ' + destination.name + '\\n')
 print('Synthetic native-validation fixture passed')
@@ -164,7 +164,7 @@ print('Synthetic native-validation fixture passed')
             (self.root / relative).mkdir(parents=True)
         (self.root / 'src/android/app/build/outputs/native-debug-symbols/uberharRelease/native-debug-symbols.zip').write_bytes(b'symbol fixture')
         (self.root / 'src/android/app/build/outputs/mapping/uberharRelease/mapping.txt').write_text('mapping fixture')
-        (self.root / 'docs/releases/0.1.59.md').write_text('Release fixture')
+        (self.root / 'docs/releases' / (self.env['UBERHAR_VERSION'] + '.md')).write_text('Release fixture')
         (self.root / 'UBERHAR.md').write_text('Documentation fixture')
 
     def prepare_gradle(self):
@@ -199,6 +199,36 @@ PY
         self.env['UBERHAR_OFFLINE_SIGNING'] = 'false'
         self.env['GITHUB_REF'] = COMPARISON
         self.run_step('Validate signing handoff request')
+
+    # CodexAstraUlt-2: Execute the production read gate against valid maintenance
+    # versions and unsupported variants before any signing/build operation.
+    def test_release_version_gate_accepts_only_numeric_or_single_letter_revision(self):
+        (self.tools / 'test_manifest.py').write_text("print('Manifest gate fixture')\n")
+        notes = self.root / 'docs/releases'
+        notes.mkdir(parents=True)
+        self.env['GITHUB_OUTPUT'] = str(self.root / 'outputs')
+        self.env['GITHUB_ENV'] = str(self.root / 'environment')
+        for version, valid in [('0.1.59', True), ('0.1.59-a', True), ('0.2.0-a', True),
+                               ('0.1.59-z', True), ('0.1.59-A', False), ('0.1.59-aa', False),
+                               ('0.1.59-r1', False), ('0.1.59-', False), ('0.1', False)]:
+            with self.subTest(version=version):
+                (self.root / 'UBERHAR_VERSION').write_text(version + '\n')
+                (notes / (version + '.md')).write_text('Release fixture')
+                self.run_step('Read release version', expected=valid)
+                if valid:
+                    self.assertIn('value=' + version + '\n', (self.root / 'outputs').read_text())
+
+    def test_maintenance_revision_survives_unsigned_artifact_handoff(self):
+        self.env.update(UBERHAR_VERSION='0.1.59-a', UBERHAR_OFFLINE_SIGNING='true',
+                        HANDOFF_SIGNATURE_MODE='unsigned')
+        self.prepare_validation()
+        self.run_step('Validate package and record provenance')
+        artifacts = self.root / 'artifacts'
+        manifest = json.loads((artifacts / 'unsigned-handoff.json').read_text())
+        self.assertEqual(manifest['version'], '0.1.59-a')
+        self.assertEqual(manifest['apk'], 'uberhar-0.1.59-a-unsigned-arm64.apk')
+        self.assertTrue((artifacts / manifest['apk']).is_file())
+        self.assertTrue((artifacts / 'uberhar-0.1.59-a-unsigned-validation.zip').is_file())
 
     def test_offline_build_and_unit_flags(self):
         app = self.prepare_gradle()
@@ -331,6 +361,168 @@ PY
         gradle = (ROOT / 'src/android/app/build.gradle.kts').read_text()
         self.assertIn('val uberharUnsigned = providers.gradleProperty("uberharUnsigned").orNull == "true"', gradle)
         self.assertRegex(gradle, r'signingConfig = if \(uberharUnsigned\) \{\s+null\s+\} else if \(keystoreFile != null\)')
+
+
+# CodexAstraUlt-2: Only the network boundary is synthetic; execute the relay's
+# real shell, identity checks and ZIP packaging without keys or remote writes.
+FAKE_RELAY_GH = r'''#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+args = sys.argv[1:]
+with Path('relay-calls.jsonl').open('a') as output:
+    output.write(json.dumps(args) + '\n')
+mode = os.environ.get('RELAY_MODE', '')
+tag = 'uberhar-handoff-' + os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT']
+if args[0] == 'api':
+    if mode == 'api_failure':
+        sys.exit(1)
+    if '--jq' in args:
+        if mode == 'existing_draft':
+            print(tag)
+    else:
+        release = json.loads(Path('relay-created.json').read_text())
+        if mode == 'bad_readback':
+            release['target_commitish'] = 'b' * 40
+        print(json.dumps([[release]]))
+elif args[:2] == ['release', 'create']:
+    if mode == 'create_failure':
+        sys.exit(1)
+    archive = Path(args[-1])
+    Path('relay-created.json').write_text(json.dumps({
+        'tag_name': args[2], 'draft': '--draft' in args and '--draft=false' not in args,
+        'target_commitish': args[args.index('--target') + 1],
+        'assets': [{'name': archive.name, 'state': 'uploaded', 'size': archive.stat().st_size}],
+    }))
+else:
+    sys.exit(99)
+'''
+
+
+class DeliveryRelayTest(unittest.TestCase):
+    # CodexAstraUlt-2: Keep fixture inputs separate from every existing signing test.
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix='uberhar-relay-test-')
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.bin = self.root / 'bin'
+        self.bin.mkdir()
+        HandoffTest.write_executable(self.bin / 'gh', FAKE_RELAY_GH)
+        self.env = {name: os.environ[name] for name in ('PATH', 'HOME', 'LANG') if name in os.environ}
+        self.env.update(PATH=str(self.bin) + os.pathsep + self.env.get('PATH', ''),
+                        GITHUB_REPOSITORY='RegiRex/uberhar', GITHUB_REF=MAIN,
+                        GITHUB_EVENT_NAME='workflow_dispatch', UBERHAR_OFFLINE_SIGNING='true',
+                        GITHUB_RUN_ID='12345', GITHUB_RUN_ATTEMPT='2', GITHUB_SHA='a' * 40,
+                        UBERHAR_VERSION='0.1.59-a')
+        self.source = self.root / 'unsigned-handoff'
+        self.source.mkdir()
+        apk = 'uberhar-0.1.59-a-unsigned-arm64.apk'
+        data = b'Unsigned relay fixture, not an installable APK'
+        digest = hashlib.sha256(data).hexdigest()
+        (self.source / apk).write_bytes(data)
+        (self.source / 'unsigned-apk-sha256.txt').write_text(f'{digest}  {apk}\n')
+        (self.source / 'uberhar-commit.txt').write_text('a' * 40 + '\n')
+        (self.source / 'signing-pending.txt').write_text('PENDING local signing\n')
+        (self.source / 'nested').mkdir()
+        (self.source / 'nested/.hidden-proof').write_text('Preserve all original artifact files\n')
+        self.manifest = {
+            'status': 'unsigned_pending_local_signing', 'repository': 'RegiRex/uberhar',
+            'ref': MAIN, 'event': 'workflow_dispatch', 'commit': 'a' * 40,
+            'run_id': '12345', 'run_attempt': '2', 'version': '0.1.59-a', 'apk': apk,
+            'unsigned_apk_sha256': digest, 'signature_verified': False,
+            'certificate_pin_verified': False,
+        }
+        self.write_manifest()
+
+    def write_manifest(self):
+        (self.source / 'unsigned-handoff.json').write_text(json.dumps(self.manifest))
+
+    def run_step(self, name, expected=True):
+        result = subprocess.run(['bash', '--noprofile', '--norc', '-e', '-o', 'pipefail',
+                                 '-c', step_body(name)], cwd=self.root, env=self.env,
+                                capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode == 0, expected, result.stdout + result.stderr)
+
+    def calls(self):
+        path = self.root / 'relay-calls.jsonl'
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+    def test_trusted_request_and_exact_archive_stay_draft_only(self):
+        self.run_step('Validate unsigned delivery request')
+        self.run_step('Create private unsigned delivery draft')
+        with zipfile.ZipFile(self.root / 'uberhar-handoff-12345-2.zip') as archive:
+            files = {path.relative_to(self.source).as_posix(): path.read_bytes()
+                     for path in self.source.rglob('*') if path.is_file()}
+            self.assertEqual(set(archive.namelist()), set(files))
+            self.assertEqual({name: archive.read(name) for name in archive.namelist()}, files)
+        calls = self.calls()
+        self.assertEqual([call[:2] for call in calls],
+                         [['api', '--paginate'], ['release', 'create'], ['api', '--paginate']])
+        self.assertIn('--draft', calls[1])
+        self.assertIn('--latest=false', calls[1])
+        self.assertNotIn('--draft=false', calls[1])
+        self.assertEqual(calls[1][2], 'uberhar-handoff-12345-2')
+
+    def test_untrusted_contexts_are_rejected(self):
+        for name, invalid in [('GITHUB_REPOSITORY', 'fork/uberhar'), ('GITHUB_REF', COMPARISON),
+                              ('GITHUB_EVENT_NAME', 'push'), ('UBERHAR_OFFLINE_SIGNING', 'false'),
+                              ('GITHUB_RUN_ATTEMPT', '2/other'), ('UBERHAR_VERSION', '0.1.59-a/x')]:
+            with self.subTest(name=name):
+                saved = self.env[name]
+                self.env[name] = invalid
+                self.run_step('Validate unsigned delivery request', expected=False)
+                self.env[name] = saved
+        self.assertEqual(self.calls(), [])
+
+    def test_stale_attempt_or_changed_payload_never_reaches_github(self):
+        for name, invalid in [('run_attempt', '1'), ('commit', 'b' * 40),
+                              ('unsigned_apk_sha256', '0' * 64), ('signature_verified', 'false')]:
+            with self.subTest(name=name):
+                saved = self.manifest[name]
+                self.manifest[name] = invalid
+                self.write_manifest()
+                self.run_step('Create private unsigned delivery draft', expected=False)
+                self.manifest[name] = saved
+        self.assertEqual(self.calls(), [])
+
+    def test_linked_artifact_never_reaches_github(self):
+        (self.source / 'linked-proof').symlink_to(self.source / 'signing-pending.txt')
+        self.run_step('Create private unsigned delivery draft', expected=False)
+        self.assertEqual(self.calls(), [])
+
+    def test_existing_draft_and_api_failure_do_not_create_or_overwrite(self):
+        for mode in ('existing_draft', 'api_failure'):
+            with self.subTest(mode=mode):
+                self.env['RELAY_MODE'] = mode
+                self.run_step('Create private unsigned delivery draft', expected=False)
+                self.assertFalse(any(call[:2] == ['release', 'create'] for call in self.calls()))
+                (self.root / 'uberhar-handoff-12345-2.zip').unlink()
+
+    def test_failed_create_is_not_retried(self):
+        self.env['RELAY_MODE'] = 'create_failure'
+        self.run_step('Create private unsigned delivery draft', expected=False)
+        self.assertEqual(sum(call[:2] == ['release', 'create'] for call in self.calls()), 1)
+        self.assertFalse((self.root / 'relay-created.json').exists())
+
+    def test_changed_draft_readback_fails_without_publication(self):
+        self.env['RELAY_MODE'] = 'bad_readback'
+        self.run_step('Create private unsigned delivery draft', expected=False)
+        self.assertFalse(any(call[:2] == ['release', 'edit'] for call in self.calls()))
+
+    def test_relay_job_requires_both_gates_and_exact_current_artifact(self):
+        source = WORKFLOW.read_text()
+        relay = source[source.index('  handoff:\n'):source.index('  publish:\n')]
+        for guard in ("github.repository == 'RegiRex/uberhar'",
+                      "github.ref == 'refs/heads/uberhar/hybrid-shaders'",
+                      "github.event_name == 'workflow_dispatch' && inputs.offline_signing",
+                      'needs: [android, shaders]', 'contents: write', 'actions: read'):
+            self.assertIn(guard, relay)
+        self.assertIn('uses: actions/download-artifact@v8', relay)
+        self.assertIn('name: uberhar-${{ needs.android.outputs.version }}-unsigned-handoff-arm64', relay)
+        self.assertLess(relay.index('Validate unsigned delivery request'),
+                        relay.index('Download exact unsigned handoff'))
+        self.assertNotIn('secrets.', relay)
+        self.assertNotIn('--draft=false', relay)
+        self.assertNotIn('gh release edit', relay)
 
 
 if __name__ == '__main__':

@@ -14,8 +14,10 @@ import zipfile
 source, destination = map(Path, sys.argv[1:])
 # AstraEH: Use the same release.beta.alpha version as Gradle and the release publisher.
 version = (Path(__file__).resolve().parents[2] / "UBERHAR_VERSION").read_text().strip()
-if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
-    raise SystemExit("Invalid UBERHAR_VERSION; expected release.beta.alpha")
+# CodexAstraUlt-2: Maintenance builds retain their suffix in the manifest and
+# asset names; reject arbitrary variant suffixes rather than relabeling an APK.
+if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[a-z])?", version):
+    raise SystemExit("Invalid UBERHAR_VERSION; expected release.beta.alpha with an optional -a to -z revision")
 apks = list(source.rglob("*.apk"))
 # AstraEH: AGP may publish a redirect to an intermediate APK instead of copying it into
 # outputs/apk. Accept identical copies, but reject ambiguous different builds.

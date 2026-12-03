@@ -141,7 +141,10 @@ def main() -> None:
         executable.write_text(FAKE_GH)
         executable.chmod(0o700)
         cases = 0
-        for version, prerelease in (("0.1.24", True), ("0.1.57", True), ("0.2.0", False)):
+        # CodexAstraUlt-2: Revised assets/tags keep the numeric base's release
+        # classification and still obey all no-overwrite/draft-ordering cases.
+        for version, prerelease in (("0.1.24", True), ("0.1.57", True), ("0.2.0", False),
+                                    ("0.1.59-a", True), ("0.2.0-a", False)):
             for scenario, success in (
                 ({}, True), ({"tag_sha": "a" * 40}, True),
                 ({"existing": True}, False), ({"tag_sha": "b" * 40}, False),

@@ -1,3 +1,14 @@
+<!-- CodexAstraUlt-2: Record the data-folder repair review without counting it as a new renderer audit or hardware result. -->
+**Current scoped checkpoint: [0.1.59-a user-data compatibility](releases/0.1.59-a.md).**
+Independent review covers folder recognition, confirmation, copy exclusion,
+settings reload, maintenance-version ordering and private unsigned CI delivery.
+Folder and release-policy fixtures pass locally; Android integration and package
+gates remain part of the build. Actual folder reuse is for owner verification.
+This compatibility revision does not change rendering or reset the full-review
+cadence, and app-private data deleted during uninstall is outside its recovery scope.
+
+---
+
 <!-- CodexAstraUlt-2: Record a focused measurement/consumer review without resetting the historical whole-renderer audit cadence. -->
 **Current scoped checkpoint: [0.1.59 render-pass measurement review](UBERHAR_REVIEW_0.1.59.md).**
 The review covers all Vulkan pass-start sites, owner-thread accounting, callback

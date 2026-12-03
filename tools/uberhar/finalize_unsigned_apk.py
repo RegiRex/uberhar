@@ -188,7 +188,9 @@ def payload(path: Path, *, unsigned=False):
 def finalize(args):
     require(re.fullmatch(r"[0-9a-f]{40}", args.expected_commit) is not None,
             "Expected a complete source commit SHA.")
-    require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.version) is not None and
+    # CodexAstraUlt-2: Keep a maintenance revision bound to the source, handoff,
+    # APK metadata and final asset names throughout the existing signing gates.
+    require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[a-z])?", args.version) is not None and
             args.run_id > 0 and args.run_attempt > 0, "Invalid release identity arguments.")
     require(not args.output_dir.exists() and not args.output_dir.is_symlink(),
             "Output directory already exists; prior results are never overwritten.")
