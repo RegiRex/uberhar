@@ -32,16 +32,18 @@ class DateTimeViewHolder(val binding: ListItemSettingBinding, adapter: SettingsA
             binding.textSettingDescription.visibility = View.GONE
         }
         binding.textSettingValue.visibility = View.VISIBLE
-        val epochTime = try {
-            setting.value.toLong()
-        } catch (e: NumberFormatException) {
+        // FableAi: The stored clock value is either epoch seconds or an older
+        // "date time" text. A blank or otherwise unreadable value (seen with config
+        // files carried over from another install) used to throw while this row was
+        // being drawn, which crashed the System page as soon as it scrolled into view.
+        // Fall back to the default clock (2000-01-01 00:00:01 UTC) instead.
+        val epochTime = setting.value.toLongOrNull() ?: runCatching {
             val date = setting.value.substringBefore(" ")
             val time = setting.value.substringAfter(" ")
 
             val formatter = SimpleDateFormat("yyyy-MM-dd'T'hh:mm:ssZZZZ")
-            val gmt = formatter.parse("${date}T$time+0000")
-            gmt!!.time / 1000
-        }
+            formatter.parse("${date}T$time+0000")!!.time / 1000
+        }.getOrDefault(DEFAULT_EPOCH_SECONDS)
         val instant = Instant.ofEpochMilli(epochTime * 1000)
         val zonedTime = ZonedDateTime.ofInstant(instant, ZoneId.of("UTC"))
         val dateFormatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM)
@@ -73,5 +75,10 @@ class DateTimeViewHolder(val binding: ListItemSettingBinding, adapter: SettingsA
             adapter.onClickDisabledSetting(!setting.isEditable, setting.disabledMessage)
         }
         return false
+    }
+
+    companion object {
+        // FableAi: Matches StringSetting.INIT_TIME's default, 2000-01-01 00:00:01 UTC.
+        private const val DEFAULT_EPOCH_SECONDS = 946731601L
     }
 }

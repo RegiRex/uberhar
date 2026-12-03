@@ -330,8 +330,10 @@ class SettingsAdapter(private val fragmentView: SettingsFragmentView, public val
             val time = item.value.substringAfter(" ")
 
             val formatter = SimpleDateFormat("yyyy-MM-dd'T'hh:mm:ssZZZZ")
-            val gmt = formatter.parse("${date}T$time+0000")
-            gmt!!.time
+            // FableAi: Same tolerance as DateTimeViewHolder: an unreadable stored value
+            // opens the picker at the default clock instead of crashing on tap.
+            runCatching { formatter.parse("${date}T$time+0000")!!.time }
+                .getOrDefault(946731601000L)
         }
 
         // Helper to extract hour and minute from epoch time
