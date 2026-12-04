@@ -43,8 +43,13 @@ using namespace Common::Literals;
 using namespace Pica::Shader::Generator;
 
 constexpr u64 STREAM_BUFFER_SIZE = 64_MiB;
-constexpr u64 UNIFORM_BUFFER_SIZE = 8_MiB;
-constexpr u64 TEXTURE_BUFFER_SIZE = 2_MiB;
+// FableAi: Each time one of these rings wraps, the render thread flushes and waits for
+// the GPU to finish everything queued (see StreamBuffer::Map). Measured on the Thor in
+// Fire Emblem at 4x: 61 uniform wraps of 19 ms and 8 lookup-table wraps of 47 ms in a
+// 75-second Combo session. Four times the size means a quarter of the wraps for 30 MiB
+// more host-visible memory. This makes the stall rarer; it does not remove it.
+constexpr u64 UNIFORM_BUFFER_SIZE = 32_MiB;
+constexpr u64 TEXTURE_BUFFER_SIZE = 8_MiB;
 
 constexpr vk::BufferUsageFlags BUFFER_USAGE =
     vk::BufferUsageFlagBits::eVertexBuffer | vk::BufferUsageFlagBits::eIndexBuffer;

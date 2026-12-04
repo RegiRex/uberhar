@@ -88,7 +88,8 @@ static const char* android_config_default_file_content = (BOOST_HANA_STRING(R"(
 )") DECLARE_KEY(async_shader_compilation) BOOST_HANA_STRING(R"(
 
 # AstraEH: Experimental Vulkan TEV fallback. Overrides asynchronous draw skipping.
-# Requires a game restart. 0 (default): Off, 1: On
+# FableAi: On by default; it is what lets Custom mode draw while a shader compiles.
+# Requires a game restart. 0: Off, 1 (default): On
 )") DECLARE_KEY(uberhar_hybrid_tev) BOOST_HANA_STRING(R"(
 
 # AstraEH: Force the TEV fallback for image comparisons; requires hybrid TEV.

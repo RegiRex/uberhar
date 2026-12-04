@@ -20,12 +20,22 @@ enum class CpuBridgeAdmission : u32 {
     Count,
 };
 
+// FableAi: The largest batch the CPU bridge accepts, as input vertices and as vertices
+// after strips and fans are expanded to triangles. These were 4,096. On the Thor,
+// Fire Emblem's first mission issued about 10,000 larger draws in 37 seconds, and each
+// one whose pipeline was still compiling had to wait for it (frames of 350-950 ms)
+// because the bridge refused it. Shading a batch on the CPU measured about 0.2 us per
+// vertex there, so even the new maximum costs a few milliseconds against a wait of
+// hundreds. The output bound keeps one expanded strip or fan near 7 MiB of vertex data.
+inline constexpr u32 CpuBridgeMaxInputVertices = 32768;
+inline constexpr u32 CpuBridgeMaxOutputVertices = 65536;
+
 constexpr CpuBridgeAdmission CheckCpuBridgeAdmission(Pica::PipelineRegs::TriangleTopology topology,
                                                      u32 vertices) {
     using Topology = Pica::PipelineRegs::TriangleTopology;
     if (vertices < 3)
         return CpuBridgeAdmission::TooSmall;
-    if (vertices > 4096)
+    if (vertices > CpuBridgeMaxInputVertices)
         return CpuBridgeAdmission::InputLimit;
     switch (topology) {
     case Topology::List:
@@ -34,7 +44,7 @@ constexpr CpuBridgeAdmission CheckCpuBridgeAdmission(Pica::PipelineRegs::Triangl
                                  : CpuBridgeAdmission::IncompleteList;
     case Topology::Strip:
     case Topology::Fan:
-        return (vertices - 2) * 3 <= 4096 ? CpuBridgeAdmission::Eligible
+        return (vertices - 2) * 3 <= CpuBridgeMaxOutputVertices ? CpuBridgeAdmission::Eligible
                                           : CpuBridgeAdmission::OutputLimit;
     default:
         return CpuBridgeAdmission::UnsupportedTopology;

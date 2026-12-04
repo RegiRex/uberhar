@@ -545,7 +545,12 @@ struct Values {
     SwitchableSetting<bool> disable_spirv_optimizer{true, Keys::disable_spirv_optimizer};
     SwitchableSetting<bool> async_shader_compilation{false, Keys::async_shader_compilation};
     // AstraEH: Vulkan-only experiments; false preserves upstream rendering by default.
-    SwitchableSetting<bool> uberhar_hybrid_tev{false, Keys::uberhar_hybrid_tev};
+    // FableAi: On by default. With it, Custom mode keeps Azahar's fast path (GPU vertex
+    // shaders, a specialized fragment shader per configuration) and draws through the
+    // texture-combiner fallback only while a specialized pipeline is compiling. On the
+    // Thor this matched Claudhar's speed in Fire Emblem at 4x (280% against 285%, cold),
+    // where Combo averaged about 180-200%.
+    SwitchableSetting<bool> uberhar_hybrid_tev{true, Keys::uberhar_hybrid_tev};
     SwitchableSetting<bool> uberhar_force_tev{false, Keys::uberhar_force_tev};
     // AstraEH: Effective only inside hybrid mode; independently disable for A/B tests.
     SwitchableSetting<bool> uberhar_cpu_vertex_bridge{true, Keys::uberhar_cpu_vertex_bridge};

@@ -28,22 +28,28 @@ void Check(bool condition, const char* message) {
 int main() {
     using namespace Vulkan;
     using Topology = Pica::PipelineRegs::TriangleTopology;
-    for (u32 n : {0U, 1U, 2U, 4096U, 4097U, 4098U, 0xffffffffU})
+    // FableAi: The limits are named constants now (see uberhar_pipeline_policy.h), so the
+    // cases are written against them instead of the old literal 4,096.
+    constexpr u32 in_max = CpuBridgeMaxInputVertices;
+    constexpr u32 out_max = CpuBridgeMaxOutputVertices;
+    static_assert(in_max % 3 == 2 && out_max / 3 + 3 < in_max);
+    for (u32 n : {0U, 1U, 2U, in_max, in_max + 1, in_max + 2, 0xffffffffU})
         Check(!CpuBridgeEligible(Topology::List, n), "Unsafe CPU batch admitted");
-    for (u32 n : {3U, 6U, 4095U})
+    for (u32 n : {3U, 6U, 4095U, 4098U, in_max - 2})
         Check(CpuBridgeEligible(Topology::List, n), "Eligible CPU list batch rejected");
     // AstraEH: Every admitted topology must bound expanded output as well as input.
     for (auto topology : {Topology::List, Topology::Shader}) {
         Check(CpuBridgeEligible(topology, 4095), "Complete list incorrectly rejected");
+        Check(CpuBridgeEligible(topology, in_max - 2), "Largest complete list rejected");
         Check(CheckCpuBridgeAdmission(topology, 4) == CpuBridgeAdmission::IncompleteList,
               "Incomplete list was not identified");
     }
     for (auto topology : {Topology::Strip, Topology::Fan}) {
-        for (u32 n : {3U, 4U, 6U, 1367U})
+        for (u32 n : {3U, 4U, 6U, 1367U, 1368U, 4097U, out_max / 3 + 2})
             Check(CpuBridgeEligible(topology, n), "Isolated strip/fan incorrectly rejected");
-        Check(CheckCpuBridgeAdmission(topology, 1368) == CpuBridgeAdmission::OutputLimit,
+        Check(CheckCpuBridgeAdmission(topology, out_max / 3 + 3) == CpuBridgeAdmission::OutputLimit,
               "Expanded output cap was not enforced");
-        Check(CheckCpuBridgeAdmission(topology, 4097) == CpuBridgeAdmission::InputLimit,
+        Check(CheckCpuBridgeAdmission(topology, in_max + 1) == CpuBridgeAdmission::InputLimit,
               "Input cap was not enforced");
         Check(CheckCpuBridgeAdmission(topology, 2) == CpuBridgeAdmission::TooSmall,
               "Incomplete triangle admitted");

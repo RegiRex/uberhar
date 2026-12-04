@@ -15,7 +15,8 @@ enum class BooleanSetting(
     SPIRV_SHADER_GEN(SettingKeys.spirv_shader_gen(), Settings.SECTION_RENDERER, true),
     ASYNC_SHADERS(SettingKeys.async_shader_compilation(), Settings.SECTION_RENDERER, false),
     // AstraEH: Default both experiments off so the first launch uses upstream rendering.
-    UBERHAR_HYBRID_TEV(SettingKeys.uberhar_hybrid_tev(), Settings.SECTION_RENDERER, false),
+    // FableAi: Default matches the core (settings.h): hybrid TEV is on.
+    UBERHAR_HYBRID_TEV(SettingKeys.uberhar_hybrid_tev(), Settings.SECTION_RENDERER, true),
     UBERHAR_FORCE_TEV(SettingKeys.uberhar_force_tev(), Settings.SECTION_RENDERER, false),
     // AstraEH: Enabled within hybrid mode; can be disabled independently for comparison.
     UBERHAR_CPU_VERTEX_BRIDGE(SettingKeys.uberhar_cpu_vertex_bridge(), Settings.SECTION_RENDERER, true),
