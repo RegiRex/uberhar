@@ -35,7 +35,15 @@ public:
     static constexpr std::size_t Slots = Partitions::Slots, Observations = 64,
                                  CpuAttempts = Partitions::CpuAttempts;
     static constexpr std::size_t CombinedLimit = 256;
-    static constexpr u64 Window = 8, Distinct = 4, Requests = 16, Interval = 4;
+    // FableAi: Requests was 16: a configuration had to be drawn 16 times within 8 swaps
+    // to earn a specialized pipeline. One drawn once per frame can reach 8 at most, so
+    // it never qualified however long the game ran. Those are typically the large
+    // draws (backgrounds, terrain, full-screen layers), the ones that cost the GPU most
+    // on the generic shader. Measured on the Thor in Fire Emblem at 4x with a 72-slot
+    // bank: 94% of observations stayed in probation, 10 slots stayed empty, generic
+    // draws did not fall and the GPU stayed 97-99% busy. With 4, a configuration
+    // qualifies once it has been seen in 4 of the last 8 swaps, whatever its draw count.
+    static constexpr u64 Window = 8, Distinct = 4, Requests = 4, Interval = 4;
     static_assert(std::is_nothrow_copy_constructible_v<Key>);
     static_assert(std::is_nothrow_copy_assignable_v<Key>);
 
