@@ -167,8 +167,9 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
     // owners. Initial 64/16 work credits and every owner lifetime guard are unchanged.
     if (ready_vertex_worker && allow_static_cpu_tev) {
         try {
-            ready_cpu_bank = std::make_unique<ReadyCpuBank>(CpuFragmentPartitions{
-                Settings::values.uberhar_full_pipeline_bank_16.GetValue()});
+            // FableAi: Use the large bank; see CpuFragmentPartitions::Large for why.
+            ready_cpu_bank = std::make_unique<ReadyCpuBank>(CpuFragmentPartitions::Large(
+                Settings::values.uberhar_full_pipeline_bank_16.GetValue()));
         }
         catch (...) { ++ready_cpu_admission_failures; }
     }

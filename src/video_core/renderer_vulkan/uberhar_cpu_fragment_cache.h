@@ -33,9 +33,23 @@ struct CpuFragmentObservation {
 struct CpuFragmentPartitions {
     // CodexAstraLocal: Storage never moves after a compiler captures a Slot*.
     // Only the construction-frozen active prefix is scanned or admitted.
-    static constexpr std::size_t Slots = 16 + StaticTevPolicy::MaxPsoOwners,
+    // FableAi: Storage for the largest bank (see the constructor). The active prefix
+    // is still chosen once at construction, so a small bank behaves as before.
+    static constexpr std::size_t Slots = 128 + StaticTevPolicy::MaxPsoOwners,
                                  CpuAttempts = 64 + StaticTevPolicy::MaxPsoAttempts, Count = 2;
     explicit constexpr CpuFragmentPartitions(bool expanded = false) : full_owners{expanded ? 16U : 8U} {}
+    // FableAi: The bank the renderer uses: 64 full specialized pipelines, or 128 with the
+    // "expanded" setting, instead of 8 or 16. Measured on the Thor in Fire Emblem at 4x
+    // (Combo, cold): the 16-slot bank was full all session, turned away 56,890 draws to
+    // the generic shader and destroyed 89 pipelines to make room, while the GPU sat at
+    // 96-99% busy and the emulation thread spent 55% of its time waiting for it. A
+    // specialized pipeline cost about 7 ms to build there, so room is the constraint.
+    // The small sizes stay available through the constructor above for the host checks.
+    static constexpr CpuFragmentPartitions Large(bool expanded) {
+        CpuFragmentPartitions partitions{expanded};
+        partitions.full_owners = expanded ? 128U : 64U;
+        return partitions;
+    }
     static std::size_t Index(const CpuFragmentObservation& key) { return key.static_plan ? 1 : 0; }
     constexpr std::size_t Owners(std::size_t partition) const {
         return partition ? StaticTevPolicy::MaxPsoOwners : full_owners;
@@ -44,7 +58,7 @@ struct CpuFragmentPartitions {
         return partition ? StaticTevPolicy::MaxPsoAttempts : 64;
     }
 private:
-    const std::size_t full_owners;
+    std::size_t full_owners; // FableAi: Set once, before the bank is constructed.
 };
 using ReadyCpuBank = Vulkan::AdaptiveCpu::Cache<CpuFragmentObservation, GraphicsPipeline,
                                                CpuFragmentPartitions>;
