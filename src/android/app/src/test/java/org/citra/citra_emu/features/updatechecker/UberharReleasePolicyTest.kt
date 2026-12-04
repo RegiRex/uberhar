@@ -12,7 +12,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // CodexAstraUlt-2: Exercise publication and variant boundaries with GitHub-like
@@ -100,6 +102,20 @@ class UberharReleasePolicyTest {
         assertEquals("0.2.0-a", select(release("0.2.0-a"), current = "0.2.0")?.version)
         assertNull(select(release("0.1.59"), release("0.1.59-a"), current = "0.1.59-a"))
         assertNull(select(release("0.1.59-z"), current = "0.1.60"))
+    }
+
+    // CodexAstraUlt-2: The same guard used by notification creation and restored
+    // browser intents must accept selected revisions and reject unsafe arguments.
+    @Test
+    fun notificationGuardAcceptsSelectedRevisionsAndRejectsMalformedArguments() {
+        for (version in listOf("0.1.59-a", "0.1.59-z", "0.1.60")) {
+            val offered = select(release(version))!!
+            assertTrue(UberharReleasePolicy.isValidVersion(offered.version))
+        }
+        for (version in listOf("0.1.59-A", "0.1.59-aa", "0.1.59-a/../other", "0.1.59-a?x=1",
+            "0.1.59-a#other", "00.1.59", "0.1.2147483648", "", " 0.1.59-a")) {
+            assertFalse(UberharReleasePolicy.isValidVersion(version))
+        }
     }
 
     @Test

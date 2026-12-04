@@ -51,6 +51,10 @@ object UberharReleasePolicy {
         )
     }
 
+    // CodexAstraUlt-2: The notification dialog must accept the same maintenance
+    // versions as release selection, including when Android restores its arguments.
+    fun isValidVersion(value: String): Boolean = parseVersion(value) != null
+
     // CodexAstraUlt-2: Treat JSON types strictly; malformed individual releases
     // are skipped while malformed documents cannot produce an update prompt.
     private fun JsonObject.string(name: String): String? {

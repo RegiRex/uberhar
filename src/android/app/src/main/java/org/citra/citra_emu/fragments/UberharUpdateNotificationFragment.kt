@@ -13,6 +13,7 @@ import android.widget.Toast
 import androidx.fragment.app.DialogFragment
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.citra.citra_emu.R
+import org.citra.citra_emu.features.updatechecker.UberharReleasePolicy
 
 // CodexAstraUlt-2: Bundle arguments survive Android recreation. A browser handoff
 // uses the exact validated release; downloading/installing remains owner controlled.
@@ -28,7 +29,7 @@ class UberharUpdateNotificationFragment : DialogFragment() {
             .setPositiveButton(R.string.uberhar_download_update) { _, _ ->
                 // CodexAstraUlt-2: Revalidate restored arguments before a browser
                 // intent and tolerate stripped-down Android without a URL handler.
-                if (VERSION_PATTERN.matches(version)) {
+                if (UberharReleasePolicy.isValidVersion(version)) {
                     try {
                         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(releasePage)))
                     } catch (_: ActivityNotFoundException) {
@@ -53,13 +54,11 @@ class UberharUpdateNotificationFragment : DialogFragment() {
     companion object {
         const val TAG = "UberharUpdateNotificationFragment"
         private const val ARG_VERSION = "version"
-        private val VERSION_PATTERN =
-            Regex("(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)")
-
-        // CodexAstraUlt-2: Only numeric release tags enter this dialog; no server
-        // supplied URL is persisted or accepted by the external intent.
+        // CodexAstraUlt-2: Share the release selector's maintenance-version guard
+        // so a selected revision cannot crash dialog creation. No server-supplied
+        // URL is persisted or accepted by the external intent.
         fun newInstance(version: String): UberharUpdateNotificationFragment {
-            require(VERSION_PATTERN.matches(version))
+            require(UberharReleasePolicy.isValidVersion(version))
             return UberharUpdateNotificationFragment().apply {
                 arguments = Bundle().apply { putString(ARG_VERSION, version) }
             }

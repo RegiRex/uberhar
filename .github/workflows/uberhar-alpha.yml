@@ -276,6 +276,15 @@ jobs:
             "platforms;android-35" "build-tools;35.0.0" \
             "ndk;27.3.13750724" "cmake;3.30.3"
 
+      # CodexAstraUlt-2: Exercise native alpha and diagnostic version consumers
+      # before costly ARM64 fixtures so maintenance suffix mistakes fail early.
+      - name: Validate native maintenance version metadata
+        if: github.ref == 'refs/heads/uberhar/hybrid-shaders'
+        run: |
+          "$ANDROID_SDK_ROOT/cmake/3.30.3/bin/cmake" \
+            -DTEST_OUTPUT="$RUNNER_TEMP/uberhar-alpha-version" \
+            -P tools/uberhar/test_alpha_testing_version.cmake
+
       # CodexAstraLocal: Catch private installer dependencies in Android's public AM header early.
       - name: Compile Android AM public header interface
         run: |

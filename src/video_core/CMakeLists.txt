@@ -268,7 +268,9 @@ if (ENABLE_VULKAN)
     # opt-in evidence with the app's actual fork version without changing shaders.
     file(READ "${CMAKE_SOURCE_DIR}/UBERHAR_VERSION" UBERHAR_CAPTURE_VERSION LIMIT 64)
     string(STRIP "${UBERHAR_CAPTURE_VERSION}" UBERHAR_CAPTURE_VERSION)
-    if (NOT UBERHAR_CAPTURE_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+    # CodexAstraUlt-2: Keep maintenance revisions in capture provenance while
+    # accepting only the same numeric version and optional letter as the APK.
+    if (NOT UBERHAR_CAPTURE_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(-[a-z])?$")
         message(FATAL_ERROR "Invalid UBERHAR_VERSION for vertex capture metadata")
     endif()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
@@ -281,7 +283,9 @@ endif()
 # capture version stamp while giving this independent owner its own source define.
 file(READ "${CMAKE_SOURCE_DIR}/UBERHAR_VERSION" UBERHAR_TIMING_VERSION LIMIT 64)
 string(STRIP "${UBERHAR_TIMING_VERSION}" UBERHAR_TIMING_VERSION)
-if (NOT UBERHAR_TIMING_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+# CodexAstraUlt-2: CPU timing also retains the complete maintenance version,
+# including builds where Vulkan capture is disabled.
+if (NOT UBERHAR_TIMING_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+(-[a-z])?$")
     message(FATAL_ERROR "Invalid UBERHAR_VERSION for vertex timing metadata")
 endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
