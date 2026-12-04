@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute production ARM64 shader return/ABI regression locally.
+"""CodexAstraLocal: Execute production ARM64 shader return/ABI regression locally.
 
 Requires an Android NDK clang++ and qemu-aarch64[-static]. Synthetic shaders use
 the actual JIT, executable CodeBlock, public Run/BindForDraw and interpreter.
@@ -38,7 +38,7 @@ def sha(path):
 
 
 def no_core():
-    # Defect controls run only in the bounded QEMU child; a
+    # CodexAstraLocal: Defect controls run only in the bounded QEMU child; a
     # failed case must not leave core files or affect any emulator/device process.
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 
@@ -49,7 +49,7 @@ def replace_once(text, old, new):
 
 
 def mutations(source):
-    # Reconstruct the original marker algorithm in an isolated
+    # CodexAstraLocal: Reconstruct the original marker algorithm in an isolated
     # copy, then separately break sentinel initialization and nested restoration.
     # No production file is rewritten; a crash/timeout is never a passing mutant.
     old = replace_once(source, '    MVN(RETURN_OFFSET, XZR);',
@@ -75,7 +75,7 @@ def mutations(source):
 
 
 def validate_tail_calls(text):
-    # The fast path must tail-call the real generated function
+    # CodexAstraLocal: The fast path must tail-call the real generated function
     # before touching SP/X19/LR. A cold invalid-label exception tail is irrelevant
     # for these initialized entries, but compiler drift fails closed for review.
     for name in ('PublicRun', 'PublicBoundRun'):
@@ -101,12 +101,12 @@ def main():
     repo = Path(__file__).resolve().parents[2]
     compiler = args.compiler
     if compiler is None:
-        # Reuse an already installed NDK; this gate performs no
+        # CodexAstraLocal: Reuse an already installed NDK; this gate performs no
         # network install and fails rather than silently skipping A64 execution.
         ndk = os.environ.get('ANDROID_NDK_HOME') or os.environ.get('ANDROID_NDK_ROOT')
         ndk_root = Path(ndk) if ndk else repo / 'build/native-deps/android-ndk-r27d'
         compiler = ndk_root / 'toolchains/llvm/prebuilt/linux-x86_64/bin/clang++'
-    # Preserve the clang++ invocation name; resolving its
+    # CodexAstraLocal: Preserve the clang++ invocation name; resolving its
     # clang-18 symlink would select the C linker driver and drop the C++ runtime.
     compiler = compiler.absolute()
     qemu = args.qemu or shutil.which('qemu-aarch64-static') or shutil.which('qemu-aarch64')
@@ -119,10 +119,10 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(prefix='run-', dir=args.output.resolve()))
     stubs = out / 'stubs'
-    # Only logging/assert endpoints are standalone adapters;
+    # CodexAstraLocal: Only logging/assert endpoints are standalone adapters;
     # shader state, interpretation, machine generation and execution remain real.
     for relative, contents in {
-        'common/assert.h': '''// Unexpected fixture assertions abort the bounded child.
+        'common/assert.h': '''// CodexAstraLocal: Unexpected fixture assertions abort the bounded child.
 #pragma once
 #include <cstdlib>
 #include "common/common_types.h"
@@ -133,7 +133,7 @@ def main():
 #define UNREACHABLE() std::abort()
 #define UNREACHABLE_MSG(...) std::abort()
 ''',
-        'common/logging/log.h': '''// Unexpected shader errors fail; no logger service is linked.
+        'common/logging/log.h': '''// CodexAstraLocal: Unexpected shader errors fail; no logger service is linked.
 #pragma once
 #include <cstdlib>
 #define LOG_CRITICAL(...) std::abort()
@@ -151,7 +151,7 @@ def main():
     sources = [Path(__file__).with_suffix('.cpp'), Path(__file__).with_suffix('.S')] + [repo / p for p in (
         'src/video_core/shader/shader_interpreter.cpp', 'src/video_core/pica/shader_unit.cpp',
         'src/video_core/pica/shader_setup.cpp')]
-    proof = {'author': 'Uberhar', 'scope': __doc__, 'variants': [],
+    proof = {'author': 'CodexAstraLocal', 'scope': __doc__, 'variants': [],
              'tool_sha256': {'compiler': sha(compiler), 'qemu': sha(qemu)},
              'source_sha256': {str(p.relative_to(repo)): sha(p) for p in sources + [compiler_source, Path(__file__)]}}
     proof_path = out / 'provenance.json'
@@ -184,7 +184,7 @@ def main():
         proof['variants'].append(record)
         save()
         if name == 'production':
-            # Ask the same compiler for real non-system input
+            # CodexAstraLocal: Ask the same compiler for real non-system input
             # dependencies and retain their hashes; do not infer them from names.
             dep_argv = command[:-2] + ['-MM', '-MT', 'inputs']
             deps = subprocess.run(dep_argv, capture_output=True, timeout=30, check=True)
@@ -201,7 +201,7 @@ def main():
         record.update(compile_exit=compiled.returncode, compile_seconds=time.monotonic()-started)
         save()
         compiled.check_returncode()
-        # Retain actual public wrapper code and dependency files
+        # CodexAstraLocal: Retain actual public wrapper code and dependency files
         # from the production binary; neither is substituted with a modeled JIT.
         dis = subprocess.run([str(objdump), '-d', '--no-show-raw-insn',
                               '--disassemble-symbols=PublicRun,PublicBoundRun', str(binary)],
@@ -231,19 +231,19 @@ def main():
                 'defect control did not fail its intended assertion')
         record['validated'] = True
         save()
-    # Execute the existing pool's independent exact-once,
+    # CodexAstraLocal: Execute the existing pool's independent exact-once,
     # participant, FP-status/rounding, exception-drain and reuse tests on A64 too.
     # The x86-only status controls remain outside this architecture's result.
     pool_source = repo/'tools/uberhar/test_parallel_work.cpp'
     pool_header = repo/'src/common/uberhar_parallel_work.h'
     pool_body = pool_source.read_text()
     pool_header_body = pool_header.read_text()
-    # Keep the actual test body intact, but give its ordinary
+    # CodexAstraLocal: Keep the actual test body intact, but give its ordinary
     # function a void return and catch assertion exceptions in a tiny child main.
     # This makes the deliberate defect fail explicitly rather than via an abort.
     pool_wrapper = replace_once(pool_body, 'int main() {', 'void RunPoolRegression() {')
     pool_wrapper += '''
-// A failed actual pool assertion is a bounded, explicit result.
+// CodexAstraLocal: A failed actual pool assertion is a bounded, explicit result.
 int main() {
     try { RunPoolRegression(); return 0; }
     catch (const std::exception& error) { std::cerr << error.what() << '\\n'; return 1; }

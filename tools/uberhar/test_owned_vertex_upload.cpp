@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Test the production lease, not a mirrored queue. Vulkan
+// CodexAstraLocal: Test the production lease, not a mirrored queue. Vulkan
 // range/tick/order/publication is separately exercised by stream-order extracts.
 #include <array>
 #include <cassert>

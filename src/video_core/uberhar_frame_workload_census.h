@@ -13,7 +13,7 @@
 
 namespace VideoCore {
 
-// TEST-ONLY LOG: Bounded submission-work census for the .57
+// CodexAstraLocal TEST-ONLY LOG: Bounded submission-work census for the .57
 // slider/pass investigation. Remove after equivalent-work attribution is resolved.
 // This owner-thread-only helper never reads GPU results or measures shader work.
 // The caller must guard descriptor construction with Enabled(), and serialize
@@ -38,7 +38,7 @@ public:
         bool operator==(const Rect&) const = default;
     };
 
-    // A known bit means that the caller actually observed the
+    // CodexAstraLocal: A known bit means that the caller actually observed the
     // corresponding values. Zero without that bit is missing, not a zero-size
     // surface. HostSamples is the actual attachment sample count, never guessed
     // from guest resolution or apparent AA. Rectangles retain their signed extent.
@@ -54,13 +54,13 @@ public:
         U32 guest_width{}, guest_height{}, guest_color_format{}, guest_depth_format{};
         U32 host_width{}, host_height{}, host_samples{}, host_layers{};
         U32 host_color_format{}, host_depth_format{};
-        // Requested area for this draw, not necessarily the
+        // CodexAstraLocal: Requested area for this draw, not necessarily the
         // larger active pass extent when contained-pass reuse succeeds.
         Rect viewport{}, scissor{}, render_area{};
         bool operator==(const Target&) const = default;
     };
 
-    // These are configured dimensions/mip/filter settings, not
+    // CodexAstraLocal: These are configured dimensions/mip/filter settings, not
     // sampled mip levels, texture fetches, resident bytes or shader-source hashes.
     struct Texture {
         enum Known : U32 {
@@ -82,7 +82,7 @@ public:
         bool indexed{};
     };
 
-    // Transfer descriptors describe the existing operation's
+    // CodexAstraLocal: Transfer descriptors describe the existing operation's
     // address lineage/configuration. Logical bytes require a truthful caller
     // value; they are not GPU/DRAM traffic or measured bandwidth. Host cache
     // uploads need separate hooks and must never be implied by guest transfers.
@@ -137,12 +137,12 @@ public:
         std::array<Bin, TransferCapacity> transfers{};
         Quality quality{};
         unsigned descriptor_attempts{};
-        // Sparse host duration of a PREVIOUS FinishFrame only,
+        // CodexAstraLocal: Sparse host duration of a PREVIOUS FinishFrame only,
         // including sink calls. Excludes per-draw bookkeeping and GPU execution.
         U64 sampled_report_sequence{}, sampled_report_host_ns{};
     };
 
-    // OFF has no state allocation, clocks, sinks or scans. ON
+    // CodexAstraLocal: OFF has no state allocation, clocks, sinks or scans. ON
     // performs one nothrow allocation for fixed tables; allocation failure disables
     // diagnostics, never rendering. Enabled() must guard caller-side preparation.
     explicit FrameWorkloadCensus(bool enabled) noexcept
@@ -204,7 +204,7 @@ public:
         else Add(bin.unknown_byte_operations, 1);
     }
 
-    // Consume one owner callback interval, including empty ones.
+    // CodexAstraLocal: Consume one owner callback interval, including empty ones.
     // Sinks run synchronously with const references and must copy if retaining.
     // Descriptor IDs are dictionary/slot/generation, valid across frame boundaries.
     // Missing or evicted descriptors cannot erase all-draw totals. A dropped
@@ -220,7 +220,7 @@ public:
         s.frame.report_sequence = s.sequence;
         constexpr auto slots = TargetCapacity + TextureCapacity + TransferCapacity;
         unsigned emitted = 0;
-        // Round-robin across dictionaries prevents target churn
+        // CodexAstraLocal: Round-robin across dictionaries prevents target churn
         // from permanently starving texture/transfer definitions. At most four
         // descriptor sink calls plus one summary, regardless of draw count.
         for (unsigned scanned = 0; scanned < slots && emitted < DescriptorQuota; ++scanned) {
@@ -243,7 +243,7 @@ public:
         s.frame.sampled_report_sequence = s.sampled_sequence;
         s.frame.sampled_report_host_ns = s.sampled_ns;
         static_cast<void>(Deliver(sink, s.frame));
-        // Frame counters reset even after logging failure; a
+        // CodexAstraLocal: Frame counters reset even after logging failure; a
         // subsequent interval must never replay observations from the lost one.
         s.frame = {};
         ResetBins(s.targets);
@@ -282,7 +282,7 @@ private:
         } else counter += value;
     }
 
-    // Fixed linear dictionaries, no allocation/hash/clock in a
+    // CodexAstraLocal: Fixed linear dictionaries, no allocation/hash/clock in a
     // draw. A slot used this interval cannot be replaced, keeping its generation
     // and target-to-texture mask stable throughout the complete interval.
     template <class Key, std::size_t N>

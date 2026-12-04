@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bound one real-file optional-cache persistence fixture, no GPU."""
+"""CodexAstraLocal: Bound one real-file optional-cache persistence fixture, no GPU."""
 from pathlib import Path
 import hashlib
 import json
@@ -35,7 +35,7 @@ def main():
         built = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=90)
     if built.returncode:
         raise RuntimeError(f'compile failed: {output}')
-    # Temporary artifacts are real disk files and always cleaned,
+    # CodexAstraLocal: Temporary artifacts are real disk files and always cleaned,
     # while source hashes, compiler output and executed result remain reviewable.
     with tempfile.TemporaryDirectory(prefix='uberhar-cache-io-') as disk:
         with (output / 'run.log').open('w') as log:

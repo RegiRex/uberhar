@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise actual synchronous preparation with modeled endpoints.
+"""CodexAstraLocal: Exercise actual synchronous preparation with modeled endpoints.
 
 The source-derived prologue checks reuse, fresh memory lookup and error ordering.
 It does not claim guest shader execution or replace the production loader tests.
@@ -23,7 +23,7 @@ def main():
     source = path.read_text()
     function = source[source.index('void PicaCore::LoadVertices('):]
     begin = function.index('    // Read and validate vertex information')
-    end = function.index('    // TEST-ONLY LOG: Choose Software observation')
+    end = function.index('    // CodexAstraLocal TEST-ONLY LOG: Choose Software observation')
     actual = function[begin:end]
     prefix = r"""
 #include <array>
@@ -63,25 +63,25 @@ int main() {
     Owner owner;
     events.clear(); owner.Run(false);
     Check(events==std::vector<int>({1,2,3,4,5,6}));
-    // Model refusal after completed setup and a subsequent
+    // CodexAstraLocal: Model refusal after completed setup and a subsequent
     // readback changing input bytes. Reuse must still fetch the current bytes.
     Owner::PreparedVertexDraw ready; ready.loader.emplace(owner.memory,owner.regs.internal.pipeline);
     ready.semantics_validated=true; ready.batch_setup_ready=true;
     owner.memory.value=42; events.clear(); owner.Run(false,&ready);
     Check(events==std::vector<int>({3}) && owner.memory.read==42);
-    // Refusal before setup cannot skip the original setup path.
+    // CodexAstraLocal: Refusal before setup cannot skip the original setup path.
     Owner::PreparedVertexDraw partial; partial.loader.emplace(owner.memory,owner.regs.internal.pipeline);
     events.clear(); owner.Run(false,&partial);
     Check(events==std::vector<int>({2,3,4,5,6}));
     partial.semantics_validated=true; events.clear(); owner.Run(false,&partial);
     Check(events==std::vector<int>({3,4,5,6}));
-    // Original invalid-index return precedes any shader or
+    // CodexAstraLocal: Original invalid-index return precedes any shader or
     // geometry setup, including when only the loader was previously prepared.
     owner.memory.valid=false; events.clear(); owner.Run(false);
     Check(events==std::vector<int>({1,2,3,7}));
     events.clear(); owner.Run(false,&partial);
     Check(events==std::vector<int>({3,7}));
-    // Failed shader setup never advances geometry or marks a
+    // CodexAstraLocal: Failed shader setup never advances geometry or marks a
     // partial preparation as completed; a later invocation must try setup.
     owner.memory.valid=true; owner.shader_engine->fail=true; events.clear();
     bool failed=false; try {owner.Run(false,&partial);} catch(const std::runtime_error&) {failed=true;}
@@ -98,7 +98,7 @@ int main() {
             result=subprocess.run(command,stdout=stdout,stderr=stderr,timeout=60)
         steps.append({'name':name,'command':command,'exit_code':result.returncode})
         if result.returncode: break
-    (out/'provenance.json').write_text(json.dumps({'author':'Uberhar',
+    (out/'provenance.json').write_text(json.dumps({'author':'CodexAstraLocal',
         'source':str(path),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),
         'steps':steps,'scope':'Actual LoadVertices prologue; modeled memory/shader/geometry endpoints',
         'pass':len(steps)==2 and all(s['exit_code']==0 for s in steps)},indent=2)+'\n')

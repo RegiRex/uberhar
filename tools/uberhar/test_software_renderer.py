@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile actual CPU frame/sampling helpers and shared Catch controls.
+"""CodexAstraLocal: Compile actual CPU frame/sampling helpers and shared Catch controls.
 
 Native CTest additionally exercises actual textured triangles, total worker
 budgets and live-memory alias refusal. This small CI hook has no GPU dependency.
@@ -24,7 +24,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument('--output-root', type=Path)
-    # Local affected-only validation avoids replaying unchanged
+    # CodexAstraLocal: Local affected-only validation avoids replaying unchanged
     # capture/cube cases; the existing CI invocation still runs every helper.
     parser.add_argument('--sampling-only', action='store_true')
     args = parser.parse_args()
@@ -42,7 +42,7 @@ def main():
     includes = ['src', 'externals/fmt/include', 'externals/boost',
                 'externals/catch2/extras', 'externals/nihstro/include']
     compiler = shlex.split(os.environ.get('CXX', 'c++'))
-    # Compile real settings with the renderer under test enabled.
+    # CodexAstraLocal: Compile real settings with the renderer under test enabled.
     flags = ['-std=c++20', '-O2', '-pthread', '-DFMT_HEADER_ONLY', '-DENABLE_SOFTWARE_RENDERER']
     flags += ['-I' + str(root / name) for name in includes]
     flags += ['-I' + str(out / 'settings')]
@@ -62,7 +62,7 @@ def main():
             raise RuntimeError(label + ' failed')
 
     try:
-        # This hook runs before the older profile gate. Generate
+        # CodexAstraLocal: This hook runs before the older profile gate. Generate
         # its real settings keys locally instead of depending on build order or
         # a full native configuration left behind on the developer's machine.
         setting_source = out / 'setting-source'
@@ -80,7 +80,7 @@ def main():
             run(f'compile-{index}', compiler + flags + ['-MMD', '-MF', str(dep),
                 '-c', str(source), '-o', str(obj)])
             inputs.add(source)
-            # Bind headers actually selected by the compiler,
+            # CodexAstraLocal: Bind headers actually selected by the compiler,
             # including the shared fixture, without guessing a dependency list.
             dependency_text = dep.read_text().replace('\\\n', '')
             inputs.update((root / name).resolve() for name in
@@ -93,7 +93,7 @@ def main():
                      '--reporter', 'xml', '--out', str(report)])
         tree = ET.parse(report).getroot()
         totals = tree.find('OverallResultsCases')
-        # The default gate includes both new memo/immutability
+        # CodexAstraLocal: The default gate includes both new memo/immutability
         # cases; the unchanged sampling-only selector still owns three cases.
         expected = 3 if args.sampling_only else 7
         if totals is None or int(totals.attrib['successes']) != expected or int(totals.attrib['failures']):

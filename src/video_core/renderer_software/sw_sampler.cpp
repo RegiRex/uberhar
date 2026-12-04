@@ -13,7 +13,7 @@ using Format = Pica::TexturingRegs::TextureFormat;
 
 Common::Vec4<u8> TexelMemo::Read(const u8* source, const Pica::Texture::TextureInfo& info,
                                std::size_t tile_bytes, u32 x, u32 y) {
-    // Resolve the same checked tile as LookupTexture. Include
+    // CodexAstraLocal: Resolve the same checked tile as LookupTexture. Include
     // every raw-decoder interpretation in the exact key; collisions evict.
     // Width/height/stride have already selected the physical tile address.
     const auto* tile = source + (y / 8) * info.stride + (x / 8) * tile_bytes;
@@ -36,7 +36,7 @@ Common::Vec4<u8> TexelMemo::Read(const u8* source, const Pica::Texture::TextureI
 }
 
 namespace {
-// Validate coordinates before float-to-integer conversion;
+// CodexAstraLocal: Validate coordinates before float-to-integer conversion;
 // invalid shader coordinates become a contained error, never an invalid read.
 s32 FloorCoordinate(float value) {
     constexpr float limit = static_cast<float>(std::numeric_limits<s32>::max() / 2);
@@ -64,14 +64,14 @@ Common::Vec4f SampleLevel(std::span<const u8> data, const TextureLayout& layout,
                          const std::array<std::span<const u8>, 6>* faces, u32 face,
                          TexelMemo* memo) {
     const auto& info = layout.levels[level];
-    // Repeated filtering taps and ETC decoding can reuse work.
+    // CodexAstraLocal: Repeated filtering taps and ETC decoding can reuse work.
     // Cheap nearest uncompressed samples retain the original direct decoder.
     if (!linear && info.format != Format::ETC1 && info.format != Format::ETC1A4) memo = nullptr;
     const auto read = [&](const u8* source, u32 x, u32 y) {
         return memo ? memo->Read(source, info, layout.tile_bytes, x, y)
                     : Pica::Texture::LookupTexture(source, x, y, info);
     };
-    // Ordinary cubemap filtering carries taps across the
+    // CodexAstraLocal: Ordinary cubemap filtering carries taps across the
     // selected face's edges. Three incident corner texels share a corner tap;
     // shadow cubemaps deliberately use their separate clamped-face PCF rule.
     const auto cube_tap = [&](s32 x, s32 y) {
@@ -158,7 +158,7 @@ TextureLayout MakeTextureLayout(const Config& config, Format format, bool shadow
     return result;
 }
 
-// Share min/mag/mip selection between 2D and cube samples;
+// CodexAstraLocal: Share min/mag/mip selection between 2D and cube samples;
 // only the checked tap resolver differs, not filter rounding or LOD policy.
 static Common::Vec4<u8> FilterTexture(std::span<const u8> data, const TextureLayout& layout,
                                const Config& config, float u, float v, float lod,
@@ -172,7 +172,7 @@ static Common::Vec4<u8> FilterTexture(std::span<const u8> data, const TextureLay
         return sampling == Settings::TextureSampling::Linear ||
                (sampling == Settings::TextureSampling::GameControlled && filter == Config::Linear);
     };
-    // A fixed register LOD makes the footprint and bias
+    // CodexAstraLocal: A fixed register LOD makes the footprint and bias
     // irrelevant, including uncovered helper singularities. Consumed dynamic
     // NaN LOD remains a failure distinct from guest-memory bounds. Infinite
     // footprints keep the existing defined register clamp behavior.
@@ -184,7 +184,7 @@ static Common::Vec4<u8> FilterTexture(std::span<const u8> data, const TextureLay
         }
         lod += static_cast<float>(config.lod.bias.Value()) / 256.f;
     }
-    // Match sampler MIN_LOD/MAX_LOD before selecting min/mag;
+    // CodexAstraLocal: Match sampler MIN_LOD/MAX_LOD before selecting min/mag;
     // image-level availability clamps afterwards. In particular maxLod=0 uses
     // magnification even for a large footprint (Khronos Vulkan Samplers mapping).
     lod = std::clamp(lod, static_cast<float>(config.lod.min_level.Value()),
@@ -231,14 +231,14 @@ Common::Vec4<u8> SampleShadow(std::span<const u8> data, const TextureLayout& lay
                    y >= static_cast<s32>(info.height)) {
             return 255.f;
         }
-        // Reuse only packed texel decoding. Each PCF tap still
+        // CodexAstraLocal: Reuse only packed texel decoding. Each PCF tap still
         // compares its own depth before density interpolation and rounding.
         const auto color = memo ? memo->Read(data.data(), info, layout.tile_bytes, x, info.height - 1 - y)
                                 : Pica::Texture::LookupTexture(data.data(), x, info.height - 1 - y, info);
         const u32 reference = (u32{color.w} << 16) | (u32{color.z} << 8) | color.y;
         return reference > depth ? static_cast<float>(color.x) : 0.f;
     };
-    // Finite far-outside 2D footprints consist entirely of
+    // CodexAstraLocal: Finite far-outside 2D footprints consist entirely of
     // border taps. Classify before multiplication/int conversion, preserving
     // mixed inside/outside edge taps. Cube taps clamp to the selected face, so
     // clamping their continuous position first is equivalent and bounded.
@@ -266,7 +266,7 @@ float TextureLod(const std::array<Common::Vec2f, 4>& quad, u32 lane,
                  u32 width, u32 height) {
     const auto dx = quad[(lane & 2) | 1] - quad[lane & 2];
     const auto dy = quad[(lane & 1) | 2] - quad[lane & 1];
-    // std::max can hide a NaN in a later operand. A consumed
+    // CodexAstraLocal: std::max can hide a NaN in a later operand. A consumed
     // undefined derivative must reach the explicit LOD failure, not pick a
     // plausible level depending on which component happened to be first.
     if (std::isnan(dx.x) || std::isnan(dx.y) || std::isnan(dy.x) || std::isnan(dy.y)) {

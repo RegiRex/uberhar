@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute the production AM/parser security boundaries with synthetic bytes.
+"""CodexAstraLocal: Execute the production AM/parser security boundaries with synthetic bytes.
 
 The actual parser layouts and selected production methods run under ASan/UBSan
 (except alignment, because inherited packed endian-wrapper access is unaligned);
@@ -24,7 +24,7 @@ def require(condition, message):
 
 
 def definition(source, signature):
-    # Bind extraction to one exact overload and balance lexical
+    # CodexAstraLocal: Bind extraction to one exact overload and balance lexical
     # braces so comments and diagnostic format strings cannot move the boundary.
     require(source.count(signature) == 1, "ambiguous extraction: " + signature)
     start = source.index(signature)
@@ -79,7 +79,7 @@ def main():
     repo = args.source_root.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix="run-", dir=args.output.resolve()))
-    proof = {"author": "Uberhar", "status": "INCOMPLETE", "inputs": {}, "variants": []}
+    proof = {"author": "CodexAstraLocal", "status": "INCOMPLETE", "inputs": {}, "variants": []}
 
     def read(relative):
         path = repo / relative
@@ -119,7 +119,7 @@ def main():
         am_code += "\n\n" + "\n\n".join(
             definition(am, "ResultVal<std::size_t> " + name + "::Write(")
             for name in ("TicketFile", "TMDFile"))
-        # Exercise the real CIA overflow check and metadata
+        # CodexAstraLocal: Exercise the real CIA overflow check and metadata
         # buffering lambda before the separate installer state-machine boundary.
         cia_write = definition(am, "ResultVal<std::size_t> CIAFile::Write(")
         cia_boundary = "    if (install_state == CIAInstallState::InstallStarted)"
@@ -138,14 +138,14 @@ def main():
             definition(metadata, "Loader::ResultStatus TitleMetadata::Load(std::span<const u8>"),
             definition(metadata, "size_t TitleMetadata::GetContentCount()"),
             definition(metadata, "u32 TitleMetadata::GetContentIDByIndex(")))
-        # Preserve real signature enum values with the real
+        # CodexAstraLocal: Preserve real signature enum values with the real
         # sizing function; logging remains a silent controlled endpoint.
         signature_enum = re.search(r"enum SignatureType : u32 \{.*?\};", signature, re.S)
         require(signature_enum is not None, "missing production signature enum")
         parser_code = signature_enum[0] + "\n" + parser_code
         variants = [("candidate", am_code, parser_code, ticket_header, None)]
         if not args.no_mutants:
-            # Each deliberate defect must compile and fail the
+            # CodexAstraLocal: Each deliberate defect must compile and fail the
             # named behavioral assertion; compile failure is never a rejection.
             bad_read = replace_once(am_code,
                 definition(am_code, "ResultVal<std::size_t> TicketFile::Read("),
@@ -168,7 +168,7 @@ def main():
         for label, am_variant, parser_variant, ticket_variant, expected in variants:
             case = output / label
             case.mkdir()
-            # The override contains the exact saved header,
+            # CodexAstraLocal: The override contains the exact saved header,
             # except the explicitly recorded negative-control change.
             header_path = case / "core/file_sys/ticket.h"
             header_path.parent.mkdir(parents=True)
@@ -179,13 +179,13 @@ def main():
             source = case / "fixture.cpp"
             source.write_text(generated)
             executable = case / "fixture"
-            # Existing packed endian-wrapper member access is
+            # CodexAstraLocal: Existing packed endian-wrapper member access is
             # intentionally unaligned. Report that coverage exclusion explicitly;
             # bounds, lifetime and all other undefined-behavior checks stay active.
             command = [args.cxx, "-std=c++20", "-O1", "-g", "-fno-omit-frame-pointer",
                        "-fsanitize=address,undefined", "-fno-sanitize=alignment", "-fno-pie", "-no-pie",
                        "-I" + str(case), "-I" + str(repo / "src"), str(source)]
-            # A separate driver can supply compatible sanitizer
+            # CodexAstraLocal: A separate driver can supply compatible sanitizer
             # runtimes when the host compiler package lacks its runtime libraries.
             # Both exact commands remain evidence; this never disables sanitizers.
             command += (["-c", "-o", str(case / "fixture.o")] if args.linker else

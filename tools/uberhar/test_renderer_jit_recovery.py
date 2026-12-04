@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check actual SVC recovery bodies against a built native Dynarmic archive.
+"""CodexAstraLocal: Check actual SVC recovery bodies against a built native Dynarmic archive.
 
 This is a finite correctness check, not a performance or Android hardware result.
 It reuses the existing build; it never launches a second native build implicitly.
@@ -34,7 +34,7 @@ def main():
     parser.add_argument('--output-root', type=Path)
     parser.add_argument('--compiler', type=Path)
     parser.add_argument('--qemu', type=Path)
-    # Retry only an unfinished source-control case locally;
+    # CodexAstraLocal: Retry only an unfinished source-control case locally;
     # the default release invocation always checks baseline and every defect.
     parser.add_argument('--case', action='append', choices=(
         'baseline', 'omit_halt', 'mutable_target', 'omit_delivery', 'omit_pending'))
@@ -78,14 +78,14 @@ def main():
         generated += value[:split] + '\n};\n' + value[split:] + '\n}\n'
     (out / 'recovery_actual.inc').write_text(generated)
     fixture = Path(__file__).with_suffix('.cpp')
-    # The existing ARM gate has already built these exact
+    # CodexAstraLocal: The existing ARM gate has already built these exact
     # archives. Reuse them without a second backend build or host archive guess.
     if args.qemu:
         dynarmic_build = build / 'dynarmic'
         libs = [dynarmic_build / 'src/dynarmic/libdynarmic.a',
                 dynarmic_build / 'externals/mcl/src/libmcl.a',
                 dynarmic_build / 'externals/fmt/libfmt.a']
-        # clang++ may symlink to clang-N; resolving argv[0]
+        # CodexAstraLocal: clang++ may symlink to clang-N; resolving argv[0]
         # silently selects the C driver and drops C++ exception/runtime linkage.
         compiler = [str(args.compiler.absolute()), '--driver-mode=g++']
         machine_flags = ['--target=aarch64-linux-android33', '-static', '-static-libstdc++',

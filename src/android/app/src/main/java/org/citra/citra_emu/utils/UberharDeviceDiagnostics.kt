@@ -11,11 +11,11 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Debug
 import android.os.PowerManager
-import android.os.Process // Correlate process health and OS exit evidence.
+import android.os.Process // CodexAstraUlt: Correlate process health and OS exit evidence.
 import android.os.SystemClock
-import java.io.File // Read-only, bounded CPU frequency context.
+import java.io.File // AstraPro: Read-only, bounded CPU frequency context.
 
-// Read-only, permission-free device context. Called on an IO worker while the
+// AstraEH: Read-only, permission-free device context. Called on an IO worker while the
 // game view is resumed; no network, debug bridge, per-frame binder calls or GPU waits.
 object UberharDeviceDiagnostics {
     private var lastSampleMs: Long? = null
@@ -23,11 +23,11 @@ object UberharDeviceDiagnostics {
     @Synchronized
     fun sample(context: Context) {
         val now = SystemClock.elapsedRealtime()
-        // Retain the cap across activity recreation and quick background/foreground changes.
+        // AstraEH: Retain the cap across activity recreation and quick background/foreground changes.
         if (lastSampleMs?.let { now - it < 30_000L } == true) return
         lastSampleMs = now
 
-        // A missing sensor is unknown, not a zero temperature or proof of no throttling.
+        // AstraEH: A missing sensor is unknown, not a zero temperature or proof of no throttling.
         val power = runCatching { context.getSystemService(PowerManager::class.java) }.getOrNull()
         val thermal = runCatching { power?.currentThermalStatus }.getOrNull()
         val headroom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -51,10 +51,10 @@ object UberharDeviceDiagnostics {
                 ?: return@runCatching null
             ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
         }.getOrNull()
-        // Share the bounded process sample with the two lifecycle
+        // CodexAstraUlt: Share the bounded process sample with the two lifecycle
         // records; their calls do not change this existing periodic sample gate.
         val processFields = processMemoryFields()
-        // Read only fixed sysfs nodes, at most 24 characters each. No root,
+        // AstraPro: Read only fixed sysfs nodes, at most 24 characters each. No root,
         // permission changes, network, performance-mode writes or unbounded file reads.
         val cpuFrequencies = UberharHealthValues.cpuSnapshot { core, node ->
             runCatching {
@@ -66,7 +66,7 @@ object UberharDeviceDiagnostics {
             }.getOrNull()
         }
 
-        // Log line: Extend our schema-3 process/allocator snapshot with
+        // CodexAstraUlt Log Line: Extend our schema-3 process/allocator snapshot with
         // schema-4 system availability and optional driver counters. Preserve the
         // existing sensor fields/cadence; NONE/unknown headroom is not thermal proof.
         Log.info(
@@ -82,11 +82,11 @@ object UberharDeviceDiagnostics {
         )
     }
 
-    // Existing native-run begin/finally hooks emit at most two records
+    // CodexAstraUlt: Existing native-run begin/finally hooks emit at most two records
     // per run. No sensor/service query, periodic timer or extra storage is added.
     fun reportProcessMemory(event: String) {
         runCatching {
-            // Log line: Reliable lifecycle evidence precedes the existing
+            // CodexAstraUlt Log Line: Reliable lifecycle evidence precedes the existing
             // endRun flush; a process kill may prevent the final sample from existing.
             Log.info(
                 "Uberhar process memory: schema=2 event=$event " +
@@ -96,10 +96,10 @@ object UberharDeviceDiagnostics {
         }
     }
 
-    // Local bounded reads and allocator counters only. Kernel RSS,
+    // CodexAstraUlt: Local bounded reads and allocator counters only. Kernel RSS,
     // malloc and JVM numbers overlap and may be sampled at slightly different times.
     private fun processMemoryFields(): String {
-        // The same bounded read-only sample is present before/after
+        // CodexAstraUlt: The same bounded read-only sample is present before/after
         // native return and on the existing 30-second cadence. No extra timer or
         // Android service query; absent KGSL access is normal on other devices/OSes.
         val pid = Process.myPid()

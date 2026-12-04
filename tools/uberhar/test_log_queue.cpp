@@ -1,9 +1,9 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Check the actual timed queue used by the logger, including idle and
+// AstraEH: Check the actual timed queue used by the logger, including idle and
 // shutdown cases.
 #include "common/bounded_threadsafe_queue.h"
-#include "common/logging/diagnostic_queue.h" // Test actual optional delivery.
+#include "common/logging/diagnostic_queue.h" // CodexAstraUlt: Test actual optional delivery.
 #include <array>
 #include <cassert>
 #include <chrono>
@@ -11,7 +11,7 @@
 #include <memory>
 using namespace std::chrono_literals;
 
-// Pause a producer inside construction, while it owns the queue's
+// CodexAstraUlt-2: Pause a producer inside construction, while it owns the queue's
 // writer lock, without depending on thread scheduling to establish contention.
 struct GatedEntry {
   int value = 0;
@@ -27,7 +27,7 @@ struct GatedEntry {
   }
 };
 
-// A failed barrier enqueue must finish before the blocked normal
+// CodexAstraUlt-2: A failed barrier enqueue must finish before the blocked normal
 // producer is released, and must neither overtake nor replace that producer.
 static void TestContendedProducer() {
   Common::MPSCQueue<GatedEntry, 2> queue;
@@ -42,7 +42,7 @@ static void TestContendedProducer() {
       std::async(std::launch::async, [&] { return queue.TryEmplace(11); });
   const bool returned_without_producer =
       attempt.wait_for(1s) == std::future_status::ready;
-  // Optional diagnostics must also return while a producer owns
+  // CodexAstraUlt: Optional diagnostics must also return while a producer owns
   // the mutex, including when the synchronous debug option would normally write.
   Common::Log::DiagnosticDropCounter omissions;
   auto diagnostic = std::async(std::launch::async, [&] {
@@ -62,7 +62,7 @@ static void TestContendedProducer() {
   assert(!queue.TryPop(value));
 }
 
-// Reproduce a saturated logger with another normal producer
+// CodexAstraUlt-2: Reproduce a saturated logger with another normal producer
 // awaiting space. The flush attempt must return while the consumer remains stopped.
 static void TestSaturatedQueue() {
   Common::MPSCQueue<int, 1> queue;
@@ -87,7 +87,7 @@ static void TestSaturatedQueue() {
   assert(!queue.TryPop(value));
 }
 
-// Failure retains the caller's move-only barrier; successful
+// CodexAstraUlt-2: Failure retains the caller's move-only barrier; successful
 // retries preserve FIFO with ordinary entries and do not drop normal messages.
 static void TestTryOwnershipAndOrder() {
   Common::MPSCQueue<std::unique_ptr<int>, 2> queue;
@@ -104,7 +104,7 @@ static void TestTryOwnershipAndOrder() {
   assert(!queue.TryPop(value));
 }
 
-// Use the production routing policy against a stopped consumer;
+// CodexAstraUlt: Use the production routing policy against a stopped consumer;
 // only opted-in records are omitted, while reliable records/barriers retain FIFO.
 static void TestDiagnosticDelivery() {
   using Common::Log::Delivery;
@@ -118,7 +118,7 @@ static void TestDiagnosticDelivery() {
   SubmitEntry(queue, 3, Delivery::Diagnostic, false, omissions, synchronous_write);
   assert(omissions.Pending() == 1);
 
-  // Reliable records still wait rather than disappearing when full;
+  // CodexAstraUlt: Reliable records still wait rather than disappearing when full;
   // optional attempts and unsuccessful flush barriers cannot steal their entries.
   std::promise<void> entered;
   auto reliable = std::async(std::launch::async, [&] {
@@ -141,7 +141,7 @@ static void TestDiagnosticDelivery() {
   assert(queue.TryPop(value) && value == 4);
   assert(!queue.TryPop(value));
 
-  // Synchronous mode remains an explicit reliable-message option;
+  // CodexAstraUlt: Synchronous mode remains an explicit reliable-message option;
   // diagnostics always use the bounded queue, even when there is room to enqueue.
   SubmitEntry(queue, 7, Delivery::Reliable, true, omissions, synchronous_write);
   assert(synchronous_value == 7 && !queue.TryPop(value));
@@ -150,7 +150,7 @@ static void TestDiagnosticDelivery() {
   assert(queue.TryEmplace(9));
   assert(queue.TryPop(value) && value == 9);
 
-  // Exercise cadence, forced export and writes racing new drops.
+  // CodexAstraUlt: Exercise cadence, forced export and writes racing new drops.
   // A failed/unavailable sink does not acknowledge its snapshot and can retry.
   const auto now = Common::Log::DiagnosticDropCounter::Clock::now();
   const auto snapshot = omissions.Due(now, false);
@@ -170,7 +170,7 @@ int main() {
   TestContendedProducer();
   TestSaturatedQueue();
   TestTryOwnershipAndOrder();
-  TestDiagnosticDelivery(); // Opt-in loss never changes reliable delivery.
+  TestDiagnosticDelivery(); // CodexAstraUlt: Opt-in loss never changes reliable delivery.
   Common::MPSCQueue<int> queue;
   std::stop_source stop;
   int value = 42;
@@ -195,7 +195,7 @@ int main() {
   assert(!queue.PopWaitFor(value, stop.get_token(), 1s));
   assert(queue.TryPop(value) &&
          value == 19); // Shutdown drain retains pending messages.
-  // Extend the unchanged -2 queue guarantees with optional-delivery checks.
+  // CodexAstraUlt: Extend the unchanged -2 queue guarantees with optional-delivery checks.
   puts("PASS: production logger queue handles bounded barrier insertion, "
        "optional diagnostics, omission accounting, synchronous policy, saturation, "
        "ownership, FIFO, idle, wakeup, cancellation and drain");

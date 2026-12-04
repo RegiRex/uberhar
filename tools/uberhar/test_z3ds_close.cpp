@@ -1,4 +1,4 @@
-// Actual writer lifecycle and save methods operate through
+// CodexAstraLocal: Actual writer lifecycle and save methods operate through
 // controlled I/O faults; real zstd/SHA code produces and verifies synthetic bytes.
 #include <algorithm>
 #include <array>
@@ -37,7 +37,7 @@ static void Check(bool ok, const char* description) {
     ++assertions;
     if (!ok) { std::fprintf(stderr, "FAIL %s\n", description); std::exit(1); }
 }
-// LSan cannot scan threads under the sandbox ptrace boundary.
+// CodexAstraLocal: LSan cannot scan threads under the sandbox ptrace boundary.
 // Count actual zstd stream creation/destruction while forwarding to the real
 // library, so ownership on every tested error path remains executable evidence.
 static unsigned live_streams;

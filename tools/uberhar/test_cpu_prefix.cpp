@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Exercise actual batch/pool/assembler and extracted production
+// CodexAstraLocal: Exercise actual batch/pool/assembler and extracted production
 // 88-byte append bodies with a forced late borrower, rollback and subsequent reuse.
 #include <condition_variable>
 #include <cfenv>
@@ -12,7 +12,7 @@
 #include "video_core/pica/uberhar_vertex_append.h"
 #include "video_core/rasterizer_accelerated.h"
 using namespace Pica;
-// Fail exactly the owner's next slot allocation to exercise
+// CodexAstraLocal: Fail exactly the owner's next slot allocation to exercise
 // real startup refusal without adding a production testing branch.
 thread_local bool fail_next_allocation{};
 void* operator new(std::size_t size) {
@@ -39,7 +39,7 @@ struct AppendSink {
     void AddTriangle(const OutputVertex&, const OutputVertex&, const OutputVertex&);
     void AppendOrderedVertices(PrimitiveAssembler&, const OrderedVertexView&);
 };
-// Scheduling control wraps, rather than rewrites, the extracted
+// CodexAstraLocal: Scheduling control wraps, rather than rewrites, the extracted
 // production range body. The callback releases a deliberately late shader job.
 struct NotifiedAppendSink : AppendSink {
     std::function<void()> after_range;
@@ -67,11 +67,11 @@ void Equal(const AppendSink& a,const AppendSink& b) {
          a.vertex_batch.size()*sizeof(AppendSink::HardwareVertex))==0,"hardware output bytes/order");
 }
 
-// One worker pauses after the first grain while the owner
+// CodexAstraLocal: One worker pauses after the first grain while the owner
 // finishes other grains. Early append releases it; timeout is a failing control.
 void Case(PipelineRegs::TriangleTopology topology, bool indexed, bool fail, bool later_chunk, bool typed) {
     PrimitiveAssembler actual{topology}, expected{topology}; Seed(actual); Seed(expected);
-    // Match initial unused bytes before comparing complete
+    // CodexAstraLocal: Match initial unused bytes before comparing complete
     // rollback images; independently constructed objects can have different padding.
     std::memcpy(&expected, &actual, sizeof(actual));
     actual.SetWinding(); expected.SetWinding();
@@ -83,7 +83,7 @@ void Case(PipelineRegs::TriangleTopology topology, bool indexed, bool fail, bool
     const auto notify = [&] {
         std::lock_guard lock{mutex};
         if(blocked&&!released) {
-            // These speculative append flags must disappear
+            // CodexAstraLocal: These speculative append flags must disappear
             // after a later shader failure, while the shader's flags survive.
             std::feraiseexcept(FE_INVALID); released=true;cv.notify_all();
         }
@@ -94,7 +94,7 @@ void Case(PipelineRegs::TriangleTopology topology, bool indexed, bool fail, bool
     };
     const auto reference=[&](const auto& a,const auto& b,const auto& c){oracle.AddTriangle(a,b,c);};
     auto index=[&](u32 i){
-        // The later chunk starts with still-live FIFO hits;
+        // CodexAstraLocal: The later chunk starts with still-live FIFO hits;
         // those inputs must be eligible before its first unfinished shader grain.
         if(indexed&&later_chunk&&i>=4096&&i<4098) return i-2;
         return indexed&&i%17==16?i-1:i;
@@ -130,7 +130,7 @@ void Case(PipelineRegs::TriangleTopology topology, bool indexed, bool fail, bool
     }
     for(u32 i=0;i<(fail?failure_base:count);++i) expected.SubmitVertex(Value(index(i)),reference);
     Equal(output,oracle);
-    // A second ordinary batch exposes tail/winding restoration
+    // CodexAstraLocal: A second ordinary batch exposes tail/winding restoration
     // and proves no worker retains the failed transaction or output generation.
     auto scalar=[&](const OutputVertex& v){actual.SubmitVertex(v,triangle);};
     batch.Run(300,false,[](u32 i){return i+10000;},[](auto in,auto out){
@@ -141,11 +141,11 @@ void Case(PipelineRegs::TriangleTopology topology, bool indexed, bool fail, bool
     Need(std::memcmp(&actual,&expected,sizeof(actual))==0,"complete assembler rollback/state");
 }
 
-// No prepare/hook may execute when no worker can participate.
+// CodexAstraLocal: No prepare/hook may execute when no worker can participate.
 void OwnerOnly() {
     Common::Uberhar::ParallelWork pool{1};u32 processed{};
 #ifdef PREFIX_FORCE_CV
-    // Verify the shadow header selects CV without hiding
+    // CodexAstraLocal: Verify the shadow header selects CV without hiding
     // Linux syscall definitions from the host standard library.
     Need(std::string_view{pool.WaitTransport()}=="condition_variable","CV not selected");
 #endif
@@ -153,7 +153,7 @@ void OwnerOnly() {
         []()->bool{throw std::runtime_error("owner-only prepare");},
         []{throw std::runtime_error("owner-only hook");});
     Need(processed==512&&result.worker_items==0,"owner-only output");
-    // Requested workers can all fail to start. Setup must still
+    // CodexAstraLocal: Requested workers can all fail to start. Setup must still
     // stay untouched, and setup refusal with live workers must execute exactly once.
     Common::Uberhar::ParallelWork unavailable{4};
     processed=0;
@@ -167,7 +167,7 @@ void OwnerOnly() {
         [&]{++prepares;return false;}, []{throw std::runtime_error("refused hook");});
     Need(total==512&&prepares==1,"preparation refusal replayed/lost work");
 }
-// The OFF control keeps parallel shading and exact ordered
+// CodexAstraLocal: The OFF control keeps parallel shading and exact ordered
 // output, but must never enter a reversible append transaction/readiness hook.
 struct NoOverlapSink : AppendSink {
     bool BeginVertexAppend(u32, std::size_t&) {

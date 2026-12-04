@@ -10,7 +10,7 @@
 
 namespace Vulkan {
 
-// Cache only pure family/census preparation. Pipeline handles, readiness,
+// AstraEH: Cache only pure family/census preparation. Pipeline handles, readiness,
 // per-draw constants and dynamic Vulkan state never enter this cache.
 struct TevPreparation {
     Pica::Shader::FSConfig family;
@@ -18,7 +18,7 @@ struct TevPreparation {
     u32 light_counts;
 };
 
-// Preserve the pre-0.1.5 calculations and dimension order, including
+// AstraEH: Preserve the pre-0.1.5 calculations and dimension order, including
 // historical lighting keys and inactive native fields used by the census.
 inline TevPreparation PrepareTev(const Pica::Shader::FSConfig& raw,
                                  const Common::HashableStruct<StaticPipelineInfo>& input,
@@ -41,7 +41,7 @@ inline TevPreparation PrepareTev(const Pica::Shader::FSConfig& raw,
     const auto alpha14 =
         GLSL::MakeDynamicTevFamilyConfig(raw, profile, GLSL::LightingFamilyKey::Alpha14);
     const auto& state = input.state;
-    // Stage order is VS/FS/GS, matching the released census and pipeline key.
+    // AstraEH: Stage order is VS/FS/GS, matching the released census and pipeline key.
     return {family,
             {raw_hash, family_hash, raw_pipeline, canonical_pipeline, state.shader_ids[0],
              state.shader_ids[2], Common::ComputeStructHash64(state.vertex_layout),
@@ -54,7 +54,7 @@ inline TevPreparation PrepareTev(const Pica::Shader::FSConfig& raw,
             raw.lighting.enable ? 1U << raw.lighting.src_num.Value() : 0U};
 }
 
-// Fixed storage, renderer-thread-only. Hashes choose slots, never prove
+// AstraEH: Fixed storage, renderer-thread-only. Hashes choose slots, never prove
 // equality. Collisions/evictions recompute; a last-entry check also avoids hashing
 // consecutive identical inputs. HashableStruct preserves native padding bytes.
 template <std::size_t Capacity = 256> class TevPreparationCache {
@@ -76,7 +76,7 @@ public:
     };
     static constexpr std::size_t Entries = Capacity;
 
-    // Call at construction and every profile change, outside the draw
+    // AstraEH: Call at construction and every profile change, outside the draw
     // lookup. Full profile equality avoids a hand-maintained subset of fields.
     void Configure(const Pica::Shader::Profile& next, bool dynamic) {
         if (configured && profile == next && extended_dynamic == dynamic) {
@@ -113,7 +113,7 @@ public:
         return {entry->prepared, false};
     }
 
-    // Clear together with the title's census sets; an old hit must never
+    // AstraEH: Clear together with the title's census sets; an old hit must never
     // suppress the first observation in a new title. Keep the configured profile.
     void Reset() {
         ClearEntries();

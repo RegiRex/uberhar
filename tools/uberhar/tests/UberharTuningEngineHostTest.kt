@@ -9,7 +9,7 @@ import org.citra.citra_emu.features.settings.model.UberharTuningEngine.Sample
 import org.citra.citra_emu.features.settings.model.UberharTuningEngine.Status
 import kotlin.math.abs
 
-// Run the actual production class on the host, exercising decisions and
+// CodexAstraLocal: Run the actual production class on the host, exercising decisions and
 // lifecycle invariants rather than substituting a second implementation of the evaluator.
 private val single = Candidate("typed", setOf("uberhar_typed_primitive_append"))
 private val other = Candidate("adaptive", setOf("uberhar_adaptive_cpu_workers"))
@@ -41,7 +41,7 @@ private fun engine(candidates: List<Candidate> = listOf(single), baseline: Set<S
     UberharTuningEngine("title:driver:resolution:cache:conditions", "confirmed-battle", baseline, candidates)
 
 fun main() {
-    // A losing standalone option must not blacklist its useful explicit pair.
+    // CodexAstraLocal: A losing standalone option must not blacklist its useful explicit pair.
     val plan = engine(listOf(single, pair))
     val loss = plan.submit(single.id, comparison(low = 72.0, mean = 94.0))
     expect(loss.status == Status.REJECT && Reason.LOW_REGRESSION in loss.reasons, "Losing standalone")
@@ -55,7 +55,7 @@ fun main() {
     expect(plan.nextCandidate() == null, "Final recommendation ends bounded work")
     refuses("Cannot add measurements after finalization") { plan.submit(pair.id, comparison(pair, 6)) }
 
-    // A faster average/high cannot conceal a material low regression.
+    // CodexAstraLocal: A faster average/high cannot conceal a material low regression.
     val tails = engine().submit(single.id, comparison(low = 72.0, mean = 115.0))
     expect(tails.status == Status.REJECT && Reason.LOW_REGRESSION in tails.reasons, "Tail regression veto")
     val meanLoss = engine().submit(single.id, comparison(low = 88.0, mean = 95.0))
@@ -66,7 +66,7 @@ fun main() {
     expect(engine().submit(single.id, comparison(low = 84.0, mean = 99.0)).status == Status.ACCEPT,
         "Useful low gain with small tolerated mean variation")
 
-    // Large bracket drift invalidates, allows one retry, then restores baseline.
+    // CodexAstraLocal: Large bracket drift invalidates, allows one retry, then restores baseline.
     val drifting = engine()
     val bad = comparison().let { it.copy(after = it.after.copy(lowSpeed = 68.0, meanSpeed = 85.0)) }
     val first = drifting.submit(single.id, bad)
@@ -82,7 +82,7 @@ fun main() {
     optional.declineRetry(single.id)
     expect(optional.nextCandidate() == null, "Retry may be declined to save testing cost")
 
-    // Mild drift is interpolated at B's time, not attributed to the feature.
+    // CodexAstraLocal: Mild drift is interpolated at B's time, not attributed to the feature.
     val mild = comparison().let { it.copy(after = it.after.copy(lowSpeed = 83.2, meanSpeed = 104.0,
         highSpeed = 124.8), candidate = it.candidate.copy(lowSpeed = 81.6, meanSpeed = 102.0,
         highSpeed = 122.4)) }
@@ -90,7 +90,7 @@ fun main() {
     expect(corrected.status == Status.REJECT && abs(corrected.gain!!.mean) < 1e-12,
         "Interpolated environmental gain not credited to feature")
 
-    // Invalid provenance/capped/paused data cannot create an accepted policy.
+    // CodexAstraLocal: Invalid provenance/capped/paused data cannot create an accepted policy.
     val valid = comparison()
     val invalids = listOf(
         Reason.CONTEXT_MISMATCH to valid.candidate.copy(contextId = "other-driver"),
@@ -112,7 +112,7 @@ fun main() {
         expect(result.status == Status.INCONCLUSIVE && reason in result.reasons, "Invalid measurement: $reason")
     }
 
-    // An older winner requires fresh ORIGINAL-baseline confirmation.
+    // CodexAstraLocal: An older winner requires fresh ORIGINAL-baseline confirmation.
     val original = setOf("original-feature")
     val selected = Candidate("keep-original-plus-typed", original + single.features)
     val loser = Candidate("alternate", original + other.features)
@@ -139,7 +139,7 @@ fun main() {
     val oldReuse = stale.recommendation(single.id, comparison())
     expect(!oldReuse.accepted && Reason.INVALID_TIME_ORDER in oldReuse.reasons, "Cannot relabel stale evidence fresh")
 
-    // Persistence can reconstruct decisions by replaying the finite ledger.
+    // CodexAstraLocal: Persistence can reconstruct decisions by replaying the finite ledger.
     val ledger = listOf(single.id to bad, single.id to comparison(offset = 3),
         pair.id to comparison(pair, 6, low = 89.0, mean = 110.0))
     val firstReplay = engine(listOf(single, pair)); val secondReplay = engine(listOf(single, pair))
@@ -147,7 +147,7 @@ fun main() {
     expect(firstReplay.decisions() == secondReplay.decisions(), "Deterministic ledger replay")
     expect(firstReplay.recommendation(pair.id) == secondReplay.recommendation(pair.id), "Deterministic recommendation")
 
-    // Adjacent comparisons share precisely one unchanged baseline sample.
+    // CodexAstraLocal: Adjacent comparisons share precisely one unchanged baseline sample.
     val shared = engine(listOf(single, pair))
     val initial = comparison()
     shared.submit(single.id, initial)
@@ -162,7 +162,7 @@ fun main() {
     expect(alteredResult.status == Status.INCONCLUSIVE && Reason.INVALID_TIME_ORDER in alteredResult.reasons,
         "Only byte-equivalent measured baseline fields can be reused")
 
-    // Caller mutations must not change the session's candidate/evidence identity.
+    // CodexAstraLocal: Caller mutations must not change the session's candidate/evidence identity.
     val mutable = mutableSetOf("typed")
     val frozen = engine(listOf(Candidate("frozen", mutable)))
     mutable += "new-feature"
@@ -176,7 +176,7 @@ fun main() {
     refuses("Duplicate tuples waste budget") { engine(listOf(single, Candidate("same", single.features))) }
     refuses("Out-of-order plan not reproducible") { engine(listOf(single, pair)).submit(pair.id, comparison(pair)) }
     expect(engine(emptyList()).recommendation(null).features.isEmpty(), "Empty plan restores empty baseline")
-    // Report anchors are explicit and preserve both units of change.
+    // CodexAstraLocal: Report anchors are explicit and preserve both units of change.
     val rc = UberharTuningReport.Context("build", "device", "driver", "renderer", 2,
         "cold/Standard", "one-second-system-sections", "confirmed-battle")
     val base = UberharTuningReport.Row("base", rc, mapOf("typed" to "false", "observer" to "true"),

@@ -8,7 +8,7 @@
 
 namespace Vulkan {
 
-// TEST-ONLY LOG: Owner-thread accounting of queued commands,
+// CodexAstraUlt-2 TEST-ONLY LOG: Owner-thread accounting of queued commands,
 // independent of timestamp queries. Remove after pass-boundary qualification.
 // Fixed storage introduces no allocation, clock read, GPU command or wait.
 class PassCounters {
@@ -24,7 +24,7 @@ public:
     static constexpr std::size_t EndReasonCount = 10;
     static constexpr std::size_t HistogramSize = 16;
 
-    // Cumulative totals survive optional logger omissions;
+    // CodexAstraUlt-2: Cumulative totals survive optional logger omissions;
     // arrays follow the enum order and never represent GPU completion or traffic.
     struct Totals {
         std::array<Count, KindCount> starts{}, ends{}, draws{}, pixels{};
@@ -46,7 +46,7 @@ public:
         }
     };
 
-    // Zero and one have exact buckets; later buckets are
+    // CodexAstraUlt-2: Zero and one have exact buckets; later buckets are
     // powers-of-two ranges, with the final bucket covering every value >=16384.
     static constexpr std::size_t Bucket(Count value) noexcept {
         std::size_t bucket{};
@@ -77,7 +77,7 @@ public:
     }
     void Draw(Kind kind) noexcept {
         const auto index = static_cast<std::size_t>(kind);
-        // Identical managed passes may be reused across utility
+        // CodexAstraUlt-2: Identical managed passes may be reused across utility
         // and framebuffer callers. Draw kind names its origin, not the pass owner.
         if (!active) ++total.anomalies[2];
         ++total.draws[index];
@@ -92,7 +92,7 @@ public:
     void Reuse(bool contained) noexcept { ++total.reuse[contained ? 1 : 0]; }
     void Changed(Change change) noexcept { ++total.changes[static_cast<std::size_t>(change)]; }
 
-    // The first callback bounds startup work, not a complete
+    // CodexAstraUlt-2: The first callback bounds startup work, not a complete
     // callback-to-callback interval. A final tail never manufactures a frame.
     // An active pass may cross a callback: count starts, never forcibly end it.
     void FinishFrame() noexcept {

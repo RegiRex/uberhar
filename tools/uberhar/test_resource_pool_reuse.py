@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute production pool reuse against controlled GPU completion.
+"""CodexAstraUlt: Execute production pool reuse against controlled GPU completion.
 
 The real ResourcePool declaration and extracted allocation/reuse methods exercise
 completion during refresh, wraparound search and genuinely busy resources. Only
@@ -34,7 +34,7 @@ def main() -> None:
 #include "video_core/shader_recovery_error.h"
 
 namespace Vulkan {
-// Completion on Refresh models a timeline query or a fence worker
+// CodexAstraUlt: Completion on Refresh models a timeline query or a fence worker
 // advancing between the producer's two reads. No Vulkan driver is required.
 class MasterSemaphore {
 public:
@@ -46,7 +46,7 @@ public:
 };
 '''
     tests = r'''
-// Seed the resource owner's protected retirement ticks so boundary
+// CodexAstraUlt: Seed the resource owner's protected retirement ticks so boundary
 // cases do not duplicate production search or allocation arithmetic.
 class TestPool final : public ResourcePool {
 public:
@@ -75,7 +75,7 @@ void Require(bool condition, const char* message) {
 
 int main() {
     using namespace Vulkan;
-    // Regression: completion learned during this very Commit must
+    // CodexAstraUlt: Regression: completion learned during this very Commit must
     // reuse the existing slot instead of growing permanently retained capacity.
     {
         MasterSemaphore sem;
@@ -90,7 +90,7 @@ int main() {
                 "completion became visible during the call");
         Require(pool.Tick(0) == 2, "reused slot protects the current submission");
     }
-    // The refreshed value must also reach the wrapped search.
+    // CodexAstraUlt: The refreshed value must also reach the wrapped search.
     {
         MasterSemaphore sem;
         sem.completion = 1;
@@ -103,7 +103,7 @@ int main() {
         Require(pool.Tick(0) == 5 && pool.Tick(3) == 4,
                 "reuse preserves busy slots and retags only the selected slot");
     }
-    // Positive controls retain the no-wait fast path and preserve
+    // CodexAstraUlt: Positive controls retain the no-wait fast path and preserve
     // genuinely unfinished resources, including completion one tick too early.
     {
         MasterSemaphore sem;
@@ -126,7 +126,7 @@ int main() {
         Require(pool.Tick(0) == 2 && pool.Tick(1) == 3,
                 "growth preserves the pending resource tick");
     }
-    // Allocate one batch and consume its untouched slots before
+    // CodexAstraUlt: Allocate one batch and consume its untouched slots before
     // requiring another batch, matching real descriptor/command growth steps.
     {
         MasterSemaphore sem;
@@ -152,13 +152,13 @@ int main() {
                     "-Isrc", "-Iexternals/vulkan-headers/include", str(cpp),
                     "-o", str(args.output)], check=True)
     subprocess.run([str(args.output)], check=True)
-    # Preserve every completion/reuse control above and extend
+    # CodexAstraLocal: Preserve every completion/reuse control above and extend
     # the same mandatory gate with strict descriptor budgets and failure rollback.
     subprocess.run([sys.executable, str(Path(__file__).with_name("test_descriptor_pool.py")),
                     "--source", str(args.source),
                     "--output", str(args.output.parent / "descriptor-pool"),
                     *(["--sanitize"] if args.sanitize else [])], check=True)
-    # A typed allocation error on the Vulkan worker must reach
+    # CodexAstraLocal: A typed allocation error on the Vulkan worker must reach
     # the existing terminal latch, including its post-submission command buffer.
     subprocess.run([sys.executable, str(Path(__file__).with_name("test_shader_worker_recovery.py")),
                     "--output", str(args.output.parent / "shader-worker-recovery")], check=True)

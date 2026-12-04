@@ -14,7 +14,7 @@
 
 namespace Common {
 
-// Non-destructive, opt-in scene measurements. The renderer's
+// CodexAstraLocal: Non-destructive, opt-in scene measurements. The renderer's
 // performance overlay and ordinary capture never own or reset these samples.
 // Guest vblank counts align progress only; the caller must identify the same scene.
 class UberharTuningSample {
@@ -35,7 +35,7 @@ public:
         return instance;
     }
 
-    // Driver identity comes from the actual Vulkan instance,
+    // CodexAstraLocal: Driver identity comes from the actual Vulkan instance,
     // including fallbacks, rather than the Android driver's requested label.
     void SetDriver(std::string identity) {
         std::scoped_lock lock{mutex};
@@ -51,7 +51,7 @@ public:
         observing.store(false, std::memory_order_relaxed);
         result = {};
         result.run_id = id;
-        // The process-local ordinal resets after Android kills
+        // CodexAstraLocal: The process-local ordinal resets after Android kills
         // the app; a monotonic launch stamp distinguishes resumed-session runs.
         result.launch_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -96,7 +96,7 @@ public:
     void Pause() {
         if (!observing.load(std::memory_order_relaxed)) return;
         std::scoped_lock lock{mutex};
-        // Arming from the paused menu starts on resume. A later
+        // CodexAstraLocal: Arming from the paused menu starts on resume. A later
         // pause invalidates this trial; it never inserts idle time into a score.
         if (result.status == Status::Collecting) Invalidate("Paused during measured scene");
     }
@@ -149,7 +149,7 @@ public:
         }
         if (result.frames == result.target_frames) {
             result.mean = static_cast<double>(guest_sum) * 100000.0 / wall_sum;
-            // A speed-limited scene cannot rank throughput.
+            // CodexAstraLocal: A speed-limited scene cannot rank throughput.
             // Preserve its evidence, but don't recommend a setting from a tied cap.
             result.pacing_limited = capped_bins > 0;
             result.status = result.submissions ? Status::Complete : Status::Invalid;
@@ -166,7 +166,7 @@ public:
             std::copy_n(intervals.begin(), copy.frames, sorted.begin());
         }
         if (copy.frames) {
-            // Percentiles are computed only on an explicit UI
+            // CodexAstraLocal: Percentiles are computed only on an explicit UI
             // read, never sorted or allocated on the emulation frame path.
             std::sort(sorted.begin(), sorted.begin() + copy.frames);
             copy.p95_ms = sorted[(copy.frames * 95 - 1) / 100];

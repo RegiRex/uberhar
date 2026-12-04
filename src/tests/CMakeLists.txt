@@ -23,17 +23,17 @@ add_executable(tests
 
 create_target_directory_groups(tests)
 
-# Exercise actual CPU graphics capture/filtering and triangle
+# CodexAstraLocal: Exercise actual CPU graphics capture/filtering and triangle
 # participants only when that backend is built; no independent renderer oracle.
 if (ENABLE_SOFTWARE_RENDERER)
     target_sources(tests PRIVATE video_core/software_renderer.cpp)
 endif()
 
-# Retired compute packet tests no longer add a Vulkan-only test dependency.
+# CodexAstraLocal: Retired compute packet tests no longer add a Vulkan-only test dependency.
 
 target_link_libraries(tests PRIVATE citra_common citra_core video_core audio_core)
 target_link_libraries(tests PRIVATE ${PLATFORM_LIBRARIES} catch2 nihstro-headers Threads::Threads)
-# Producer-capture regressions inspect the real JSON metadata.
+# CodexAstraLocal: Producer-capture regressions inspect the real JSON metadata.
 target_link_libraries(tests PRIVATE json-headers)
 
 add_test(NAME tests COMMAND tests)

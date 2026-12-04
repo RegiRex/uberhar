@@ -1086,7 +1086,7 @@ private:
     bool LoadSharedFont();
     bool LoadLegacySharedFont();
 
-    // Two fixed host-only counters follow this Module's lifetime; they are not
+    // CodexAstraUlt: Two fixed host-only counters follow this Module's lifetime; they are not
     // serialized guest state. Other utility commands and changed buffer sizes remain unbounded logs.
     void LogAppletUtilityCall(u32 command, u32 input_size, u32 output_size,
                               std::size_t actual_input_size);

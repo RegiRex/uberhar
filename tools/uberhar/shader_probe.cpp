@@ -1,7 +1,7 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
 
-// Standalone generator probe. It links the production generator and
+// AstraEH: Standalone generator probe. It links the production generator and
 // replaces only its logging sink, so errors abort rather than disappearing into
 // a log.
 #include <filesystem>
@@ -44,7 +44,7 @@ int main(int argc, char** argv) {
     constexpr std::array<u32, 10> modifiers{0, 1, 2, 3, 4, 5, 8, 9, 12, 13};
     constexpr std::array<u32, 9> color_ops{0, 1, 2, 4, 5, 6, 7, 8, 9};
     constexpr std::array<u32, 7> alpha_ops{0, 1, 2, 4, 5, 8, 9};
-    // Guard the known rounding mismatch so future changes cannot enable
+    // AstraEH: Guard the known rounding mismatch so future changes cannot enable
     // it unnoticed.
     for (bool alpha : {false, true}) {
         auto unsupported = base;
@@ -53,7 +53,7 @@ int main(int argc, char** argv) {
             throw std::runtime_error("AddSigned must stay on the specialized path");
         }
     }
-    // Deterministic random programs make combiner regressions
+    // AstraEH: Deterministic random programs make combiner regressions
     // reproducible.
     for (u32 test = 0; test < 816; ++test) {
         auto config = base;
@@ -70,7 +70,7 @@ int main(int argc, char** argv) {
                             (alpha_ops[random() % alpha_ops.size()] << 16);
             stage.scales_raw = random() % 4 | ((random() % 4) << 16);
         }
-        // Directed coverage: stage-0 Previous redirection and
+        // AstraEH: Directed coverage: stage-0 Previous redirection and
         // passthrough, scale=3 meaning 1, DOT3_RGBA alpha, and all buffer-mask
         // combinations.
         if (test < 16) {
@@ -78,7 +78,7 @@ int main(int argc, char** argv) {
             config.texture.tev_stages[1].ops_raw = 7;
             config.texture.tev_stages[1].scales_raw = (test % 4) << 16;
         }
-        // Repeated references must sample each unit only once per
+        // AstraEH: Repeated references must sample each unit only once per
         // fragment; texture operands discarded by Replace must not be fetched.
         if (test >= 192 && test < 224) {
             for (auto& stage : config.texture.tev_stages) {
@@ -90,7 +90,7 @@ int main(int argc, char** argv) {
                 }
             }
         }
-        // Every active-stage subset, both scale-one encodings and four
+        // AstraEH: Every active-stage subset, both scale-one encodings and four
         // delayed buffer masks exercise holes, zero stages and trailing removal.
         if (test >= 224 && test < 736) {
             const u32 n = test - 224;
@@ -114,7 +114,7 @@ int main(int argc, char** argv) {
                 (plan.buffer_mask & 255U) != buffers[(n >> 6) & 3U])
                 throw std::runtime_error("Prepared TEV plan differs from active stage corpus");
         }
-        // Cross every legal color/alpha modifier pair through all six
+        // AstraEH: Cross every legal color/alpha modifier pair through all six
         // stages, scale encodings, operation arities and stage-0 Previous rules.
         if (test >= 736) {
             const u32 n = test - 736;
@@ -134,12 +134,12 @@ int main(int argc, char** argv) {
         std::ofstream(prefix.string() + ".frag")
             << "#version 450\n"
             << Generator::GLSL::FragmentModule{config, user, profile}.Generate();
-        // Serialize the production 128-byte runtime-state transport.
+        // AstraEH: Serialize the production 128-byte runtime-state transport.
         std::ofstream constants(prefix.string() + ".bin", std::ios::binary);
         const auto state = Generator::GLSL::MakeDynamicTevState(config, profile);
         constants.write(reinterpret_cast<const char*>(&state), sizeof(state));
 #ifdef UBERHAR_STATIC_TEV_TEST
-        // Emit the optional tier from the same original state;
+        // CodexAstraLocal: Emit the optional tier from the same original state;
         // normal probes retain their existing specialized/generic corpus only.
         const auto static_plan = Generator::GLSL::MakeStaticTevPlan(state);
         const auto family = Generator::GLSL::MakeDynamicTevFamilyConfig(config, profile);
@@ -148,7 +148,7 @@ int main(int argc, char** argv) {
             << Generator::GLSL::GenerateStaticTevFragmentShader(family, user, profile, static_plan);
 #endif
 
-        // Keep independent guest-register evidence for fetch expectations.
+        // AstraEH: Keep independent guest-register evidence for fetch expectations.
         // Reading the prepared transport as raw PICA would mask normalization bugs.
         auto effective = config;
         effective.ApplyProfile(profile);
@@ -156,7 +156,7 @@ int main(int argc, char** argv) {
         raw.write(reinterpret_cast<const char*>(effective.texture.tev_stages.data()),
                   sizeof(effective.texture.tev_stages));
     }
-    // Full fragment modules exercise Vulkan bindings and code outside
+    // AstraEH: Full fragment modules exercise Vulkan bindings and code outside
     // TEV too.
     for (u32 test = 0; test < 64; ++test) {
         auto config = base;
@@ -179,7 +179,7 @@ int main(int argc, char** argv) {
             config.proctex.enable.Assign(1);
             config.proctex.lut_width = 128;
         }
-        // Validate the exact canonical family passed to the Vulkan worker.
+        // AstraEH: Validate the exact canonical family passed to the Vulkan worker.
         const auto family = Generator::GLSL::MakeDynamicTevFamilyConfig(config, profile);
         const auto source = Generator::GLSL::FragmentModule{family, user, profile, true}.Generate();
         if (source != Generator::GLSL::FragmentModule{config, user, profile, true}.Generate()) {

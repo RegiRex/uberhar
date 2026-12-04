@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute the production queued VS/GS/optional-FS jobs.
+"""CodexAstraUlt: Execute the production queued VS/GS/optional-FS jobs.
 
 The compiler/device are recording doubles: this checks routing, immutable compiler
 inputs and success/failure publication, not driver memory or shader numerical output.
@@ -11,14 +11,14 @@ from pathlib import Path
 import subprocess
 
 
-# Extract the real queued job and its frozen option preparation;
+# CodexAstraLocal: Extract the real queued job and its frozen option preparation;
 # an older source can therefore fail the same behavioral policy assertions.
 def job(source: str, signature: str, options: bool) -> str:
     start = source.index(signature)
-    # These methods have an unindented outer close. Bound both
+    # CodexAstraLocal: These methods have an unindented outer close. Bound both
     # searches to it so a removed queue cannot silently select another method.
     method_end = source.index("\n}\n", start)
-    # Full optional fragments now share the optional lane.
+    # CodexAstraLocal: Full optional fragments now share the optional lane.
     # Extract either recognized lane so the executable assertions, rather than
     # the extractor, reject a job routed back onto the mandatory worker.
     queues = []
@@ -31,7 +31,7 @@ def job(source: str, signature: str, options: bool) -> str:
     if len(queues) != 1:
         raise ValueError("Expected exactly one recognized shader-worker queue call")
     queue = queues[0]
-    # Scan the actual call parentheses so outer try/catch
+    # CodexAstraLocal: Scan the actual call parentheses so outer try/catch
     # containment and nested completion lambdas cannot alter the extraction.
     opening = source.index("(", queue)
     depth, state, cursor = 0, "code", opening
@@ -59,7 +59,7 @@ def job(source: str, signature: str, options: bool) -> str:
     return preparation + "\n" + source[queue:cursor + 2]
 
 
-# Recording compiler/device doubles defer execution explicitly
+# CodexAstraLocal: Recording compiler/device doubles defer execution explicitly
 # and expose success/failure publication without claiming a real driver result.
 HEADER = r'''
 #include <atomic>
@@ -74,7 +74,7 @@ HEADER = r'''
 #include "video_core/renderer_vulkan/uberhar_compile_budget.h"
 #include "video_core/renderer_vulkan/uberhar_shader_compile_policy.h"
 #include "video_core/shader/generator/profile.h"
-// Use the production value types so queued-job interface changes
+// CodexAstraLocal: Use the production value types so queued-job interface changes
 // cannot remain hidden behind a duplicate profile or integer definition.
 using Pica::Shader::Profile;
 using Vulkan::DisableShaderOptimizer;
@@ -84,7 +84,7 @@ namespace vk {
 enum class ShaderStageFlagBits { eVertex, eFragment, eGeometry };
 using Device = int;
 }
-// Name the tested fields explicitly; profile layout and unrelated
+// CodexAstraLocal: Name the tested fields explicitly; profile layout and unrelated
 // capability additions must not change the cases through aggregate positions.
 Profile MakeProfile(bool disable_optimizer, bool clip_planes, bool use_spirv = false, bool prune = false) {
     Profile profile{};
@@ -94,7 +94,7 @@ Profile MakeProfile(bool disable_optimizer, bool clip_planes, bool use_spirv = f
     profile.vk_prune_tev = prune;
     return profile;
 }
-// Model only the compatibility boundary used by this queued
+// CodexAstraLocal: Model only the compatibility boundary used by this queued
 // policy job; actual register-to-compatibility behavior has separate source tests.
 struct FSConfig {
     bool incompatible{};
@@ -113,7 +113,7 @@ struct Worker {
 struct ExtraFixedGSConfig { bool use_clip_planes{}, separable_shader{}; };
 struct GSConfigEntry { static constexpr int EXPECTED_VERSION = 0; int version{}, gs_config{}; };
 struct ReadyKey { FSConfig fs; Profile profile; };
-// Queue policy tests model disk/device endpoints only; real
+// CodexAstraLocal: Queue policy tests model disk/device endpoints only; real
 // credit, codec and retry ownership have their focused lifecycle fixtures.
 enum class OptionalCompileFailure { Source, Resource, DeviceLost, Unknown };
 struct OptionalCompileError : std::runtime_error {
@@ -128,7 +128,7 @@ struct Entry {
 std::vector<u32> OptionalIdentity(const FSConfig&, const Profile&, const void*) { return {1}; }
 struct CompilerRecord { vk::ShaderStageFlagBits stage; bool disabled; };
 std::vector<CompilerRecord> records;
-// Distinct endpoints expose effective selection and frozen
+// CodexAstraLocal: Distinct endpoints expose effective selection and frozen
 // generator inputs; they cannot both silently model a GLSL frontend invocation.
 struct GeneratorRecord { bool direct, incompatible, requested, pruned; };
 std::vector<GeneratorRecord> generators;
@@ -172,7 +172,7 @@ struct Cache {
     struct Parent {
         Profile profile;
         struct { vk::Device GetDevice() const { return 1; } } instance;
-        // Keep independently observable queues so optional
+        // CodexAstraLocal: Keep independently observable queues so optional
         // fragment work cannot silently fall back onto mandatory compilation.
         Worker shader_workers, optional_worker;
         Worker* ready_vertex_worker{&optional_worker};
@@ -199,12 +199,12 @@ struct Cache {
         auto& shader = output; const vk::Device device = 1; const u64 spirv_id = 7;
 '''
 
-# Exercise all stages, optional/required routes, optimizer values,
+# CodexAstraLocal: Exercise all stages, optional/required routes, optimizer values,
 # compile outcomes and intervening setting changes through the extracted jobs.
 TESTS = r'''
 };
 void Check(bool value, const char* why) { if (!value) throw std::runtime_error(why); }
-// A failed assertion returns its exact diagnostic for the
+// CodexAstraLocal: A failed assertion returns its exact diagnostic for the
 // intended-defect controls, without an abort or an unqualified timeout.
 int main() try {
     unsigned checks = 0;
@@ -230,7 +230,7 @@ int main() try {
                     Check(cache.parent.shader_workers.jobs.size() == (stage == 2 ? 0 : 1) &&
                           cache.parent.optional_worker.jobs.size() == (stage == 2 ? 1 : 0),
                           "Production compiler job used the wrong worker lane");
-                    // A later UI/global/profile change must not alter this job.
+                    // CodexAstraUlt: A later UI/global/profile change must not alter this job.
                     if (change_options) {
                         global_disable_optimizer = !requested;
                         cache.parent.profile = MakeProfile(!requested, false);
@@ -255,7 +255,7 @@ int main() try {
         }
     }
     }
-    // Keep all 48 legacy policy cases above, then independently
+    // CodexAstraLocal: Keep all 48 legacy policy cases above, then independently
     // cross generator request, compatibility, completion and intervening setting
     // mutation. The real queued body must use its owned entry, not live settings.
     for (bool requested_spirv : {false, true}) {
@@ -307,7 +307,7 @@ int main() try {
 '''
 
 
-# Defects change one actual extracted fragment job statement;
+# CodexAstraLocal: Defects change one actual extracted fragment job statement;
 # a stale source anchor must fail rather than produce an ineffective control.
 def replace_once(source: str, before: str, after: str) -> str:
     if source.count(before) != 1:
@@ -315,7 +315,7 @@ def replace_once(source: str, before: str, after: str) -> str:
     return source.replace(before, after, 1)
 
 
-# Preserve compile/runtime diagnostics for the positive fixture
+# CodexAstraLocal: Preserve compile/runtime diagnostics for the positive fixture
 # and each sensitive defect. Only an executed, specifically named assertion is
 # evidence that a defect was caught; compiler errors and timeouts never qualify.
 def execute_fixture(cpp: str, output: Path, expected_failure: str | None) -> None:
@@ -341,7 +341,7 @@ def execute_fixture(cpp: str, output: Path, expected_failure: str | None) -> Non
         print(f"PASS: {output.name}: rejected {expected_failure}")
 
 
-# Compile those production job bodies into the host fixture and
+# CodexAstraLocal: Compile those production job bodies into the host fixture and
 # fail on compiler or assertion errors; generated shader validation is a separate gate.
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -351,12 +351,12 @@ def main() -> None:
                         default=Path("build/uberhar-probe/test-shader-compile-policy"))
     args = parser.parse_args()
     source = args.source.read_text()
-    # Extract each actual queue nesting without fixing its
+    # CodexAstraLocal: Extract each actual queue nesting without fixing its
     # indentation to a particular source revision or exception boundary.
     vertex = job(source, "ShaderDiskCache::UseProgrammableVertexShader(", True)
     geometry = job(source, "ShaderDiskCache::UseFixedGeometryShader(", True)
     fragment = job(source, "ShaderDiskCache::UseReadyFragmentShader(", False)
-    # Retain the original 48 cases plus 16 generator cases, and require actual
+    # CodexAstraLocal: Retain the original 48 cases plus 16 generator cases, and require actual
     # wrong-lane and unoptimized-optional jobs to fail its behavioral assertions.
     variants = [("", fragment, None),
                 ("-wrong-worker", replace_once(fragment,
@@ -366,7 +366,7 @@ def main() -> None:
                     "DisableShaderOptimizer(true, profile.vk_disable_spirv_optimizer != 0)",
                     "DisableShaderOptimizer(false, profile.vk_disable_spirv_optimizer != 0)"),
                  "Production compiler job did not preserve the optional/required policy snapshot")]
-    # A forced legacy GLSL path, missing compatibility check or
+    # CodexAstraLocal: A forced legacy GLSL path, missing compatibility check or
     # late mutable-profile read must fail behavior, never merely compilation.
     guard = 'profile.vk_use_spirv_generator && !fs.UsesSpirvIncompatibleConfig()'
     for suffix, replacement in (
@@ -390,6 +390,6 @@ def main() -> None:
         execute_fixture(cpp, args.output.with_name(args.output.name + suffix), expected_failure)
 
 
-# Keep direct invocation suitable for the existing probe gate.
+# CodexAstraLocal: Keep direct invocation suitable for the existing probe gate.
 if __name__ == "__main__":
     main()

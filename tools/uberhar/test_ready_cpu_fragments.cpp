@@ -53,7 +53,7 @@ void RealSelectionAndTransport() {
     Require(Probe::optional_waits == 0, "selection adds no optional wait");
 
     // Existing ready selections survive an exhausted creation budget.
-    // Exhaust actual renewable credit; cumulative attempts are telemetry.
+    // CodexAstraLocal: Exhaust actual renewable credit; cumulative attempts are telemetry.
     while (p.ready_cpu_bank->SpendExternalWork()) {}
     const auto builds = Probe::pipeline_builds;
     auto retained = DrawCpu(p, info, config);
@@ -161,7 +161,7 @@ void FailuresProfilesAndModes() {
         PipelineCache p; auto info=Info(); auto config=Config();
         p.ready_cpu_bank.reset();
         if(mode==0) p.ready_vertex_worker.reset();
-        // This control disables the CPU-layout tier directly;
+        // CodexAstraLocal: This control disables the CPU-layout tier directly;
         // GPU specialization no longer controls Native CPU fragment eligibility.
         else p.allow_full_cpu_fragments=false;
         for(unsigned n=0;n<20;++n) { DrawCpu(p,info,config); Advance(p); }
@@ -170,7 +170,7 @@ void FailuresProfilesAndModes() {
     }
 }
 
-// Execute actual GPU admission against CPU physical ownership
+// CodexAstraLocal: Execute actual GPU admission against CPU physical ownership
 // and renewable budgets, preserving ready hits and reciprocal pending behavior.
 void SharedLimitsAndAllocation() {
     {
@@ -200,7 +200,7 @@ void SharedLimitsAndAllocation() {
         p.ready_vertex_worker->WaitForRequests();
         auto* ready=p.PrepareReadyGpuVertex(info);
         Require(ready!=nullptr,"GPU control ready hit");
-        // Creation spends renewable credit, not lifetime telemetry.
+        // CodexAstraLocal: Creation spends renewable credit, not lifetime telemetry.
         while (p.ready_cpu_bank->SpendExternalWork()) {}
         Require(p.PrepareReadyGpuVertex(info)==ready,"GPU ready hit survives credit exhaustion");
         auto changed=info;changed.state.blending.color_write_mask=7;
@@ -229,7 +229,7 @@ void SharedLimitsAndAllocation() {
 }
 
 
-// Retain the previous binding/state regression population while
+// CodexAstraLocal: Retain the previous binding/state regression population while
 // respecting adaptive probation; no compatibility shim bypasses admission.
 GraphicsPipeline* WarmPipeline(PipelineCache& p, PipelineInfo& info,const FSConfig& config) {
     auto layout=SoftwareLayout(); PipelineCache::CpuFragmentToken token{};
@@ -255,14 +255,14 @@ void BindTransportAndModes() {
   PipelineCache::CpuFragmentToken token{};
   auto layout = SoftwareLayout();
   auto c = Config();
-  // Exercise only live Native/Custom controls here. The retired
+  // CodexAstraLocal: Exercise only live Native/Custom controls here. The retired
   // Compute/ComboGeneric persisted values are covered by real profile migration.
   for (auto mode : {Settings::UberharTestMode::Native, Settings::UberharTestMode::Custom}) {
     PipelineCache p;
     Settings::values.uberhar_test_mode.value = mode;
     p.allow_specialized_fragments = false;
     p.allow_static_cpu_tev = mode==Settings::UberharTestMode::Native;
-    // Full CPU fragments now belong to Native independently
+    // CodexAstraLocal: Full CPU fragments now belong to Native independently
     // of GPU capabilities; the Custom control still makes no optional demand.
     p.allow_full_cpu_fragments = mode==Settings::UberharTestMode::Native;
     p.Fresh(c);
@@ -295,7 +295,7 @@ void BindTransportAndModes() {
     auto call = [&](unsigned n, bool ready, bool dirty) {
       auto x = Info();
       p.Fresh(c);
-      // Switch the independent CPU tier for the G/S/G sequence.
+      // CodexAstraLocal: Switch the independent CPU tier for the G/S/G sequence.
       p.allow_full_cpu_fragments = ready;
       p.tev_constants = {};
       p.tev_constants.framebuffer = n;
@@ -326,7 +326,7 @@ void BindTransportAndModes() {
     const auto &a = p.scheduler.completed[0];
     const auto &b = p.scheduler.completed[1];
     const auto &z = p.scheduler.completed[2];
-    // Unique modeled handles catch wrong selection even when
+    // CodexAstraLocal: Unique modeled handles catch wrong selection even when
     // counters say specialized.
     Require(a.pipeline == generic->Handle() &&
                 b.pipeline == special->Handle() &&
@@ -355,7 +355,7 @@ void BindTransportAndModes() {
                 p.scheduler.completed[at + 1].pushes == 2 &&
                 p.scheduler.completed[at + 2].pushes == 3,
             "specialization dirty invalidates same generic constants");
-    // Source-level reset is executed, not merely assumed by
+    // CodexAstraLocal: Source-level reset is executed, not merely assumed by
     // Fresh.
     Pica::RegsInternal regs{};
     regs.lighting.disable.Assign(1);
@@ -369,7 +369,7 @@ void BindTransportAndModes() {
         Pica::FramebufferRegs::CompareFunc::GreaterThan);
     p.Fresh(c);
     p.allow_specialized_fragments = true;
-    // Restore the CPU-layout tier before the dynamic-key check.
+    // CodexAstraLocal: Restore the CPU-layout tier before the dynamic-key check.
     p.allow_full_cpu_fragments = true;
     auto *g = p.GetTevFallback(changed, true);
     auto *same = p.PrepareReadyCpuFragment(changed, g, layout, &token);
@@ -415,7 +415,7 @@ void BindTransportAndModes() {
 
 void KeyAndDynamicState() {
   PipelineCache::CpuFragmentToken token{};
-  // Distinguish admitted bank occupancy from successful draw
+  // CodexAstraLocal: Distinguish admitted bank occupancy from successful draw
   // weighting.
   {
     PipelineCache p;
@@ -426,7 +426,7 @@ void KeyAndDynamicState() {
     auto layout = SoftwareLayout();
     WarmPipeline(p, info, unlit);
     WarmPipeline(p, info, lit);
-    // The production report snapshots this same fixed metadata;
+    // CodexAstraLocal: The production report snapshots this same fixed metadata;
     // no test or reporter inspects a destruction-queued unique owner.
     std::array<u64,2> owned_lighting{};
     for(const auto& slot:p.ready_cpu_bank->AllSlots())
@@ -579,7 +579,7 @@ void KeyAndDynamicState() {
   }
 }
 
-// A completed direct full module must feed the existing CPU
+// CodexAstraLocal: A completed direct full module must feed the existing CPU
 // vertex pipeline/transport without an optional wait or GLSL frontend call.
 void DirectFullModuleRouting() {
     PipelineCache p;
@@ -600,7 +600,7 @@ void DirectFullModuleRouting() {
     Require(owner != nullptr, "direct full module admits existing CPU vertex pipeline");
 }
 
-// Exercise real binding and fallback stage selection with ordinary HW
+// CodexAstraLocal: Exercise real binding and fallback stage selection with ordinary HW
 // input. Driver allocation remains a boundary; translated VS/GS must survive without a ready token.
 void OrdinaryHardwareVertexFallback() {
     PipelineCache p;

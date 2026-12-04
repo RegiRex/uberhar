@@ -23,9 +23,13 @@ These rules apply to every contributor and coding agent.
 ## Code
 
 - C++20 for the core, Kotlin for the app. Format with `.clang-format` and ktlint.
-- Comments say what the code does and why, in the present tense. Do not write
-  change history, version numbers or the name of whoever asked for it into comments;
-  that belongs in the commit message.
+- Comments say what the code does and why, in the present tense. Version numbers and
+  change history belong in the commit message.
+- Every comment written by an AI starts with that author's tag, so a later reader can
+  tell who wrote which code: `AstraEH:`, `AstraPro:`, `CodexAstraUlt:`,
+  `CodexAstraUlt-2:` and `CodexAstraLocal:` for the earlier ChatGPT/Codex work, and
+  `FableAi:` for Claude's. Keep existing tags when editing nearby code; never rewrite
+  another author's tag as your own.
 - Delete what you replace: settings, strings, tests and documents included.
 
 ## Tests and builds

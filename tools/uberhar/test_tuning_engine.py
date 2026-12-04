@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile/run the Android-free production tuning engine and host cases."""
+"""CodexAstraLocal: Compile/run the Android-free production tuning engine and host cases."""
 import argparse
 import hashlib
 import json
@@ -27,11 +27,11 @@ def main():
     jar = folder / "tuning-engine.jar"
     env = dict(os.environ, JAVA_HOME=str(Path(args.java).resolve().parent.parent))
     compiler = Path(args.kotlinc).resolve()
-    # IDE-bundled compiler scripts can be readable but non-executable.
+    # CodexAstraLocal: IDE-bundled compiler scripts can be readable but non-executable.
     command = ([str(compiler)] if os.access(compiler, os.X_OK) else ["bash", str(compiler)])
     compile_command = command + [str(SOURCE), str(TEST), "-include-runtime", "-d", str(jar)]
     run_command = [str(Path(args.java).resolve()), "-jar", str(jar)]
-    proof = {"author": "Uberhar", "production_source": str(SOURCE),
+    proof = {"author": "CodexAstraLocal", "production_source": str(SOURCE),
              "source_sha256": hashlib.sha256(SOURCE.read_bytes()).hexdigest(),
              "test_sha256": hashlib.sha256(TEST.read_bytes()).hexdigest(),
              "compile_command": compile_command, "run_command": run_command,

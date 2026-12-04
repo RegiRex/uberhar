@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Require bounded lifetime defects to fail the intended assertions."""
+"""CodexAstraLocal: Require bounded lifetime defects to fail the intended assertions."""
 from pathlib import Path
 import argparse
 import hashlib
@@ -37,8 +37,8 @@ def main():
       ('!entry.key || entry.hash != hash || !(*entry.key == key)', '!entry.key || entry.hash != hash'),
       'distinct-key collision resets probation before failure ledger'),
      ('missing-post-draw-tick','header',
-      ('slot.last_use_tick = std::max(slot.last_use_tick, tick);\n    }\n\n    // Exact-key',
-       '(void)tick;\n    }\n\n    // Exact-key'),
+      ('slot.last_use_tick = std::max(slot.last_use_tick, tick);\n    }\n\n    // CodexAstraLocal: Exact-key',
+       '(void)tick;\n    }\n\n    // CodexAstraLocal: Exact-key'),
       'post-map-flush draw extends use tick'),
      ('accepted-as-completed','header',('known_gpu_tick < slot.last_use_tick','false'),
       'uncompleted draw forbids destruction'),
@@ -91,7 +91,7 @@ def main():
         good=(r.returncode==0) if expected is None else (r.returncode==1 and f'FAILED: {expected}' in r.stderr)
         rows.append({'name':name,'argv':cmd,'expected_assertion':expected,'returncode':r.returncode,'output':r.stdout+r.stderr,'pass':good,
             'files':{p.name:hashlib.sha256(p.read_bytes()).hexdigest()for p in case.iterdir()if p.is_file()}})
-        (out/'report.json').write_text(json.dumps({'author':'Uberhar','scope':'Private policy/actual worker proof; mutations are controls, not device findings.',
+        (out/'report.json').write_text(json.dumps({'author':'CodexAstraLocal','scope':'Private policy/actual worker proof; mutations are controls, not device findings.',
             'baseline':{str(header_path):hashlib.sha256(header.encode()).hexdigest(),str(Path(__file__).with_suffix('.cpp')):hashlib.sha256(fixture.encode()).hexdigest()},'cases':rows},indent=2)+'\n')
         print(name,good,flush=True)
         if not good:raise RuntimeError(f'wrong outcome: {name}: {r.stdout}{r.stderr}')

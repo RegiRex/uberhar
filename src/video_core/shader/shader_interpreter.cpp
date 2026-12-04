@@ -16,7 +16,7 @@
 #include "video_core/pica/shader_unit.h"
 #include "video_core/pica_types.h"
 #include "video_core/shader/shader_interpreter.h"
-#include "video_core/shader/uberhar_interpreter_stack.h" // Allocation-free control stacks.
+#include "video_core/shader/uberhar_interpreter_stack.h" // AstraEH: Allocation-free control stacks.
 
 using nihstro::Instruction;
 using nihstro::OpCode;
@@ -47,7 +47,7 @@ struct LoopStackElement {
 template <bool Debug>
 static void RunInterpreter(const ShaderSetup& setup, ShaderUnit& state,
                            DebugData<Debug>& debug_data, unsigned entry_point) {
-    // Capacities and overflow semantics match the inherited interpreter.
+    // AstraEH: Capacities and overflow semantics match the inherited interpreter.
     InterpreterStack<IfStackElement, 8> if_stack;
     InterpreterStack<CallStackElement, 4> call_stack;
     InterpreterStack<LoopStackElement, 4> loop_stack;

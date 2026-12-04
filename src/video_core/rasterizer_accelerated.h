@@ -30,20 +30,20 @@ public:
     void AddTriangle(const Pica::OutputVertex& v0, const Pica::OutputVertex& v1,
                      const Pica::OutputVertex& v2) override;
 
-    // Reserve a conservative append bound before worker
+    // CodexAstraLocal: Reserve a conservative append bound before worker
     // publication and restore only logical size on a later shader failure.
     void AppendOrderedVertices(Pica::PrimitiveAssembler& assembler,
                                const Pica::OrderedVertexView& vertices) override;
     bool BeginVertexAppend(u32 inputs, std::size_t& checkpoint) override;
     void RollbackVertexAppend(std::size_t checkpoint) noexcept override;
 
-    // Pure complete-list conversion shares the original
+    // CodexAstraLocal: Pure complete-list conversion shares the original
     // quaternion correction and exact HardwareVertex constructor with AddTriangle.
     // Callers preallocate precisely 88 bytes per vertex; no renderer is borrowed.
     static void WriteDeferredTriangles(std::span<const Pica::OutputVertex> vertices,
                                        std::span<u8> destination) noexcept;
 
-    // This sink only packs vertices into its owned batch during
+    // CodexAstraLocal: This sink only packs vertices into its owned batch during
     // AddTriangle; guest framebuffer/cache writes occur after loading joins.
     bool DefersGuestMemoryWritesUntilDraw() const override {
         return true;
@@ -82,7 +82,7 @@ protected:
     /// Retrieve the range and the size of the input vertex
     VertexArrayInfo AnalyzeVertexArray(bool is_indexed, u32 stride_alignment = 1);
 
-    // Ordinary Vulkan CPU output only; the expanded batch stays
+    // CodexAstraLocal: Ordinary Vulkan CPU output only; the expanded batch stays
     // intact for every other consumer. OFF bypasses all keying and scratch work.
     struct CpuOutputUpload {
         u32 bytes;
@@ -103,7 +103,7 @@ protected:
     u64 worker_upload_attempts{};
     u64 worker_upload_owner_samples{}, worker_upload_owner_ns{};
     IndexedCpuOutput indexed_cpu_output;
-    // TEST-ONLY LOG: Bounded counters and one inclusive key/copy
+    // CodexAstraLocal TEST-ONLY LOG: Bounded counters and one inclusive key/copy
     // clock sample per 64 eligible uploads (plus first allocation). Remove after
     // indexed-output ON/OFF qualification; never interpret bytes as GPU timings.
     struct IndexedOutputStats {
@@ -126,7 +126,7 @@ protected:
     Pica::Shader::Generator::VSUniformData vs_data{};
     Pica::Shader::Generator::FSUniformData fs_data{};
     bool vs_data_dirty = true;
-    // Revisited pending CPU-side VS block; not a GPU time/error metric.
+    // AstraPro: Revisited pending CPU-side VS block; not a GPU time/error metric.
     u64 pending_vs_uniform_resyncs = 0;
     bool fs_data_dirty = true;
 };

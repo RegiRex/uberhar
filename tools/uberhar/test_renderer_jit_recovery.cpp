@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Execute the extracted production CallSVC/Run/Step bodies on
+// CodexAstraLocal: Execute the extracted production CallSVC/Run/Step bodies on
 // real generated A32 code. Only the SVC service itself injects a typed failure;
 // no modeled JIT halt substitutes for the actual backend's CheckHalt boundary.
 #include <cstdio>
@@ -22,7 +22,7 @@ static void Require(bool good, const char* message) {
         std::exit(2);
     }
 }
-// Replace the test environment's unrelated assert macro only
+// CodexAstraLocal: Replace the test environment's unrelated assert macro only
 // for the extracted owner preconditions, keeping diagnostics bounded and named.
 #undef ASSERT
 #define ASSERT(condition) Require((condition), "production assertion")
@@ -35,7 +35,7 @@ struct SvcStub {
     std::function<void(u32)> call;
     void CallSVC(u32 value) { call(value); }
 };
-// The driver inserts exact production source plus individually
+// CodexAstraLocal: The driver inserts exact production source plus individually
 // named intended defects here. Assertions/profiling are the only host adapters.
 #include "recovery_actual.inc"
 
@@ -79,7 +79,7 @@ static void Exercise() {
             Require(parent.renderer_failure == failure, "first terminal error ownership");
         }
     }
-    // Success still executes the sentinel; generic C++ errors
+    // CodexAstraLocal: Success still executes the sentinel; generic C++ errors
     // are tested by direct callback invocation, never unwound through JIT code.
     Parent parent;
     Callback env{parent};

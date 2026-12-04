@@ -49,7 +49,7 @@ public:
     DirectRomFSReader(std::unique_ptr<FileUtil::IOFileBase>&& file)
         : is_encrypted(false), file(std::move(file)) {}
 
-    // Restore Plus offset-aware encrypted reads while retaining plaintext readers.
+    // CodexAstraLocal: Restore Plus offset-aware encrypted reads while retaining plaintext readers.
     DirectRomFSReader(std::unique_ptr<FileUtil::IOFileBase>&& file, const std::array<u8, 16>& key,
                       const std::array<u8, 16>& ctr, std::size_t crypto_offset)
         : is_encrypted(true), file(std::move(file)), key(key), ctr(ctr),
@@ -68,7 +68,7 @@ public:
     bool CacheReady(std::size_t file_offset, std::size_t length) override;
 
 private:
-    // Zero defaults preserve older plaintext-reader save states.
+    // CodexAstraLocal: Zero defaults preserve older plaintext-reader save states.
     bool is_encrypted = false;
     std::unique_ptr<FileUtil::IOFileBase> file;
     std::array<u8, 16> key{};
@@ -93,7 +93,7 @@ private:
                                                                  std::size_t length);
 
     template <class Archive>
-    // Version the appended crypto fields; version 0 contains only base and file.
+    // CodexAstraLocal: Version the appended crypto fields; version 0 contains only base and file.
     void serialize(Archive& ar, const unsigned int version) {
         ar& boost::serialization::base_object<RomFSReader>(*this);
         ar & file;
@@ -155,7 +155,7 @@ private:
 
 } // namespace FileSys
 
-// Read the original plaintext-reader schema without consuming unrelated bytes.
+// CodexAstraLocal: Read the original plaintext-reader schema without consuming unrelated bytes.
 BOOST_CLASS_VERSION(FileSys::DirectRomFSReader, 1)
 BOOST_CLASS_EXPORT_KEY(FileSys::DirectRomFSReader)
 BOOST_CLASS_EXPORT_KEY(FileSys::ArticRomFSReader)

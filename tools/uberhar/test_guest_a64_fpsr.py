@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute guest/host FP-status isolation on the actual A64 CPU JIT.
+"""CodexAstraLocal: Execute guest/host FP-status isolation on the actual A64 CPU JIT.
 
 This finite synthetic gate supports the separately scoped no-GS observable vertex
 contract. It does not establish device speed or the correctness of other backends.
@@ -27,7 +27,7 @@ def sha(path):
 
 
 def no_core():
-    # A deliberately broken backend remains a bounded child.
+    # CodexAstraLocal: A deliberately broken backend remains a bounded child.
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 
 
@@ -37,7 +37,7 @@ def replace_once(source, old, new):
 
 
 def check_records(path):
-    # Independently enumerate the entire guest population and
+    # CodexAstraLocal: Independently enumerate the entire guest population and
     # inspect actual VMRS/software status/rounding, rejecting omitted duplicates.
     status = 0x0800009f
     seeds, poisons = (0, 0x08000000, 0x80, 0x08000080, 1, status), (0, status, 0x08000000, 0x80, 0x1c, 3)
@@ -93,26 +93,26 @@ def main():
     shutil.copy2(fixture, out/'fixture.cpp')
     fpsr = repo/'externals/dynarmic/src/dynarmic/backend/arm64/fpsr_manager.cpp'
     original = fpsr.read_text()
-    # Link each complete actual manager override ahead of its
+    # CodexAstraLocal: Link each complete actual manager override ahead of its
     # archive member. The vendored backend stays unchanged; one machine defect is
     # executed per binary against the same guest oracle.
     mutations = {
         'missing_clear': ('code.MSR(oaknut::SystemReg::FPSR, XZR);',
-            'code.NOP(); // Deliberate missing guest collector clear.'),
+            'code.NOP(); // CodexAstraLocal: Deliberate missing guest collector clear.'),
         'missing_spill': ('code.ORR(Wscratch0, Wscratch0, Wscratch1);',
-            'code.NOP(); // Deliberate loss of prior guest status.'),
+            'code.NOP(); // CodexAstraLocal: Deliberate loss of prior guest status.'),
         'inactive_spill': ('    if (!fpsr_loaded)\n        return;',
-            '    // Deliberate inactive collector spill leaks callback status.'),
+            '    // CodexAstraLocal: Deliberate inactive collector spill leaks callback status.'),
     }
     for name, (old, new) in mutations.items():
         (out/(name+'.cpp')).write_text(replace_once(original, old, new))
-    # Use only pinned local dependencies and the same Android ABI
+    # CodexAstraLocal: Use only pinned local dependencies and the same Android ABI
     # as the app. This builds the real A32 frontend/ARM64 backend, not a status mock.
     def quoted(path):
         value = str(path)
         require(not any(c in value for c in ('"', '\n', '\r', ';', '$')), 'unsupported CMake path')
         return '"' + value.replace('\\', '/') + '"'
-    cmake = '''# Generated finite actual backend contract fixture.
+    cmake = '''# CodexAstraLocal: Generated finite actual backend contract fixture.
 cmake_minimum_required(VERSION 3.22)
 project(UberharGuestFpsr LANGUAGES C CXX ASM)
 set(CMAKE_CXX_STANDARD 20)
@@ -131,7 +131,7 @@ set(Boost_NO_SYSTEM_PATHS ON CACHE BOOL "" FORCE)
         cmake += f'target_link_libraries(guest_{name} PRIVATE dynarmic merry::mcl merry::oaknut)\n'
         cmake += f'target_link_options(guest_{name} PRIVATE -static -Wl,--image-base=0x1000000000)\n'
     (out/'CMakeLists.txt').write_text(cmake)
-    proof = dict(author='Uberhar', scope=__doc__, passed=False, commands=[],
+    proof = dict(author='CodexAstraLocal', scope=__doc__, passed=False, commands=[],
         tool_sha256={str(p): sha(p) for p in (compiler, qemu, toolchain)},
         source_sha256={str(p): sha(p) for p in (Path(__file__), fixture, fpsr)},
         private_assets=False, device_operations=False)
@@ -152,7 +152,7 @@ set(Boost_NO_SYSTEM_PATHS ON CACHE BOOL "" FORCE)
         require(run('compile', ['cmake','--build',str(out/'build'),'--target',
             *('guest_'+name for name in ('baseline', *mutations)), '-j'+str(args.jobs)], 600) == 0,
             'backend fixture compilation failed')
-        # Ninja's actual dependency graph binds vendored headers
+        # CodexAstraLocal: Ninja's actual dependency graph binds vendored headers
         # and sources used by this build. Tool hashes bind the separately installed
         # NDK; no copied binary is accepted without its current source identity.
         dep = subprocess.run(['ninja','-C',str(out/'build'),'-t','deps'], capture_output=True, text=True, check=True, timeout=60)
@@ -181,7 +181,7 @@ set(Boost_NO_SYSTEM_PATHS ON CACHE BOOL "" FORCE)
             require((out/(name+'.stderr.log')).read_text() ==
                 f'FAIL immediate post-callback guest FPSCR check={expected_check}\n', 'wrong defect assertion: '+name)
         require(all(sha(Path(p)) == digest for p,digest in proof['source_sha256'].items()), 'source changed during gate')
-        # Qualify typed renderer failure delivery at the real
+        # CodexAstraLocal: Qualify typed renderer failure delivery at the real
         # generated SVC boundary with this already-built backend. Preserve every
         # existing FP-status case and avoid a separate repeated Dynarmic build.
         require(run('renderer-recovery', [sys.executable,

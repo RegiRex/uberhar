@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Test production demand/identity policy independently of GPU drivers.
+// AstraPro: Test production demand/identity policy independently of GPU drivers.
 #include <array>
 #include <cstdio>
 #include <stdexcept>
@@ -19,13 +19,13 @@ int main() {
     DemandGate<Pica::Shader::FSConfig, 4> gate;
     for (u32 i = 1; i <= WarmupDraws; ++i)
         Require(gate.Observe(0x10, a) == (i >= WarmupDraws), "premature demand admission");
-    // Even deliberate equal hashes cannot alias different configs.
+    // AstraPro: Even deliberate equal hashes cannot alias different configs.
     Require(!gate.Observe(0x10, b), "hash collision incorrectly admitted");
     for (u32 i = 2; i <= WarmupDraws; ++i)
         Require(gate.Observe(0x10, b) == (i >= WarmupDraws), "collision reset failed");
     Require(!gate.Observe(0x14, a), "occupied direct-map slot did not reset");
     Require(gate.Replacements() == 2, "replacement accounting");
-    // Counts saturate; a hot key stays admitted across long sessions.
+    // AstraPro: Counts saturate; a hot key stays admitted across long sessions.
     for (u32 i = 2; i <= WarmupDraws; ++i) gate.Observe(0x14, a);
     for (u32 i = 0; i < 1000000; ++i)
         Require(gate.Observe(0x14, a), "hot count wrapped or lost equality");

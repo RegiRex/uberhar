@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version. Refer to license.txt.
-// Exercise the production cache envelope against truncation/corruption
+// AstraEH: Exercise the production cache envelope against truncation/corruption
 // and source/compiler mismatches. Full shader semantics remain a separate CI gate.
 #include <cstdio>
 #include <stdexcept>

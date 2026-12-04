@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gate the four dependency-backed synthetic file-compatibility
+# CodexAstraLocal: Gate the four dependency-backed synthetic file-compatibility
 # fixtures. build_probe.sh separately owns installer security and CIA transaction.
 set -euo pipefail
 
@@ -19,7 +19,7 @@ while [ "$#" -gt 0 ]; do
             shift
             ;;
         --linker)
-            # Local hosts may supply sanitizer runtimes through
+            # CodexAstraLocal: Local hosts may supply sanitizer runtimes through
             # another driver; hosted Linux uses each fixture's ordinary g++ path.
             compat_linker=(--linker "${2:?--linker requires a compiler driver}")
             shift 2
@@ -35,7 +35,7 @@ compat_build="$(cd -- "$compat_build" && pwd)"
 compat_logs="$compat_root/build/uberhar-probe/file-compatibility-gate"
 mkdir -p -- "$compat_logs"
 
-# Require the checkout's gitlink revisions; never fetch moving
+# CodexAstraLocal: Require the checkout's gitlink revisions; never fetch moving
 # dependency heads or silently use unversioned system Crypto++/seekable headers.
 for compat_dep in cryptopp zstd; do
     compat_expected="$(git rev-parse "HEAD:externals/$compat_dep")"
@@ -44,7 +44,7 @@ for compat_dep in cryptopp zstd; do
     printf '%s %s\n' "$compat_dep" "$compat_actual"
 done | tee "$compat_logs/dependency-revisions.log"
 
-# One reusable static Release build serves all four fixtures.
+# CodexAstraLocal: One reusable static Release build serves all four fixtures.
 # Keep dependency compiler output, including warnings, available on gate failure.
 timeout 120s cmake -S externals/cryptopp -B "$compat_build/cryptopp" \
     -DCMAKE_BUILD_TYPE=Release -DCRYPTOPP_BUILD_TESTING=OFF \
@@ -54,7 +54,7 @@ timeout 600s cmake --build "$compat_build/cryptopp" --config Release \
     --target cryptopp --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-2}" \
     2>&1 | tee "$compat_logs/cryptopp-build.log"
 
-# Inline pinned xxhash so the seekable archive never depends on
+# CodexAstraLocal: Inline pinned xxhash so the seekable archive never depends on
 # private ZSTD_XXH symbols hidden by the system libzstd used by the Z3DS fixture.
 compat_zstd="$compat_root/externals/zstd"
 compat_seekable="$compat_zstd/contrib/seekable_format"
@@ -74,7 +74,7 @@ if "$compat_dependencies_only"; then
     exit 0
 fi
 
-# Preserve every default negative control. No console keys or
+# CodexAstraLocal: Preserve every default negative control. No console keys or
 # game content are inputs; each fixture produces its own synthetic data/proof.
 for compat_fixture in romfs_crypto_reader ncch_crypto ncch_install_integrity; do
     timeout 600s python3 "tools/uberhar/test_$compat_fixture.py" \

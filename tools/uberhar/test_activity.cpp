@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Verify phase boundaries, uncertain evidence and concurrent read
+// AstraEH: Verify phase boundaries, uncertain evidence and concurrent read
 // accounting.
 #include "core/uberhar_frame_diagnostics.h"
 #include <cstdio>
@@ -74,7 +74,7 @@ int main() {
           "Phase totals differ from all valid frames or include pause");
     Check(frames.Total().read_requests == 1 && frames.Total().requested_bytes == 16,
           "Read deltas counted more than once");
-    // Longer loading hitches cannot displace retained gameplay evidence.
+    // AstraEH: Longer loading hitches cannot displace retained gameplay evidence.
     Core::UberharFrameDiagnostics retained;
     Reset(4);
     SetManualPhase(2);

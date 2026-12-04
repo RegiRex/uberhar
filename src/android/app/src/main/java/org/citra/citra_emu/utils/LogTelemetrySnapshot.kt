@@ -7,7 +7,7 @@ import java.io.InputStream
 import java.io.IOException
 import java.io.RandomAccessFile
 
-/** A bounded, newline-framed export snapshot. The source remains untouched;
+/** CodexAstraLocal: A bounded, newline-framed export snapshot. The source remains untouched;
  * bytes appended after the chosen endpoint are for the next export, not an endless copy. */
 object LogTelemetrySnapshot {
     private val name = Regex("azahar_log\\.txt\\.frames-[0-9]+-[0-9]+\\.jsonl")

@@ -1,4 +1,4 @@
-// Execute real Vulkan fragment consumers of the source-derived
+// CodexAstraLocal: Execute real Vulkan fragment consumers of the source-derived
 // cached ring. A delayed unsubmitted draw makes old-watch overwrite deterministic
 // without racing GPU execution or depending on driver scheduling speed.
 #include <vulkan/vulkan.h>
@@ -26,7 +26,7 @@ static void Require(bool value, const char* reason) {
     if (!value) throw std::runtime_error(reason);
 }
 static void VkCheck(VkResult value, const char* reason) {
-    // On a device failure/timeout, do not destroy resources
+    // CodexAstraLocal: On a device failure/timeout, do not destroy resources
     // that an unresponsive queue might still own during stack unwinding.
     if (value != VK_SUCCESS) {
         std::cerr << "VULKAN_FAILURE " << reason << ' ' << value << std::endl;
@@ -92,7 +92,7 @@ struct Runtime {
         VkCheck(vkCreateShaderModule(device, &ci, nullptr, &module), "shader module"); return module;
     }
     Runtime(const std::filesystem::path& vertex, const std::filesystem::path& fragment) {
-        // The caller explicitly selects its ICD. Record actual
+        // CodexAstraLocal: The caller explicitly selects its ICD. Record actual
         // device identity; this finite correctness run makes no target-speed claim.
         VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
         app.pApplicationName = "Uberhar cached-buffer lifetime regression"; app.apiVersion = VK_API_VERSION_1_1;
@@ -119,7 +119,7 @@ struct Runtime {
         vkGetDeviceQueue(device, queue_family, 0, &queue);
         VkCommandPoolCreateInfo pci{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO}; pci.queueFamilyIndex = queue_family;
         VkCheck(vkCreateCommandPool(device, &pci, nullptr, &pool), "command pool");
-        // Integer attachment output compares exact distinct
+        // CodexAstraLocal: Integer attachment output compares exact distinct
         // UBO/proctex/LF values, avoiding color conversion or tolerance.
         VkImageCreateInfo ii{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
         ii.imageType = VK_IMAGE_TYPE_2D; ii.format = VK_FORMAT_R32G32B32A32_UINT; ii.extent = {1,1,1};
@@ -207,7 +207,7 @@ struct Runtime {
         vkCmdCopyImageToBuffer(cmd,image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,readback,1,&copy);
         ++rendered;
     }
-    // Buffer views must be released before their referenced
+    // CodexAstraLocal: Buffer views must be released before their referenced
     // ring buffers, including unwinding after an intended pixel mismatch.
     void DestroyViews() {
         for (auto& view : views) {
@@ -237,7 +237,7 @@ public:
     explicit Instance(Runtime& gpu_) : gpu{gpu_} {}
     u64 NonCoherentAtomSize() const { return gpu.properties.limits.nonCoherentAtomSize; }
 };
-// This scheduler seam owns real command buffers and Vulkan
+// CodexAstraLocal: This scheduler seam owns real command buffers and Vulkan
 // fences. It models submit-on-current-wait; production ring methods call it.
 class Scheduler {
 public:
@@ -303,14 +303,14 @@ static void Case(const std::filesystem::path& vs, const std::filesystem::path& f
         auto [fill,fill_offset,wrap] = ring.Map(capacity-16,1); std::memset(fill,0xa5,capacity-16); ring.Commit(capacity-16);
     }
     gpu.Descriptors({ubo.Handle(),proc.Handle(),lf.Handle()});
-    // Created after the rings, this guard closes view ownership
+    // CodexAstraLocal: Created after the rings, this guard closes view ownership
     // first on every successful or deliberately failing test path.
     struct ViewGuard { Runtime& gpu; ~ViewGuard() { gpu.DestroyViews(); } } view_guard{gpu};
     gpu.Draw(scheduler.command,0); raster.MarkCachedShaderBuffersUsed(); scheduler.Wait(1);
     Require(std::memcmp(gpu.pixels,expected.data(),16)==0,"initial GPU payload");
     if (pass_flush) scheduler.Flush();
     gpu.Draw(scheduler.command,1); raster.MarkCachedShaderBuffersUsed();
-    // Draw 1 is deliberately unsubmitted. The candidate's
+    // CodexAstraLocal: Draw 1 is deliberately unsubmitted. The candidate's
     // real wait must render A before this wrap overwrites its range with B.
     auto& ring = *rings[kind]; auto [data,offset,invalidate] = ring.Map(16,16);
     Require(invalidate && offset==0,"actual ring wrapped");

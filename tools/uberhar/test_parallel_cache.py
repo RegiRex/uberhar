@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute production proof-cache invalidation and negative controls."""
+"""CodexAstraLocal: Execute production proof-cache invalidation and negative controls."""
 import argparse
 import hashlib
 import json
@@ -9,7 +9,7 @@ import shlex
 import subprocess
 import tempfile
 
-# Reuse the existing comment/string-aware balanced extractor;
+# CodexAstraLocal: Reuse the existing comment/string-aware balanced extractor;
 # a neighboring PicaCore method is not a stable end boundary for this struct.
 from test_optional_fragment_worker import extract
 
@@ -28,25 +28,25 @@ def main():
              root / 'src/video_core/pica/shader_setup.cpp',
              root / 'src/video_core/pica/uberhar_parallel_vertex.h',
              root / 'tools/uberhar/test_optional_fragment_worker.py',
-             # Track the actual pool/controller constructor
+             # CodexAstraLocal: Track the actual pool/controller constructor
              # reached by the extracted launch setting in both requested modes.
              root / 'src/video_core/pica/uberhar_vertex_parallel_batch.h',
              root / 'src/common/uberhar_parallel_work.h',
              root / 'src/common/uberhar_cpu_work_budget.h']
     def hashes():
         return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
-    proof = {'author': 'Uberhar', 'sources_before': hashes(), 'variants': []}
+    proof = {'author': 'CodexAstraLocal', 'sources_before': hashes(), 'variants': []}
     pica, setup = paths[2].read_text(), paths[3].read_text()
     start = 'struct PicaCore::ParallelVertexState {'
     if pica.count(start) != 1:
         raise RuntimeError('Production cache extraction boundary changed')
-    # Compile exactly the production struct, preserving nested
+    # CodexAstraLocal: Compile exactly the production struct, preserving nested
     # bodies while excluding unrelated diagnostics inserted before the constructor.
     cache = extract(pica, start)
     if not pica[pica.index(start) + len(cache):].lstrip().startswith(';'):
         raise RuntimeError('Production cache struct terminator changed')
     cache = cache.replace(start, 'struct ParallelVertexState {', 1) + ';\n'
-    # Defects must compile and reach the fresh-certificate oracle
+    # CodexAstraLocal: Defects must compile and reach the fresh-certificate oracle
     # or actual restore/safety assertions. Source checks alone are not evidence.
     mutations = [
         ('revision', 'cache', 'if (!current || revision != setup.GetCodeRevision())', 'if (!current)'),
@@ -54,7 +54,7 @@ def main():
         ('booleans', 'cache', 'ParallelVertexBooleanUniforms(setup.uniforms)', '0'),
         ('entry', 'cache', 'const Key key{setup.entry_point,', 'const Key key{0,'),
         ('outputs', 'cache', 'setup.entry_point, output_mask,', 'setup.entry_point, 1,'),
-        # A repeated identical source revision still needs two
+        # CodexAstraLocal: A repeated identical source revision still needs two
         # independent domain keys; omitting this field must corrupt admission.
         ('contract', 'cache', 'ParallelVertexBooleanUniforms(setup.uniforms), contract}',
          'ParallelVertexBooleanUniforms(setup.uniforms), ParallelVertexContract::FullArithmeticReads}'),
@@ -80,7 +80,7 @@ def main():
                 '-Iexternals/nihstro/include', str(paths[1]), str(paths[4]), '-o', str(binary)]
             compiled = subprocess.run(command, cwd=root, capture_output=True, timeout=120)
             (variant / 'compile.log').write_bytes(compiled.stdout + compiled.stderr)
-            # Surface compiler failures in the job log as well
+            # CodexAstraLocal: Surface compiler failures in the job log as well
             # as the retained artifact so a failed gate is directly diagnosable.
             if compiled.returncode:
                 print((compiled.stdout + compiled.stderr).decode(errors='replace'), flush=True)

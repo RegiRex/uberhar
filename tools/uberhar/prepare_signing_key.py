@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restore the pinned release or historical development identity."""
+"""CodexAstraUlt-2: Restore the pinned release or historical development identity."""
 
 import argparse
 import base64
@@ -15,10 +15,10 @@ import sys
 import tempfile
 
 
-# Bound untrusted secret/cache input before invoking Java; this
+# CodexAstraUlt-2: Bound untrusted secret/cache input before invoking Java; this
 # accepts ordinary JKS and PKCS12 development keystores without accepting blobs.
 SECRET_NAME = "UBERHAR_SIGNING_KEYSTORE_B64"
-# Permanent releases have separate durable inputs; never apply
+# CodexAstraUlt-2: Permanent releases have separate durable inputs; never apply
 # their key or password to historical comparison builds that retain the old pin.
 RELEASE_SECRET_NAME = "UBERHAR_RELEASE_KEYSTORE_B64"
 RELEASE_PASSWORD_NAME = "UBERHAR_RELEASE_KEYSTORE_PASSWORD"
@@ -29,11 +29,11 @@ MAX_BASE64_CHARS = 4 * ((MAX_KEYSTORE_BYTES + 2) // 3)
 
 
 class SigningKeyError(Exception):
-    """Deliberately public errors never include keytool output."""
+    """CodexAstraUlt-2: Deliberately public errors never include keytool output."""
 
 
 def read_certificate_pin(path: Path) -> str:
-    # Require exactly one SHA-256 certificate digest, retaining
+    # CodexAstraUlt-2: Require exactly one SHA-256 certificate digest, retaining
     # the existing checked-in identity as the only authority for acceptance.
     try:
         with path.open("rb") as source:
@@ -47,7 +47,7 @@ def read_certificate_pin(path: Path) -> str:
 
 
 def decode_secret(secret: str, secret_name: str = SECRET_NAME) -> bytes:
-    # A supplied secret is authoritative. Reject whitespace,
+    # CodexAstraUlt-2: A supplied secret is authoritative. Reject whitespace,
     # noncanonical padding and oversized input instead of falling back to cache.
     if len(secret) > MAX_BASE64_CHARS:
         raise SigningKeyError(f"{secret_name} exceeds the signing-key size limit.")
@@ -66,14 +66,14 @@ def decode_secret(secret: str, secret_name: str = SECRET_NAME) -> bytes:
 def keytool_output(keytool: str, candidate: Path, operation: str,
                    certificate_request: bytes = b"", *,
                    alias: str = "androiddebugkey", password: str = "android") -> bytes:
-    # Capture both streams and prevent prompts or child access to
+    # CodexAstraUlt-2: Capture both streams and prevent prompts or child access to
     # the encoded secret. Only fixed, public diagnostics may reach workflow logs.
     environment = os.environ.copy()
     for name in (SECRET_NAME, RELEASE_SECRET_NAME, RELEASE_PASSWORD_NAME,
                  KEYTOOL_PASSWORD_NAME):
         environment.pop(name, None)
     command = [keytool, operation]
-    # Password values stay out of process arguments. Only the
+    # CodexAstraUlt-2: Password values stay out of process arguments. Only the
     # key-access operations receive the selected password in their environment.
     if operation != "-printcertreq":
         environment[KEYTOOL_PASSWORD_NAME] = password
@@ -101,9 +101,9 @@ def keytool_output(keytool: str, candidate: Path, operation: str,
 def prepare_signing_key(keystore: Path, certificate_pin: Path, keytool: str,
                         secret: str | None = None, *, release: bool = False,
                         password: str | None = None) -> str:
-    # Never manufacture a new identity after a cache miss. An
+    # CodexAstraUlt-2: Never manufacture a new identity after a cache miss. An
     # undefined GitHub secret arrives as an empty string and permits cache use.
-    # Main releases require durable secret provisioning even if
+    # CodexAstraUlt-2: Main releases require durable secret provisioning even if
     # a runner happens to contain a matching old key. Cache is legacy-only.
     secret_name = RELEASE_SECRET_NAME if release else SECRET_NAME
     alias = "uberharrelease" if release else "androiddebugkey"
@@ -135,7 +135,7 @@ def prepare_signing_key(keystore: Path, certificate_pin: Path, keytool: str,
             raise SigningKeyError("Cached signing keystore is outside the signing-key size limits.")
         source_name = "existing cache"
 
-    # Validate a private snapshot before atomic replacement. A
+    # CodexAstraUlt-2: Validate a private snapshot before atomic replacement. A
     # failed secret/cache check leaves the existing destination bytes untouched;
     # temporary keystores are removed on success and Python exception paths.
     temporary_path = None
@@ -155,7 +155,7 @@ def prepare_signing_key(keystore: Path, certificate_pin: Path, keytool: str,
             raise SigningKeyError(
                 "Signing certificate does not match the approved certificate pin. "
                 "Supply the key matching the selected pinned identity.")
-        # Certificate-only stores pass export. A generated CSR
+        # CodexAstraUlt-2: Certificate-only stores pass export. A generated CSR
         # proves private-key access; parsing it verifies its signature against
         # the certificate's public key and rejects mismatched JKS key entries.
         certificate_request = keytool_output(keytool, temporary_path, "-certreq",
@@ -173,13 +173,13 @@ def prepare_signing_key(keystore: Path, certificate_pin: Path, keytool: str,
 
 
 def main() -> int:
-    # Keep the workflow interface small and never accept secret
+    # CodexAstraUlt-2: Keep the workflow interface small and never accept secret
     # material on the command line, where shell tracing would disclose it.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--keystore", required=True, type=Path)
     parser.add_argument("--certificate-pin", required=True, type=Path)
     parser.add_argument("--keytool", required=True)
-    # This explicit identity selection never infers a release
+    # CodexAstraUlt-2: This explicit identity selection never infers a release
     # from available secret values or falls back to development credentials.
     parser.add_argument("--release", action="store_true",
                         help="Require the permanent release key and password secrets")

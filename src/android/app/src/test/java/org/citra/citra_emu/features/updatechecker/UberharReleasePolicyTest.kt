@@ -15,7 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-// Exercise publication and variant boundaries with GitHub-like
+// CodexAstraUlt-2: Exercise publication and variant boundaries with GitHub-like
 // fixtures, independently of Android UI, live network access or signing secrets.
 class UberharReleasePolicyTest {
     private fun release(

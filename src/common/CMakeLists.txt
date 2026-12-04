@@ -11,7 +11,7 @@ add_library(citra_common STATIC EXCLUDE_FROM_ALL
     archives.h
     assert.h
     atomic_ops.h
-    async_handle.h # Event-driven completion for hybrid pipeline selection.
+    async_handle.h # AstraEH: Event-driven completion for hybrid pipeline selection.
     detached_tasks.cpp
     detached_tasks.h
     bit_field.h
@@ -45,8 +45,8 @@ add_library(citra_common STATIC EXCLUDE_FROM_ALL
     literals.h
     logging/backend.cpp
     logging/backend.h
-    logging/frame_telemetry.h # Compact same-worker interval evidence.
-    logging/uberhar_log_retention.h # Crash-history rotation and bounded flush policy.
+    logging/frame_telemetry.h # CodexAstraLocal: Compact same-worker interval evidence.
+    logging/uberhar_log_retention.h # AstraPro: Crash-history rotation and bounded flush policy.
     logging/filter.cpp
     logging/filter.h
     logging/formatter.h
@@ -100,9 +100,9 @@ add_library(citra_common STATIC EXCLUDE_FROM_ALL
     threadsafe_queue.h
     timer.cpp
     timer.h
-    uberhar_parallel_work.h # Joined, affinity-sized CPU shader workers.
-    uberhar_frame_telemetry.h # Bounded one-second sections and exact extremes.
-    uberhar_cpu_work_budget.h # Shared auxiliary admission and measured pool participation.
+    uberhar_parallel_work.h # CodexAstraLocal: Joined, affinity-sized CPU shader workers.
+    uberhar_frame_telemetry.h # CodexAstraLocal: Bounded one-second sections and exact extremes.
+    uberhar_cpu_work_budget.h # CodexAstraLocal: Shared auxiliary admission and measured pool participation.
     unique_function.h
     vector_math.h
     web_util.cpp

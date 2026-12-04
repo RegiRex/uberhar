@@ -39,7 +39,7 @@ enum class AttribLoadFlags : u32 {
     Float = 1 << 0,
     Sint = 1 << 1,
     Uint = 1 << 2,
-    // Rename inherited ZeroW while retaining its serialized bit.
+    // CodexAstraUlt: Rename inherited ZeroW while retaining its serialized bit.
     // Emulated three-component fetches must restore PICA's missing-component W=1.
     PadWOne = 1 << 3,
 };
@@ -161,7 +161,7 @@ struct ExtraVSConfig {
     u8 sanitize_mul;
     u8 separable_shader;
 
-    // Combo's ready-only GPU path can share a depth attachment
+    // CodexAstraLocal: Combo's ready-only GPU path can share a depth attachment
     // with CPU-JIT draws. Match the JIT's DP4/DPH pairwise additions precisely;
     // DP3 and the default Native/Custom/OpenGL generation remain unchanged.
     u8 precise_jit_dot{};

@@ -1,4 +1,4 @@
-"""Host UI boundaries for the real Testing panel interaction fixture.
+"""CodexAstraLocal: Host UI boundaries for the real Testing panel interaction fixture.
 
 These substitutes expose listeners and enabled/visible state. They do not qualify
 Android widget rendering, RecyclerView layout, native execution, or gameplay.
@@ -33,7 +33,7 @@ interface LifecycleOwner
         "Widgets.kt": '''package android.widget
 import android.content.Context
 import android.view.View
-// Listener callbacks include render-time changes to catch persistence recursion.
+// CodexAstraLocal: Listener callbacks include render-time changes to catch persistence recursion.
 open class PanelWidget(context: Context = Context()) : View(context) {
     var text: CharSequence = ""
     var isCheckable = false
@@ -179,7 +179,7 @@ import org.citra.citra_emu.features.settings.model.TestingSettings
 import org.citra.citra_emu.features.settings.ui.TestingPanelController
 import org.citra.citra_emu.utils.DirectoryInitialization
 
-// Drive all production experiment listeners, sparse saves and launch locks.
+// CodexAstraLocal: Drive all production experiment listeners, sparse saves and launch locks.
 fun checkTestingPanel(folder: File) {
     val directory = File(folder, "panel-controls").apply { mkdirs() }
     DirectoryInitialization.userDirectory = directory.path

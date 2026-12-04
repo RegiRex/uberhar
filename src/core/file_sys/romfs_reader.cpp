@@ -19,7 +19,7 @@ SERIALIZE_EXPORT_IMPL(FileSys::DirectRomFSReader)
 namespace FileSys {
 
 std::size_t DirectRomFSReader::ReadFile(std::size_t offset, std::size_t length, u8* buffer) {
-    // Refuse out-of-range offsets before subtraction and CTR positioning.
+    // CodexAstraLocal: Refuse out-of-range offsets before subtraction and CTR positioning.
     if (offset >= GetSize())
         return 0;
     length = std::min(length, GetSize() - offset);
@@ -32,7 +32,7 @@ std::size_t DirectRomFSReader::ReadFile(std::size_t offset, std::size_t length, 
     // Skip cache if the read is too big
     if (segments.size() == 1 && segments[0].second > cache_line_size) {
         length = file->ReadAtBytes(buffer, length, offset);
-        // Large reads bypass cache but retain the same section-relative CTR.
+        // CodexAstraLocal: Large reads bypass cache but retain the same section-relative CTR.
         if (is_encrypted && length) {
             CryptoPP::CTR_Mode<CryptoPP::AES>::Decryption d(key.data(), key.size(), ctr.data());
             d.Seek(crypto_offset + offset);
@@ -52,7 +52,7 @@ std::size_t DirectRomFSReader::ReadFile(std::size_t offset, std::size_t length, 
         if (!cache_entry.first) {
             // If not found, read from disk and cache the data
             read_size = file->ReadAtBytes(cache_entry.second.data(), read_size, page);
-            // Cache plaintext after decrypting exactly the bytes actually read.
+            // CodexAstraLocal: Cache plaintext after decrypting exactly the bytes actually read.
             if (is_encrypted && read_size) {
                 CryptoPP::CTR_Mode<CryptoPP::AES>::Decryption d(key.data(), key.size(), ctr.data());
                 d.Seek(crypto_offset + page);
@@ -71,7 +71,7 @@ std::size_t DirectRomFSReader::ReadFile(std::size_t offset, std::size_t length, 
         std::memcpy(buffer + read_progress, cache_entry.second.data() + (seg.first - page),
                     copy_amount);
         read_progress += copy_amount;
-        // A short underlying read must not turn stale cache tail bytes into a hit.
+        // CodexAstraLocal: A short underlying read must not turn stale cache tail bytes into a hit.
         // FableAi: The last page of the file is always short; that is not an error and
         // must not throw away the whole cache on every read near the end of the RomFS.
         // Reads are already clamped to GetSize(), so its unread tail is never returned.

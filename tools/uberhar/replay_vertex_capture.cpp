@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Offline evidence only. Reuse production interpreter, input
+// CodexAstraLocal: Offline evidence only. Reuse production interpreter, input
 // transport, output conversion and the exact 64-entry FIFO; never modify device
 // execution or claim this host invocation reproduces Adreno/fragment behavior.
 #include <array>
@@ -23,7 +23,7 @@
 #include "video_core/shader/shader_interpreter.h"
 
 namespace Common::Log {
-// Errors fail this isolated replay process instead of pretending
+// CodexAstraLocal: Errors fail this isolated replay process instead of pretending
 // an unsupported opcode/semantic was reproduced. Ordinary emulator logging is absent.
 void Stop() {}
 void FmtLogMessageImpl(Class, Level level, const char*, unsigned int, const char*,
@@ -39,7 +39,7 @@ using namespace Pica;
 using namespace Pica::Shader::Generator;
 constexpr std::size_t MaxFile = 4 * 1024 * 1024;
 
-// Scalar decoding rejects truncated or out-of-range
+// CodexAstraLocal: Scalar decoding rejects truncated or out-of-range
 // evidence before it can become a loader bound or shader identity.
 void Require(bool condition, const char* message) {
     if (!condition)
@@ -65,7 +65,7 @@ std::string Hash(u64 value) {
 }
 
 u64 HexValue(const Json& value) {
-    // Upper/lowercase are identical protocol values. Parse the
+    // CodexAstraLocal: Upper/lowercase are identical protocol values. Parse the
     // entire fixed-width identity rather than comparing a producer's formatting.
     const auto& text = value.get_ref<const std::string&>();
     Require(text.size() == 16, "identity must have sixteen hex digits");
@@ -75,7 +75,7 @@ u64 HexValue(const Json& value) {
     return result;
 }
 
-// Decode only bounded inline sections. No manifest-controlled
+// CodexAstraLocal: Decode only bounded inline sections. No manifest-controlled
 // filenames, host pointers, struct padding, or absolute guest memory allocations.
 struct Packet {
     std::vector<u8> bytes;
@@ -122,7 +122,7 @@ void WriteFloat(std::ostream& output, float value) {
     output.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
 }
 
-// Emit only 22 defined semantic scalars, excluding OutputVertex
+// CodexAstraLocal: Emit only 22 defined semantic scalars, excluding OutputVertex
 // padding. This is before primitive quaternion correction and rasterization.
 void WriteVertex(std::ostream& output, const OutputVertex& vertex) {
     for (const auto* vector : {&vertex.pos, &vertex.quat, &vertex.color})
@@ -139,7 +139,7 @@ void WriteVertex(std::ostream& output, const OutputVertex& vertex) {
         WriteFloat(output, value.ToFloat32());
 }
 
-// Reconstruct only frozen inline guest state and compact
+// CodexAstraLocal: Reconstruct only frozen inline guest state and compact
 // upload spans; source identities are checked before generated replay.
 struct Replay {
     RegsInternal regs{};
@@ -165,7 +165,7 @@ struct Replay {
             std::array<u32, 4096> words;
             for (u32 index = 0; index < words.size(); ++index)
                 words[index] = Word(raw, index * 4);
-            // Identity uses historical written lengths, not the
+            // CodexAstraLocal: Identity uses historical written lengths, not the
             // last currently nonzero word. Full execution arrays remain intact.
             if (std::string_view{name} == "program")
                 setup.UpdateProgramCode(words, Number(info.at("program_words"), 4096));
@@ -202,7 +202,7 @@ struct Replay {
         extra.use_geometry_shader = flags.at("use_geometry_shader").get<bool>();
         extra.sanitize_mul = flags.at("sanitize_mul").get<bool>();
         extra.separable_shader = flags.at("separable_shader").get<bool>();
-        // Legacy 0.1.25 packets have no arithmetic-policy flag;
+        // CodexAstraLocal: Legacy 0.1.25 packets have no arithmetic-policy flag;
         // preserve their source identity while reconstructing new captures exactly.
         if (flags.contains("precise_jit_dot")) {
             Require(flags.at("precise_jit_dot").is_boolean(), "invalid precise JIT dot flag");
@@ -239,7 +239,7 @@ struct Replay {
                 indices.push_back(minimum + index);
         }
 
-        // Compact copied rows are the only memory source. Rebase
+        // CodexAstraLocal: Compact copied rows are the only memory source. Rebase
         // loader accesses to zero without rebasing the original FIFO/index keys.
         const auto& descriptors = info.at("native_inputs");
         Require(descriptors.size() == 16 && info.at("bindings").size() <= 12,
@@ -287,7 +287,7 @@ struct Replay {
         Require(prepared == NativeVertexInputPlan::Result::Ready, "production native input rejected");
     }
 
-    // The oracle keeps one live unit and original FIFO
+    // CodexAstraLocal: The oracle keeps one live unit and original FIFO
     // order for the draw. Per-miss reset is a separate counterfactual.
     NativeVertexCounts Run(const std::filesystem::path& directory, bool reset_per_miss) {
         Shader::InterpreterEngine engine;
@@ -328,7 +328,7 @@ struct Replay {
         return counts;
     }
 
-    // Regenerate the production source from actual layout
+    // CodexAstraLocal: Regenerate the production source from actual layout
     // flags, refusing nonzero captured identities that no longer match.
     Json Generate(const Packet& packet, const std::filesystem::path& directory) {
         PicaVSConfig config{regs, setup};
@@ -353,7 +353,7 @@ struct Replay {
         std::ofstream shader{directory / "vertex.vert"};
         shader << "#version 430\n" << source;
         Require(shader.good(), "cannot write generated shader");
-        // Apply the real trivial VS to CPU output when comparing
+        // CodexAstraLocal: Apply the real trivial VS to CPU output when comparing
         // clip/viewport transport. Do not duplicate its float rounding in Python.
         std::ofstream native_shader{directory / "native.vert"};
         native_shader << "#version 430\n" << GLSL::GenerateTrivialVertexShader(
@@ -368,7 +368,7 @@ struct Replay {
 };
 } // namespace
 
-// This bounded worker is launched after the strict Python
+// CodexAstraLocal: This bounded worker is launched after the strict Python
 // reader; failures exit the isolated replay without touching the capture.
 int main(int argc, char** argv) {
     try {

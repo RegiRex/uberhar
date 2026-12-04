@@ -35,7 +35,7 @@ class SettingsActivityPresenter(private val activityView: SettingsActivityView) 
     }
 
     fun onResume() {
-        // Title editing never loads/saves global emulated-console identity.
+        // CodexAstraLocal: Title editing never loads/saves global emulated-console identity.
         if (gameId.isEmpty()) SystemSaveGame.load()
     }
 
@@ -103,7 +103,7 @@ class SettingsActivityPresenter(private val activityView: SettingsActivityView) 
             settings.saveSettings(activityView)
             if (!settings.isPerGame) updateAndroidImageVisibility()
         }
-        // Reload once, retaining the running title and its restart-only resources.
+        // CodexAstraLocal: Reload once, retaining the running title and its restart-only resources.
         NativeLibrary.reloadSettings()
         if (finishing) {
             val runningTitle = if (NativeLibrary.isRunning())

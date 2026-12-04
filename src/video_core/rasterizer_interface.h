@@ -6,17 +6,17 @@
 
 #include <atomic>
 #include <functional>
-#include <exception> // Refuse rollback without an admitted append owner.
-#include <memory> // Deferred CPU packets retain their owned results.
-#include <span>   // Stateless, preallocated hardware conversion.
+#include <exception> // CodexAstraLocal: Refuse rollback without an admitted append owner.
+#include <memory> // CodexAstraLocal: Deferred CPU packets retain their owned results.
+#include <span>   // CodexAstraLocal: Stateless, preallocated hardware conversion.
 #include "common/common_types.h"
-#include "video_core/pica/output_vertex.h" // Original immediate attributes.
+#include "video_core/pica/output_vertex.h" // CodexAstraLocal: Original immediate attributes.
 
 namespace Pica {
 struct OutputVertex;
-struct PrimitiveAssembler; // Owner-only typed append state.
-struct OrderedVertexView; // Immediate immutable range, never retained.
-class CpuDrawPacket; // Forward declaration avoids renderer/queue coupling.
+struct PrimitiveAssembler; // CodexAstraLocal: Owner-only typed append state.
+struct OrderedVertexView; // CodexAstraLocal: Immediate immutable range, never retained.
+class CpuDrawPacket; // CodexAstraLocal: Forward declaration avoids renderer/queue coupling.
 }
 
 namespace Pica {
@@ -44,9 +44,9 @@ public:
     virtual void AddTriangle(const Pica::OutputVertex& v0, const Pica::OutputVertex& v1,
                              const Pica::OutputVertex& v2) = 0;
 
-    // Optional reversible CPU append only. Unknown/software
+    // CodexAstraLocal: Optional reversible CPU append only. Unknown/software
     // renderers refuse before dispatch; no GPU or guest-memory effect is allowed.
-    // One virtual dispatch per ordered range. Unknown backends
+    // CodexAstraLocal: One virtual dispatch per ordered range. Unknown backends
     // retain the exact scalar handler; accelerated backends qualify direct packing.
     virtual void AppendOrderedVertices(Pica::PrimitiveAssembler& assembler,
                                        const Pica::OrderedVertexView& vertices);
@@ -54,10 +54,10 @@ public:
     virtual bool BeginVertexAppend(u32, std::size_t&) { return false; }
     virtual void RollbackVertexAppend(std::size_t) noexcept { std::terminate(); }
 
-    // Parallel vertex loading may precede ordered submission.
+    // CodexAstraLocal: Parallel vertex loading may precede ordered submission.
     // Unknown/software sinks can write guest framebuffer RAM in AddTriangle,
     // which may alias later vertex inputs; they must retain serial load/submit.
-    // Opt-in also qualifies ordered bulk assembly: consume all
+    // CodexAstraLocal: Opt-in also qualifies ordered bulk assembly: consume all
     // references synchronously, without observing, reentering or reconfiguring
     // the primitive assembler during AddTriangle.
     virtual bool DefersGuestMemoryWritesUntilDraw() const {
@@ -67,8 +67,8 @@ public:
     /// Draw the current batch of triangles
     virtual void DrawTriangles() = 0;
 
-    // Retired original-input compute entry points have no runtime owner.
-    // Opt-in has no renderer side effects. Unknown backends
+    // CodexAstraLocal: Retired original-input compute entry points have no runtime owner.
+    // CodexAstraLocal: Opt-in has no renderer side effects. Unknown backends
     // retain synchronous rendering. An admitted packet is independently running
     // before DrawDeferredVertices; that call consumes exactly one complete draw.
     using DeferredHardwareWriter = void (*)(std::span<const Pica::OutputVertex>,
@@ -77,7 +77,7 @@ public:
     virtual bool DrawDeferredVertices(const std::shared_ptr<Pica::CpuDrawPacket>&) {
         return false;
     }
-    // Release captured CPU tickets at bounded backpressure;
+    // CodexAstraLocal: Release captured CPU tickets at bounded backpressure;
     // implementations may drain command recording without a new GPU idle wait.
     virtual void DrainDeferredCommands() {}
 
@@ -117,13 +117,13 @@ public:
         return false;
     }
 
-    // Optional ready-only acceleration. False means CPU must draw the
+    // AstraPro: Optional ready-only acceleration. False means CPU must draw the
     // entire batch; implementations must not partially submit it before returning.
     virtual bool AccelerateDrawBatchReady([[maybe_unused]] bool is_indexed) {
         return false;
     }
 
-    // A failed acceleration attempt may have prepared a complete generic
+    // AstraEH: A failed acceleration attempt may have prepared a complete generic
     // pipeline for CPU vertices. Only that explicit route uses batch-local assembly;
     // ordinary software rendering must keep its cross-draw primitive state.
     virtual bool HasPreparedCpuVertexBridge() const {

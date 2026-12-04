@@ -12,7 +12,7 @@
 
 namespace VideoCore {
 
-// TEST-ONLY LOG: Production text adapter for the .57 full-frame
+// CodexAstraLocal TEST-ONLY LOG: Production text adapter for the .57 full-frame
 // workload investigation; remove with the census after work attribution is settled.
 // Keep this adapter as a renderer-lifetime member: stream IDs separate reconstructed
 // renderer dictionaries within a process. PID/process lifetime remain capture keys.
@@ -28,7 +28,7 @@ public:
         const auto stream = Stream();
         const auto& k = d.key;
         LOG_INFO_DIAGNOSTIC(Render_Vulkan,
-            "TEST-ONLY LOG: frame-workload target stream={} slot={} gen={} known={} "
+            "CodexAstraLocal TEST-ONLY LOG frame-workload target stream={} slot={} gen={} known={} "
             "guest_color_addr={} guest_depth_addr={} guest_wh={},{} guest_formats={},{} "
             "host_wh={},{} host_samples={} host_layers={} host_formats={},{} "
             "viewport_xywh={},{},{},{} scissor_xywh={},{},{},{} requested_render_area_xywh={},{},{},{}",
@@ -45,7 +45,7 @@ public:
         const auto stream = Stream();
         const auto& k = d.key;
         LOG_INFO_DIAGNOSTIC(Render_Vulkan,
-            "TEST-ONLY LOG: frame-workload texture stream={} slot={} gen={} known={} "
+            "CodexAstraLocal TEST-ONLY LOG frame-workload texture stream={} slot={} gen={} known={} "
             "unit={} guest_addr={} configured_wh={},{} format={} type={} configured_mips={},{} "
             "min_mag_mip_filters={},{},{} lod_bias_raw={} actual_sampled_mip=unmeasured",
             stream, d.slot, d.generation, k.known, k.unit, k.address, k.width, k.height,
@@ -57,7 +57,7 @@ public:
         const auto stream = Stream();
         const auto& k = d.key;
         LOG_INFO_DIAGNOSTIC(Render_Vulkan,
-            "TEST-ONLY LOG: frame-workload transfer stream={} slot={} gen={} "
+            "CodexAstraLocal TEST-ONLY LOG frame-workload transfer stream={} slot={} gen={} "
             "kind={} known={} source_addr={} destination_addr={} input_wh={},{} output_wh={},{} "
             "input_output_formats={},{} flags={} scale_mode={} bytes_scope=logical_not_bus",
             stream, d.slot, d.generation, static_cast<unsigned>(k.kind), k.known,
@@ -68,7 +68,7 @@ public:
 
     Delivery operator()(const Census::FrameReport& r) const {
         const auto stream = Stream();
-        // At most 56 bin tuples plus seven routes in one fixed
+        // CodexAstraLocal: At most 56 bin tuples plus seven routes in one fixed
         // buffer. Formatting occurs only at the callback boundary, never a draw.
         // Even unexpected future expansion reports truncation explicitly.
         Buffer bins;
@@ -94,7 +94,7 @@ public:
         }
         const auto& q = r.quality;
         LOG_INFO_DIAGNOSTIC(Render_Vulkan,
-            "TEST-ONLY LOG: frame-workload frame stream={} report_sequence={} "
+            "CodexAstraLocal TEST-ONLY LOG frame-workload frame stream={} report_sequence={} "
             "callback_index={} command_lists_total={} command_lists_known={} "
             "game_submissions_total={} game_submissions_known={} partial={} "
             "draws={} submitted_vertices={} indexed_draws={} texture_bindings={} "
@@ -136,7 +136,7 @@ private:
         std::string_view View() const noexcept { return {text.data(), used}; }
     };
     inline static std::atomic<Census::U64> next_stream{1};
-    // Lazy identity means an OFF census never touches even the
+    // CodexAstraLocal: Lazy identity means an OFF census never touches even the
     // launch-time stream counter. Only this owner thread calls the sink.
     Census::U64 Stream() const noexcept {
         if (!stream) stream = next_stream.fetch_add(1, std::memory_order_relaxed);

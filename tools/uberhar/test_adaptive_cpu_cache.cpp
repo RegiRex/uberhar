@@ -1,4 +1,4 @@
-// Exercise the fixed CPU ownership policy with real pipeline keys,
+// CodexAstraLocal: Exercise the fixed CPU ownership policy with real pipeline keys,
 // AsyncHandle and one real ThreadWorker. GPU completion/commands and Vulkan
 // creation/destruction are controlled endpoints, not target-driver execution.
 #include <array>
@@ -59,7 +59,7 @@ Key MakeKey(unsigned id) {
     return key;
 }
 
-// The owner pool deliberately reuses addresses, so a stale
+// CodexAstraLocal: The owner pool deliberately reuses addresses, so a stale
 // pointer-based bind cache cannot hide behind allocator behavior in the ABA test.
 struct Owner : Common::AsyncHandle {
     inline static u64 next_id{}, known_gpu{}, destruction_errors{}, frontend_destroys{};
@@ -338,7 +338,7 @@ void RealWorkerRelease() {
         owner.compiler_using = false;
         return true;
     });
-    // A failed main-thread assertion must release the blocked
+    // CodexAstraLocal: A failed main-thread assertion must release the blocked
     // actual worker before unwinding, so negative controls fail deterministically.
     struct Unblock {
         std::mutex& mutex; std::condition_variable& cv; bool& leave;
@@ -375,7 +375,7 @@ void RealWorkerRelease() {
           "actual worker destruction respects CPU/GPU ownership");
 }
 
-// Lifetime work budgets, failed-key reclamation and title
+// CodexAstraLocal: Lifetime work budgets, failed-key reclamation and title
 // generation reset are separate from successful compilation controls.
 void BudgetsFailuresAndReset() {
     {
@@ -385,7 +385,7 @@ void BudgetsFailuresAndReset() {
         Check(h.bank.stats.retirements==0,"free physical slots do not cause retirement");
         h.other_owned=255;
         h.combined=256;
-        // Lifetime totals no longer spend credits implicitly.
+        // CodexAstraLocal: Lifetime totals no longer spend credits implicitly.
         while (h.bank.SpendExternalWork()) {}
         for (unsigned n=0;n<20;++n) { h.Observe(2,MakeKey(2),16); h.Frame(); }
         Check(h.bank.stats.retirements==0,"exhausted combined work prevents new retirement");
@@ -425,7 +425,7 @@ void BudgetsFailuresAndReset() {
         for(unsigned n=0;n<20;++n) { h.Observe(999,MakeKey(999),16);h.Frame(); }
         Check(h.bank.stats.retirements==retired,"CPU token exhaustion forbids new retirement");
         Check(!h.bank.CanCreate(0,h.combined,false),"no sixty-fifth attempt");
-        // Time, not destruction, permits useful later demand.
+        // CodexAstraLocal: Time, not destruction, permits useful later demand.
         // Exercise a wrapped bounded history after the legacy lifetime boundary.
         h.bank.RefillWork(Vulkan::CompileBudget::NowMs() + 10000);
         for (unsigned n=0;n<8;++n) { h.Observe(999,MakeKey(999),16);h.Frame(); h.queue.Run(); }

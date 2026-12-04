@@ -48,7 +48,7 @@ public:
                             u64 signal_value) = 0;
 
 protected:
-    // Shared submission watermarks outlive all supported renderer commands.
+    // CodexAstraLocal: Shared submission watermarks outlive all supported renderer commands.
     std::atomic<u64> gpu_tick{0};     ///< Current known GPU tick.
     std::atomic<u64> current_tick{1}; ///< Current logical tick.
 };

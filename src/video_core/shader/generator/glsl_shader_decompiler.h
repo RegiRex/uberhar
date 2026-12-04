@@ -15,13 +15,13 @@ using RegGetter = std::function<std::string(u32)>;
 std::string DecompileProgram(const Pica::ProgramCode& program_code,
                              const Pica::SwizzleData& swizzle_data, u32 main_offset,
                              const RegGetter& inputreg_getter, const RegGetter& outputreg_getter,
-                             // The optional policy affects DP4/DPH only.
+                             // CodexAstraLocal: The optional policy affects DP4/DPH only.
                              bool sanitize_mul, bool precise_jit_dot = false,
-                             // The independent compute producer
+                             // CodexAstraLocal: The independent compute producer
                              // additionally uses the retained A64 DP3/RSQ tree;
                              // existing graphics callers retain their source.
                              bool compute_a64_math = false,
-                             // Compute can read the immutable
+                             // CodexAstraLocal: Compute can read the immutable
                              // captured uniform bytes without a private bank.
                              bool compute_uniform_reads = false);
 

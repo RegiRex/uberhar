@@ -1,4 +1,4 @@
-// This synthetic regression executes the unmodified extracted optional
+// CodexAstraLocal: This synthetic regression executes the unmodified extracted optional
 // cache function on the actual ThreadWorker/AsyncHandle; compiler/GPU/log endpoints
 // are controlled. It performs no Vulkan calls, device work, or performance timings.
 #include <atomic>
@@ -34,7 +34,7 @@ using Pica::Shader::UserConfig;
 namespace Probe {
 unsigned checks{};
 std::atomic<unsigned> generate_calls{}, compile_calls{}, module_calls{}, log_calls{};
-// Distinct recording endpoints make generator selection observable.
+// CodexAstraLocal: Distinct recording endpoints make generator selection observable.
 std::atomic<unsigned> glsl_calls{}, spirv_calls{};
 std::atomic<unsigned> shader_births{}, shader_deaths{};
 std::atomic<int> failure{};
@@ -50,7 +50,7 @@ std::optional<Pica::Shader::Generator::GLSL::StaticTevPlan> observed_plan;
 thread_local long fail_allocation_after = -1;
 thread_local unsigned intercepted_allocations{};
 
-// Every assertion runs on the owner thread after synchronization.
+// CodexAstraLocal: Every assertion runs on the owner thread after synchronization.
 void Require(bool condition, const char* message) {
     ++checks;
     if (!condition) throw std::runtime_error(message);
@@ -79,7 +79,7 @@ void Log() {
 }
 }
 
-// A main-thread-only allocation countdown injects genuine
+// CodexAstraLocal: A main-thread-only allocation countdown injects genuine
 // std::bad_alloc into entry/map/UniqueFunction allocation; worker allocations
 // are untouched. This tests optional admission, not general process OOM recovery.
 void* operator new(std::size_t size) {
@@ -96,10 +96,10 @@ void* operator new(std::size_t size) {
 void operator delete(void* pointer) noexcept { std::free(pointer); }
 void operator delete(void* pointer, std::size_t) noexcept { std::free(pointer); }
 
-// Naming is the only platform thread service replaced. Queue,
+// CodexAstraLocal: Naming is the only platform thread service replaced. Queue,
 // jthread dispatch, work accounting, cancellation and draining remain production.
 namespace Common { void SetCurrentThreadName(const char*) {} }
-// Incidental assertion/log linkage from real register config
+// CodexAstraLocal: Incidental assertion/log linkage from real register config
 // construction remains an explicit failure; it is not a second logging backend.
 namespace Common::Log {
 void Stop() {}
@@ -110,7 +110,7 @@ void FmtLogMessageImpl(Class, Level, const char*, unsigned, const char*, fmt::st
 #define LOG_ERROR(...) ::Probe::Log()
 
 namespace Probe {
-// Record the immutable generator inputs before returning a tiny
+// CodexAstraLocal: Record the immutable generator inputs before returning a tiny
 // sentinel source. Independent ABI suites exercise GLSL generation and its
 // compiled SPIR-V, not direct SPIRV::GenerateFragmentShader module/link/pixels.
 void RecordGeneration(const FSConfig& config, const Profile& profile) {
@@ -139,7 +139,7 @@ std::string GenerateFragmentShader(const FSConfig& config, const UserConfig&,
 }
 }
 
-// This is a distinct direct-generator endpoint, not a call to
+// CodexAstraLocal: This is a distinct direct-generator endpoint, not a call to
 // GLSL. Empty/throwing generation must retain the same terminal fallback policy.
 namespace Pica::Shader::Generator::SPIRV {
 std::vector<u32> GenerateFragmentShader(const FSConfig& config, const Profile& profile) {
@@ -152,7 +152,7 @@ std::vector<u32> GenerateFragmentShader(const FSConfig& config, const Profile& p
 
 #ifdef UBERHAR_STATIC_TEV_WORKER
 namespace Pica::Shader::Generator::GLSL {
-// Actual support guards precede a recording generator endpoint;
+// CodexAstraLocal: Actual support guards precede a recording generator endpoint;
 // pixel/depth parity belongs to the separate real-generator execution gate.
 #include "static_support.inc"
 std::string GenerateStaticTevFragmentShader(const FSConfig& family,const UserConfig& user,
@@ -168,13 +168,13 @@ namespace GLSL = Pica::Shader::Generator::GLSL;
 namespace SPIRV = Pica::Shader::Generator::SPIRV;
 class Instance { public: vk::Device GetDevice() const { return {}; } };
 
-// Extract the real Shader completion/failed-state declaration;
+// CodexAstraLocal: Extract the real Shader completion/failed-state declaration;
 // fake nonzero handles are never submitted or destroyed through Vulkan.
 #include "shader.inc"
 Shader::Shader(const Instance&) { ++Probe::shader_births; }
 Shader::~Shader() { ++Probe::shader_deaths; }
 
-// Injection before queue admission complements real allocator
+// CodexAstraLocal: Injection before queue admission complements real allocator
 // failures. All accepted closures run on the real production worker thread.
 struct Queue {
     Common::ThreadWorker worker{1, "optional-fs-test"};
@@ -188,14 +188,14 @@ struct Queue {
     }
     void WaitForRequests() { worker.WaitForRequests(); }
 };
-// The existing real worker is now the shared optional lane;
+// CodexAstraLocal: The existing real worker is now the shared optional lane;
 // keep the original failure controls attached to that same queue instance.
 struct Parent {
     Instance instance; Profile profile{}; Queue shader_workers;
     Queue* ready_vertex_worker=&shader_workers;
     Shader* warming_ready_vertex{};
     bool allow_static_cpu_tev=true;
-    // No pipeline is modeled here; explicit references can
+    // CodexAstraLocal: No pipeline is modeled here; explicit references can
     // still hold a retry owner until the production reuse guard releases it.
     const Shader* referenced_shader{};
     bool OptionalShaderReferenced(const Shader* shader) const { return shader == referenced_shader; }
@@ -203,11 +203,11 @@ struct Parent {
 class ShaderDiskCache {
 public:
     Parent& parent;
-    // Key, owned entry, demand gate, counters and snapshots below
+    // CodexAstraLocal: Key, owned entry, demand gate, counters and snapshots below
     // are extracted exactly from the candidate header, not reimplemented.
 #include "members.inc"
     explicit ShaderDiskCache(Parent& owner) : parent(owner) {}
-    // This worker fixture has no disk backend. Real serialization
+    // CodexAstraLocal: This worker fixture has no disk backend. Real serialization
     // is extracted; separate codec tests cover persistence and warm records.
     bool WarmDemand(u64, bool) const;
     void ReportOptionalFailure(const char*, const char*, unsigned) noexcept;
@@ -223,7 +223,7 @@ public:
 #endif
 };
 
-// Fail at each external optional compilation stage, including
+// CodexAstraLocal: Fail at each external optional compilation stage, including
 // empty/null outputs. No shader compiler or Vulkan driver is invoked here.
 std::vector<u32> CompileGLSL(std::string_view, vk::ShaderStageFlagBits, std::string_view,
                             bool disabled) {
@@ -238,7 +238,7 @@ vk::ShaderModule CompileOptionalSPV(std::span<const u32>, vk::Device) {
     if (Probe::failure == 7) throw std::runtime_error("SPV standard");
     if (Probe::failure == 8) throw 812;
     if (Probe::failure == 4) return {};
-    // Typed endpoints exercise policy classification without
+    // CodexAstraLocal: Typed endpoints exercise policy classification without
     // fabricating real Vulkan resource exhaustion or driver device loss.
     if (Probe::failure == 10) throw OptionalCompileError(OptionalCompileFailure::Resource, "resource");
     if (Probe::failure == 11) throw OptionalCompileError(OptionalCompileFailure::DeviceLost, "device");
@@ -246,7 +246,7 @@ vk::ShaderModule CompileOptionalSPV(std::span<const u32>, vk::Device) {
     if (Probe::failure == 13) throw std::bad_alloc();
     return vk::ShaderModule{reinterpret_cast<VkShaderModule>(std::uintptr_t{0x1234})};
 }
-// Identity preparation stays production code even with disk I/O modeled.
+// CodexAstraLocal: Identity preparation stays production code even with disk I/O modeled.
 #include "identity.inc"
 #include "helpers.inc"
 #ifndef EXTRACTED_FUNCTION
@@ -258,7 +258,7 @@ vk::ShaderModule CompileOptionalSPV(std::span<const u32>, vk::Device) {
 using namespace Vulkan;
 using Probe::Require;
 
-// The fixture drains before owned entries die, and unblocks any
+// CodexAstraLocal: The fixture drains before owned entries die, and unblocks any
 // held generator even on an assertion exception. Process timeout bounds defects.
 struct Fixture {
     Parent parent;
@@ -266,7 +266,7 @@ struct Fixture {
     Fixture() { parent.profile.is_vulkan = true; parent.profile.vk_disable_spirv_optimizer = true; }
     ~Fixture() { Probe::Release(); parent.shader_workers.WaitForRequests(); }
 };
-// Synthetic raw TEV values distinguish exact cache keys without guest code.
+// CodexAstraLocal: Synthetic raw TEV values distinguish exact cache keys without guest code.
 FSConfig Config(unsigned value = 0) {
     Pica::RegsInternal regs{};
     regs.lighting.disable.Assign(1);
@@ -274,18 +274,18 @@ FSConfig Config(unsigned value = 0) {
     result.texture.tev_stages[0].sources_raw = value;
     return result;
 }
-// Repeat only the real admission call; no test-owned warmup policy.
+// CodexAstraLocal: Repeat only the real admission call; no test-owned warmup policy.
 void Demand(Fixture& fixture, const FSConfig& config, unsigned count = 16,
             bool allow_build = true) {
     for (unsigned i = 0; i < count; ++i)
         (void)fixture.cache.UseReadyFragmentShader(config, {}, allow_build);
 }
 
-// A paused real task proves pending lookup is nonblocking and
+// CodexAstraLocal: A paused real task proves pending lookup is nonblocking and
 // queued config/profile are owned snapshots despite producer mutation/rehash.
 void SnapshotAndPending(bool direct = false) {
     Probe::Reset(); Fixture f; auto config = Config(4); const auto original = config;
-    // Hold either generator on the real worker and mutate its
+    // CodexAstraLocal: Hold either generator on the real worker and mutate its
     // producer settings; both must finish from the immutable queued snapshot.
     f.parent.profile.vk_use_spirv_generator = direct;
     const auto profile = f.parent.profile;
@@ -305,7 +305,7 @@ void SnapshotAndPending(bool direct = false) {
     f.cache.ready_fragments.reserve(256);
     config.texture.tev_stages[0].sources_raw ^= 1;
     f.parent.profile.enable_accurate_mul = true;
-    // The queued generator must not follow a later UI/profile change.
+    // CodexAstraLocal: The queued generator must not follow a later UI/profile change.
     f.parent.profile.vk_use_spirv_generator = !direct;
     Probe::Release(); f.parent.shader_workers.WaitForRequests();
     Require(shader->IsDone() && !shader->HasFailed() && shader->Handle(), "successful module published");
@@ -326,7 +326,7 @@ void SnapshotAndPending(bool direct = false) {
     Require(!f.cache.UseReadyFragmentShader(original, custom), "noncacheable user cannot borrow ready owner");
 }
 
-// Exercise the existing public choice and ordinary compatibility
+// CodexAstraLocal: Exercise the existing public choice and ordinary compatibility
 // guard independently, without changing ready admission or testing driver pixels.
 void GeneratorChoice(bool requested, bool incompatible) {
     Probe::Reset(); Fixture f; auto config = Config(80);
@@ -364,10 +364,10 @@ void DirectFailure(unsigned failure) {
             "failed direct module cannot be borrowed");
 }
 
-// Lookup-only must not silently warm demand. Module capacity is
+// CodexAstraLocal: Lookup-only must not silently warm demand. Module capacity is
 // shared and exact:128 retained objects, terminal failures included, no eviction.
 void LookupAndCapacity() {
-    // Renewal must not lower the inherited initial cold/warm
+    // CodexAstraLocal: Renewal must not lower the inherited initial cold/warm
     // full-module envelope. Read the actual extracted production initializer.
     { Fixture f; Require(f.cache.full_module_credit.Credits() == ReadyFragmentPolicy::MaxModules,
                          "full initial credits preserve inherited capacity"); }
@@ -400,7 +400,7 @@ void LookupAndCapacity() {
     Require(f.parent.shader_workers.attempts == attempts, "failed owner must never retry");
 }
 
-// Unknown/compiler/logger exceptions must return through the
+// CodexAstraLocal: Unknown/compiler/logger exceptions must return through the
 // real worker, increment its completion accounting and leave terminal failed entry.
 void Failure(unsigned kind, bool logging_failure) {
     Probe::Reset(); Fixture f; auto config = Config(20);
@@ -408,7 +408,7 @@ void Failure(unsigned kind, bool logging_failure) {
     Demand(f, config); f.parent.shader_workers.WaitForRequests();
     auto* entry = f.cache.ready_fragments.at(config.Hash()).get();
     Require(entry->shader.IsDone() && entry->shader.HasFailed(), "compile failure terminal failed+done");
-    // Prove the selected generator/GLSL/SPV failure seam really ran;
+    // CodexAstraLocal: Prove the selected generator/GLSL/SPV failure seam really ran;
     // a failure in an earlier unrelated endpoint cannot satisfy this case.
     const bool generator_failure = kind == 5 || kind == 6;
     const bool module_stage_reached = kind == 4 || kind == 7 || kind == 8;
@@ -422,12 +422,12 @@ void Failure(unsigned kind, bool logging_failure) {
     Require(f.parent.shader_workers.attempts == attempts &&
             f.cache.ready_fragments.at(config.Hash()).get() == entry,
             "failed owner retained without retry");
-    // Empty output has typed source evidence and the same
+    // CodexAstraLocal: Empty output has typed source evidence and the same
     // bounded error delivery guarantee as unclassified compiler failures.
     Require(Probe::log_calls == 1 && (kind != 3 || f.cache.optional_source_failures == 1),
             "first failure must retain typed or bounded diagnostic evidence");
 }
-// Retry policy must follow typed failure, exact ownership and
+// CodexAstraLocal: Retry policy must follow typed failure, exact ownership and
 // time boundaries. Advance a deadline directly rather than sleeping in this
 // deterministic fixture; compile/queue/publication bodies remain unmodified.
 void TypedFailures() {
@@ -451,7 +451,7 @@ void TypedFailures() {
         Demand(f, config, 1, false);
         Require(f.parent.shader_workers.accepted == 1, "read-only lookup never retries expired failure");
         if (resource) {
-            // An open circuit must refuse before erasing the
+            // CodexAstraLocal: An open circuit must refuse before erasing the
             // failed owner or resetting its bounded retry history.
             f.cache.optional_circuit_until_ms.store(CompileBudget::NowMs() + 30000);
             Demand(f, config, 1);
@@ -474,7 +474,7 @@ void TypedFailures() {
     }
 }
 
-// A rejected queue owns a failed entry but must have no accepted task.
+// CodexAstraLocal: A rejected queue owns a failed entry but must have no accepted task.
 void QueueFailure() {
     Probe::Reset(); Fixture f; auto config = Config(30); f.parent.shader_workers.throw_queue = true;
     Demand(f, config);
@@ -487,7 +487,7 @@ void QueueFailure() {
     Require(f.parent.shader_workers.attempts == 1, "queue failure must not retry");
 }
 
-// Owner allocation failure is contained with bounded negative
+// CodexAstraLocal: Owner allocation failure is contained with bounded negative
 // history; queue allocation publishes terminal failure. No dangling warming
 // pointer or leaked Shader is permitted, and repeated demand must honor backoff.
 void Allocations() {
@@ -500,7 +500,7 @@ void Allocations() {
         try { (void)f.cache.UseReadyFragmentShader(config, {}); }
         catch (const std::bad_alloc&) { escaped = true; }
         Probe::fail_allocation_after = -1;
-        // Every armed case must observe real owner-thread allocation;
+        // CodexAstraLocal: Every armed case must observe real owner-thread allocation;
         // the countdown cannot silently become an unused fault-injection control.
         Require(Probe::intercepted_allocations > 0 &&
                 Probe::intercepted_allocations <= static_cast<unsigned>(countdown + 1),
@@ -526,7 +526,7 @@ void Allocations() {
             "allocator sweep must exercise preowner, queued-allocation and success cases");
 }
 
-// Twelve distinct failing modules prove one shared eight-detail
+// CodexAstraLocal: Twelve distinct failing modules prove one shared eight-detail
 // budget while every failed closure still drains and publishes its terminal state.
 void BoundedLogging() {
     Probe::Reset(); Fixture f; Probe::failure = 2; Probe::logger_throws = true;
@@ -536,7 +536,7 @@ void BoundedLogging() {
             Demand(f, config);
             Require(f.parent.shader_workers.accepted == n,
                     "failure circuit blocks immediate new optional work");
-            // Advance only the circuit deadline to exercise
+            // CodexAstraLocal: Advance only the circuit deadline to exercise
             // all twelve failures without sleeping thirty seconds per case.
             f.cache.optional_circuit_until_ms.store(0);
         }
@@ -552,7 +552,7 @@ void BoundedLogging() {
 #include "static_tev_worker_cases.h"
 #endif
 
-// Select one bounded mutation witness or the fixed complete positive corpus.
+// CodexAstraLocal: Select one bounded mutation witness or the fixed complete positive corpus.
 int main(int argc, char** argv) {
     try {
         const std::string which = argc > 1 ? argv[1] : "all";

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Finite host test of real census and Diagnostic text adapter."""
+"""CodexAstraLocal: Finite host test of real census and Diagnostic text adapter."""
 import argparse
 import hashlib
 import json

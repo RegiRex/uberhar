@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version. Refer to license.txt.
-// Exercise the actual integrated plan through public Prepare/
+// CodexAstraLocal: Exercise the actual integrated plan through public Prepare/
 // Load APIs; source mutations must fail before any production promotion.
 #include <cstdio>
 #include <stdexcept>
@@ -9,7 +9,7 @@
 #include "video_core/pica/uberhar_vertex_output.h"
 #include "common/logging/log.h"
 #include "video_core/pica/uberhar_vertex_input.h"
-// Suppress ordinary production logs in this host fixture, but
+// CodexAstraLocal: Suppress ordinary production logs in this host fixture, but
 // turn error-level messages into test failures so a hidden fallback cannot pass.
 namespace Common::Log {
 void Stop(){}
@@ -20,7 +20,7 @@ void FmtLogMessageImpl(Class,Level level,const char*,unsigned,const char*,fmt::s
 using namespace Pica;
 u32 checks{};
 void Check(bool ok,const char* why){++checks;if(!ok)throw std::runtime_error(why);}
-// Exact extracted production post-FIFO and report bodies use
+// CodexAstraLocal: Exact extracted production post-FIFO and report bodies use
 // deterministic endpoint data; full FIFO/interpreter/JIT behavior has a separate gate.
 struct Accounting {
     u64 native_input_fused_vertices{}, native_input_legacy_vertices{};
@@ -41,7 +41,7 @@ struct Accounting {
     }
     u64 Sum() const {return std::accumulate(native_input_recipe_invocations.begin(),native_input_recipe_invocations.end(),u64{});}
 };
-// Distinct fixed input formats select all four real tags; a
+// CodexAstraLocal: Distinct fixed input formats select all four real tags; a
 // default attribute reaches generic slot zero without inventing a test-only recipe.
 std::array<u8,4096> shape_memory{};
 void Shape(NativeVertexInputPlan& plan,u32 slot,bool allow=true,bool short_map=false) {

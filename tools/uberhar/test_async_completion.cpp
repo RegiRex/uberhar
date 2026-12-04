@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version
-// Exercise the production completion primitive used by Vulkan
+// AstraEH: Exercise the production completion primitive used by Vulkan
 // first-ready draws.
 
 #include <cassert>
@@ -14,7 +14,7 @@
 using namespace std::chrono_literals;
 
 int main() {
-  // A ready alternative must not wait for an unfinished
+  // AstraEH: A ready alternative must not wait for an unfinished
   // specialization.
   {
     Common::AsyncCompletion signal;
@@ -24,7 +24,7 @@ int main() {
     assert(signal.WaitAny(primary, fallback));
   }
 
-  // Completion after waiting begins must wake either path without
+  // AstraEH: Completion after waiting begins must wake either path without
   // spinning.
   for (bool primary_wins : {false, true}) {
     Common::AsyncCompletion signal;
@@ -45,7 +45,7 @@ int main() {
     assert(waiter.get() == primary_wins);
   }
 
-  // Published data must be visible after first-ready selection.
+  // AstraEH: Published data must be visible after first-ready selection.
   // Repetition races notification with predicate evaluation to exercise the
   // lost-wakeup boundary.
   for (int i = 0; i < 1000; ++i) {
@@ -61,7 +61,7 @@ int main() {
     producer.join();
   }
 
-  // The existing single-handle wait still works for shaders and forced
+  // AstraEH: The existing single-handle wait still works for shaders and forced
   // mode.
   {
     Common::AsyncHandle handle;

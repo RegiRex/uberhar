@@ -4,7 +4,7 @@
 #include <string_view>
 
 namespace Vulkan {
-// One immutable compute program writes all admitted rectangle states.
+// AstraEH: One immutable compute program writes all admitted rectangle states.
 // Bounds/color are data; no per-draw shader or pipeline is generated. Each pixel
 // has a single owner, so ordered submissions and barriers need no pixel atomics.
 inline constexpr std::string_view ComputeRectShader = R"glsl(#version 450
@@ -20,7 +20,7 @@ void main() {
     if (any(greaterThanEqual(local, state.rect.zw))) return;
     ivec2 pixel = state.rect.xy + local;
     if (any(lessThan(pixel, ivec2(0))) || any(greaterThanEqual(pixel, imageSize(target_image)))) return;
-    // A single invocation preserves disabled RGBA byte lanes.
+    // CodexAstraLocal: A single invocation preserves disabled RGBA byte lanes.
     // Full masks retain the original direct store and need no destination read.
     uint value = state.color;
     if (state.byte_mask != 0xffffffffu) {

@@ -4,10 +4,10 @@
 
 #pragma once
 
-#include <algorithm> // Bound active-layout hashing to stored arrays.
-#include <chrono>    // Pipeline queue and driver timings.
+#include <algorithm> // AstraEH: Bound active-layout hashing to stored arrays.
+#include <chrono>    // AstraEH: Pipeline queue and driver timings.
 
-#include "common/async_handle.h" // Shared completion signal for first-ready selection.
+#include "common/async_handle.h" // AstraEH: Shared completion signal for first-ready selection.
 #include "common/hash.h"
 #include "common/thread_worker.h"
 #include "video_core/pica/regs_pipeline.h"
@@ -217,7 +217,7 @@ struct StaticPipelineInfo {
 
     [[nodiscard]] u64 OptimizedHash(const Instance& instance) const;
 
-    // Execution identity is separate from transferable register identity.
+    // AstraEH: Execution identity is separate from transferable register identity.
     // Ignore only state Vulkan does not consume; active native state stays distinct.
     [[nodiscard]] u64 ExecutionHash(bool extended_dynamic_state,
                                     const std::array<u64, MAX_SHADER_STAGES>& host_shaders) const {
@@ -246,7 +246,7 @@ struct StaticPipelineInfo {
                 depth.depth_compare_op.Assign(Pica::FramebufferRegs::CompareFunc::Always);
             }
             if (!depth.stencil_test_enable) {
-                // Bits 6 and above describe stencil operations/comparison only.
+                // AstraEH: Bits 6 and above describe stencil operations/comparison only.
                 depth.value &= 0x3FU;
             }
             hash = Common::HashCombine(hash, rasterization.value, depth.value);
@@ -254,7 +254,7 @@ struct StaticPipelineInfo {
         return hash;
     }
 
-    // Hashes select a bucket, not proof of equality. Compare every
+    // AstraPro: Hashes select a bucket, not proof of equality. Compare every
     // consumed field as well, normalizing exactly the inactive fields omitted by
     // ExecutionHash. This guards optional promotion even under a hash collision.
     [[nodiscard]] bool ExecutionEquals(const StaticPipelineInfo& other, bool dynamic) const {
@@ -350,16 +350,16 @@ struct Shader : public Common::AsyncHandle {
         return module;
     }
 
-    // Producer-only selection count avoids scanning optional
+    // CodexAstraLocal: Producer-only selection count avoids scanning optional
     // shader maps on every draw; final/reclamation reporting occurs after drain.
     void RecordOptionalSelection() const { ++optional_selections; }
     u64 OptionalSelections() const { return optional_selections; }
     vk::ShaderModule module;
     vk::Device device;
     std::string program;
-    // Only experimental fallback failures use this state; done publishes
+    // AstraEH: Only experimental fallback failures use this state; done publishes
     // completion so queued jobs can stop safely without treating a null module as ready.
-    // Mandatory and disk-loaded failures now publish here too.
+    // CodexAstraUlt-2: Mandatory and disk-loaded failures now publish here too.
     void MarkFailed() {
         failed.store(true, std::memory_order_release);
         MarkDone();
@@ -367,7 +367,7 @@ struct Shader : public Common::AsyncHandle {
     bool HasFailed() const {
         return failed.load(std::memory_order_acquire);
     }
-    // Disk-loaded modules obey the same success/null distinction.
+    // CodexAstraUlt-2: Disk-loaded modules obey the same success/null distinction.
     void PublishModule() {
         if (module)
             MarkDone();
@@ -380,7 +380,7 @@ private:
     std::atomic_bool failed{};
 };
 
-// Shared Shader objects have identical process-local stage IDs.
+// CodexAstraLocal: Shared Shader objects have identical process-local stage IDs.
 // No address enters disk records. Optional reclamation first retires dependent
 // PSOs and clears pointer-bearing negative records before allocator reuse.
 inline std::array<u64, MAX_SHADER_STAGES> HostShaderIds(
@@ -392,7 +392,7 @@ inline std::array<u64, MAX_SHADER_STAGES> HostShaderIds(
     return ids;
 }
 
-// Atomics allow bounded progress reports while compiler workers remain active.
+// AstraEH: Atomics allow bounded progress reports while compiler workers remain active.
 // Durations are wall time; parallel work overlaps and must not be summed as gameplay stalls.
 struct PipelineBuildStats {
     std::atomic<u64> builds{};
@@ -406,9 +406,9 @@ struct PipelineBuildStats {
 struct PipelineBuildOptions {
     Common::AsyncCompletion* completion{};
     PipelineBuildStats* stats{};
-    // Diagnostic label only; both paths use normal driver optimization.
+    // AstraEH: Diagnostic label only; both paths use normal driver optimization.
     bool is_fallback{};
-    // Optional specialized pipelines also publish failure for CPU
+    // AstraPro: Optional specialized pipelines also publish failure for CPU
     // recovery. Keep this distinct from the fragment-kind diagnostic label.
     bool recoverable_failure{};
     constexpr bool CanRecoverFailure() const {
@@ -424,18 +424,18 @@ public:
                               Common::ThreadWorker* worker, PipelineBuildOptions options = {});
     ~GraphicsPipeline();
 
-    // Hybrid draws must not enter driver cache probes on the rendering thread.
+    // AstraEH: Hybrid draws must not enter driver cache probes on the rendering thread.
     bool TryBuild(bool wait_built, bool background_only = false);
 
     bool Build(bool fail_on_compile_required = false);
 
-    // Nonblocking snapshots used to identify the dependency at a slow wait's start.
+    // AstraEH: Nonblocking snapshots used to identify the dependency at a slow wait's start.
     [[nodiscard]] u32 PendingShaderMask() const noexcept;
     [[nodiscard]] u32 BuildPhase() const noexcept {
         return build_phase.load(std::memory_order::relaxed);
     }
     [[nodiscard]] u64 Key() const noexcept;
-    // Immutable stage presence for diagnostic classification only.
+    // AstraPro: Immutable stage presence for diagnostic classification only.
     // Bits follow the existing array order: vertex, fragment, geometry.
     [[nodiscard]] u32 ShaderStageMask() const noexcept {
         u32 mask = 0;
@@ -443,10 +443,10 @@ public:
             mask |= static_cast<u32>(stages[i] != nullptr) << i;
         return mask;
     }
-    // Collision-safe optional-promotion validation, excluding live descriptors/uniforms.
+    // AstraPro: Collision-safe optional-promotion validation, excluding live descriptors/uniforms.
     [[nodiscard]] bool MatchesExecution(const PipelineInfo& candidate,
                                         const std::array<u64, MAX_SHADER_STAGES>& shaders) const;
-    // Failed fallback completion releases waiters but is never bindable.
+    // AstraEH: Failed fallback completion releases waiters but is never bindable.
     void MarkFailed() {
         failed.store(true, std::memory_order_release);
         build_phase.store(4, std::memory_order_relaxed);
@@ -456,7 +456,7 @@ public:
         return failed.load(std::memory_order_acquire);
     }
 
-    // Optional retirement reads immutable dependency identities
+    // CodexAstraLocal: Optional retirement reads immutable dependency identities
     // only after command drain, and waits for compiler epilogue plus GPU use.
     const StaticPipelineInfo& ExecutionState() const { return info.state; }
     auto ExecutionShaders() const { return HostShaderIds(stages); }
@@ -470,7 +470,7 @@ public:
     u64 OptionalLastRequest() const { return optional_last_requested; }
     u64 OptionalLastTick() const { return optional_last_tick; }
 
-    // Track whether speculative compilation ever served a draw. Atomics
+    // AstraEH: Track whether speculative compilation ever served a draw. Atomics
     // permit progress snapshots while the command/compiler workers are active.
     void RecordFallbackUse() noexcept {
         fallback_uses.fetch_add(1, std::memory_order::relaxed);
@@ -487,10 +487,10 @@ public:
     }
 
 private:
-    // Producer-owned use stamps; worker release is atomic.
+    // CodexAstraLocal: Producer-owned use stamps; worker release is atomic.
     u64 optional_last_requested{}, optional_last_tick{};
     std::atomic_bool optional_released{};
-    // Keep throwing Vulkan work behind completion publication.
+    // CodexAstraUlt-2: Keep throwing Vulkan work behind completion publication.
     bool BuildImpl(bool fail_on_compile_required);
     const Instance& instance;
     RenderManager& renderpass_cache;
@@ -503,7 +503,7 @@ private:
     PipelineInfo info;
     std::array<Shader*, 3> stages;
     bool is_pending{};
-    // Phase 0=queued/not started, 1=shader dependencies, 2=driver, 3=complete, 4=failed.
+    // AstraEH: Phase 0=queued/not started, 1=shader dependencies, 2=driver, 3=complete, 4=failed.
     const PipelineBuildOptions build_options;
     std::atomic<u32> build_phase{};
     std::atomic<u64> fallback_uses{};

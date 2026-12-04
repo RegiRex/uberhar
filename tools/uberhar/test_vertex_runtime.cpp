@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version. Refer to license.txt.
-// Compare replacement policy with the inherited linear FIFO and control
+// AstraEH: Compare replacement policy with the inherited linear FIFO and control
 // stacks with boost, including repeated eviction, collisions and overflow/pop/reuse.
 #include <cstdio>
 #include <random>

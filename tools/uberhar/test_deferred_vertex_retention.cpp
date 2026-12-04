@@ -1,4 +1,4 @@
-// Compare retained no-target batches against the original
+// CodexAstraLocal: Compare retained no-target batches against the original
 // AddTriangle/Draw return path. Vulkan targets and actual draws are recording
 // endpoints; conversion, preflight and no-target branch bodies are source extracts.
 #include <array>
@@ -19,7 +19,7 @@
 #include "video_core/renderer_vulkan/uberhar_compute_rect.h"
 #include "video_core/shader_recovery_error.h"
 
-// Fail unexpected assertions/logs without normal emulator log
+// CodexAstraLocal: Fail unexpected assertions/logs without normal emulator log
 // output. The actual arithmetic helpers and recovery-error type remain included.
 namespace Common::Log {
 void Stop() {}
@@ -43,7 +43,7 @@ public:
 #include "hardware-functions.inc"
 }
 
-// Only packet storage/publication is an adapter. The actual
+// CodexAstraLocal: Only packet storage/publication is an adapter. The actual
 // Wait/HardwareBytes methods execute so unpublished/failed work cannot become an
 // empty successful retained batch. This does not execute the real CPU executor.
 namespace Pica {
@@ -66,7 +66,7 @@ public:
 }
 
 namespace Vulkan {
-// The actual preflight reads these modeled capability endpoints
+// CodexAstraLocal: The actual preflight reads these modeled capability endpoints
 // but the compute raw/effective state helpers and register types are production.
 struct Framebuffer { bool present{}; bool Handle() const { return present; } };
 struct FramebufferHelper { mutable u32 canceled{}; void CancelInvalidation() const { ++canceled; } };
@@ -115,7 +115,7 @@ public:
         Framebuffer f{target}; const auto* framebuffer=&f;
         FramebufferHelper fb_helper;
 #include "candidate-no-target.inc"
-        // A target records the exact final draw payload. Actual
+        // CodexAstraLocal: A target records the exact final draw payload. Actual
         // Vulkan Map/bind/draw order is a separate source-derived control.
         if(deferred) {
             const auto bytes=deferred->HardwareBytes();
@@ -127,7 +127,7 @@ public:
 #include "preflight.inc"
 }
 
-// Distinct values in all 88 consumed bytes make omission,
+// CodexAstraLocal: Distinct values in all 88 consumed bytes make omission,
 // ordering and quaternion changes observable. Raw f24 wrapper storage includes
 // signed zero, finite cancellation, subnormal, infinity and quiet-NaN witnesses.
 std::vector<Pica::OutputVertex> Vertices(u32 n,u32 seed,u32 pattern) {
@@ -157,7 +157,7 @@ void EqualDraws(const Vulkan::RasterizerVulkan& a,const Vulkan::RasterizerVulkan
     for(std::size_t i=0;i<a.draws.size();++i) EqualBytes(a.draws[i],b.draws[i],"complete ordered 88B draw equality");
 }
 
-// The oracle appends every triangle through original AddTriangle
+// CodexAstraLocal: The oracle appends every triangle through original AddTriangle
 // and invokes the unchanged no-target return. Candidate admission must stop once
 // retained bytes exist; later ordinary work concatenates before the one valid draw.
 void Sequence(u32 first,u32 later,u32 missing,u32 pattern) {
@@ -185,7 +185,7 @@ void Sequence(u32 first,u32 later,u32 missing,u32 pattern) {
     Need(original.vertex_batch.empty() && candidate.vertex_batch.empty(),"target consumes full retained batch");
     Need(original.shader_batches==candidate.shader_batches && candidate.packet_conversions==1,
          "same shading batch count, no retry after publication");
-    // Once the retained batch is consumed, a later independent
+    // CodexAstraLocal: Once the retained batch is consumed, a later independent
     // packet can be admitted again without duplicating the earlier prefix.
     const auto c=Vertices(3,31,(pattern+3)%6);
     original.Append(c);const auto next=candidate.Packet(c);
@@ -213,7 +213,7 @@ int main()try {
     caught=false;
     try{raster.Candidate(false,packet);}catch(const VideoCore::ShaderRecoveryError&){caught=true;}
     Need(caught && raster.vertex_batch.empty() && raster.draws.empty(),"failed is terminal before retention");
-    // Check actual state-helper rejection, not only a raw mask
+    // CodexAstraLocal: Check actual state-helper rejection, not only a raw mask
     // stub. Output-dependent blend-only admission must remain synchronous.
     const auto effective=Vulkan::PrepareComputeRectState(raster.regs,
         std::span<const VideoCore::RasterizerAccelerated::HardwareVertex>{raster.vertex_batch},true);
@@ -222,7 +222,7 @@ int main()try {
     Need(!raster.PrepareDeferredVertices(6),"expandable or zero raw state remains synchronous");
     raster.compute_rect=false;
     Need(raster.PrepareDeferredVertices(6),"no compute decision needs output");
-    // Deferred admission now covers supported graphics modes only.
+    // CodexAstraLocal: Deferred admission now covers supported graphics modes only.
     raster.scheduler.enabled=false;Need(!raster.PrepareDeferredVertices(6),"no worker refusal");raster.scheduler.enabled=true;
     raster.stream_buffer.enabled=false;Need(!raster.PrepareDeferredVertices(6),"noncoherent stream refusal");raster.stream_buffer.enabled=true;
     raster.vertex_capture=true;Need(!raster.PrepareDeferredVertices(6),"capture refusal");raster.vertex_capture=false;

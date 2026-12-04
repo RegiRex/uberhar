@@ -7,7 +7,7 @@ import org.citra.citra_emu.features.settings.utils.SettingsFile
 import org.citra.citra_emu.NativeLibrary
 import org.citra.citra_emu.R
 
-// One catalog keeps quick labels, persisted keys and default values
+// CodexAstraLocal: One catalog keeps quick labels, persisted keys and default values
 // aligned. Backend owners implement each setting; no placeholder control is listed.
 enum class TestingExperiment(val setting: BooleanSetting, val title: Int, val description: Int) {
     UBERHAR_CHANGED_STATE_ONLY(BooleanSetting.UBERHAR_CHANGED_STATE_ONLY, R.string.uberhar_changed_state_only, R.string.uberhar_changed_state_only_description),
@@ -33,14 +33,14 @@ enum class TestingExperiment(val setting: BooleanSetting, val title: Int, val de
     val defaultValue get() = setting.defaultValue
 }
 
-// Testing is a sparse layer in each scope; ordinary title choices
+// CodexAstraLocal: Testing is a sparse layer in each scope; ordinary title choices
 // outrank global defaults and only explicitly selected title Testing keys supersede them.
 object TestingSettings {
     val available get() = NativeLibrary.isAlphaTestingAvailable()
     var enabled = false
     private var mode = UberharTestMode.CUSTOM
     private var cpuVertices = false
-    // Custom has no matching Testing chip; never relabel it as Native.
+    // CodexAstraLocal: Custom has no matching Testing chip; never relabel it as Native.
     var preset = -1
         set(value) {
             field = value
@@ -79,15 +79,15 @@ object TestingSettings {
             TestingExperiment.entries.associateWith { it.defaultValue }.toMutableMap()
     )
 
-    // Raw reads must not reload shared setting enums and discard unsaved UI edits.
+    // CodexAstraLocal: Raw reads must not reload shared setting enums and discard unsaved UI edits.
     private fun resolve(titleId: String?, settings: Settings? = null): Choices {
-        // Retire legacy quick keys before either ordinary layer is read.
+        // CodexAstraLocal: Retire legacy quick keys before either ordinary layer is read.
         if (available) SettingsFile.migrateRetiredTestingSettings(titleId)
         val global = SettingsFile.readRawSettingsFile()["Renderer"]?.toMutableMap() ?: mutableMapOf()
         val title = titleId?.let {
             SettingsFile.readRawSettingsFile(it)["Renderer"]?.toMutableMap()
         } ?: mutableMapOf()
-        // Ordinary settings constraints include draft mode/CPU/backend edits.
+        // CodexAstraLocal: Ordinary settings constraints include draft mode/CPU/backend edits.
         // Per-title reset removes the working override rather than reviving its saved disk value.
         if (settings != null) {
             for (setting in listOf(IntSetting.UBERHAR_TEST_MODE, IntSetting.GRAPHICS_API,
@@ -107,7 +107,7 @@ object TestingSettings {
             values["uberhar_cpu_vertex_only"]?.let {
                 result.cpuVertices = boolean(it, result.cpuVertices)
             }
-            // An explicit title backend defeats an inherited profile, while an
+            // CodexAstraLocal: An explicit title backend defeats an inherited profile, while an
             // explicit title mode remains the owner's later profile selection, matching native.
             if (isTitle && "uberhar_test_mode" !in values &&
                 values["graphics_api"]?.toIntOrNull() in 0..1) result.mode = UberharTestMode.CUSTOM
@@ -165,7 +165,7 @@ object TestingSettings {
     }
 
     fun save(editedKey: String): Boolean {
-        // A single edit must not pin inherited values, including the master switch.
+        // CodexAstraLocal: A single edit must not pin inherited values, including the master switch.
         if (!available || editedKey !in keys) return false
         val value: Any = when (editedKey) {
             "enabled" -> enabled
@@ -187,13 +187,13 @@ object TestingSettings {
 
     fun setExperiment(choice: TestingExperiment, value: Boolean) { experiments[choice] = value }
     fun experiment(choice: TestingExperiment): Boolean = experiments.getValue(choice)
-    // Running-title controls display the launch-owned native value,
+    // CodexAstraLocal: Running-title controls display the launch-owned native value,
     // while global Options and other titles keep their own saved scope.
     fun effectiveExperiment(choice: TestingExperiment): Boolean = if (showsRunningTitle()) {
         NativeLibrary.getEffectiveTestingBoolean(choice.key)
     } else experiment(choice)
 
-    // Only an explicit editor for the running title displays its launch snapshot.
+    // CodexAstraLocal: Only an explicit editor for the running title displays its launch snapshot.
     private fun showsRunningTitle() = gameId != null && NativeLibrary.isRunning() &&
         gameId == SettingsFile.normalizeGameId("%016X".format(NativeLibrary.getRunningTitleId()))
 
@@ -213,7 +213,7 @@ object TestingSettings {
         if (!available) return false
         if (gameId == null) return true
         val file = SettingsFile.readTestingFile()
-        // Remove only owned title keys; unrelated and retirement metadata survives.
+        // CodexAstraLocal: Remove only owned title keys; unrelated and retirement metadata survives.
         keys.forEach { file[section]?.remove(it) }
         val saved = SettingsFile.saveTestingFile(file)
         if (saved) load()

@@ -9,7 +9,7 @@
 #include <vector>
 #include "video_core/renderer_vulkan/vk_memory_diagnostics.h"
 
-// Exercise the production event counters under simultaneous ownership
+// CodexAstraUlt: Exercise the production event counters under simultaneous ownership
 // changes and snapshots. No fake GPU allocation result is treated as driver evidence.
 void Check(bool condition, const char* message) {
     if (!condition)
@@ -56,7 +56,7 @@ int main() {
               snapshot.frees == snapshot.allocations && snapshot.peak == workers * 4096,
           "Balanced ownership did not return to zero with retained event history");
 
-    // Object capacities count each successful batch once, while a new
+    // CodexAstraUlt: Object capacities count each successful batch once, while a new
     // renderer counter starts empty instead of inheriting a previous renderer's peak.
     Vulkan::MemoryDiagnosticCounter capacity;
     capacity.Allocate(64);
@@ -69,7 +69,7 @@ int main() {
     Check(next_generation.Read().peak == 0 && next_generation.Read().allocations == 0,
           "A new counter inherited a previous generation");
 
-    // VMA wrappers contain estimates named usage/budget. Deliberately
+    // CodexAstraUlt: VMA wrappers contain estimates named usage/budget. Deliberately
     // misleading values must not affect actual explicit block/suballocation totals.
     struct Heap {
         struct Statistics { unsigned blockCount, allocationCount; u64 blockBytes, allocationBytes; } statistics;

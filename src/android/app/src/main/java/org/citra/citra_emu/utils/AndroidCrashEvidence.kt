@@ -9,7 +9,7 @@ import android.os.Build
 import java.io.File
 import org.citra.citra_emu.BuildConfig
 
-// Best-effort, one-shot post-crash recovery. No monitor, SDK, new permission or
+// AstraEH: Best-effort, one-shot post-crash recovery. No monitor, SDK, new permission or
 // gameplay dependency. Android owns crash-time collection; Uberhar saves it on restart.
 object AndroidCrashEvidence {
     fun collect(context: Context, root: File) {
@@ -26,7 +26,7 @@ object AndroidCrashEvidence {
             )
         }
         val store = AndroidCrashReportStore(root)
-        // At most eight OS records examined and two new incident traces read per launch.
+        // AstraEH: At most eight OS records examined and two new incident traces read per launch.
         // Untagged exits cannot be attributed to an exact Uberhar build, so leave them alone.
         var captured = 0
         for (info in manager.getHistoricalProcessExitReasons(null, 0, 8)) {

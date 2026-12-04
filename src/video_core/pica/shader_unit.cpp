@@ -36,7 +36,7 @@ void GeometryEmitter::Emit(std::span<Common::Vec4<f24>, 16> output_regs) {
         buffer[emit_state.vertex_id][output_index++] = output_regs[reg];
     }
 
-    // TEST-ONLY LOG: Observe only the slot written by THIS
+    // CodexAstraLocal TEST-ONLY LOG: Observe only the slot written by THIS
     // EMIT, including non-publishing emits. Publishing all three slots later
     // can otherwise attribute an earlier invocation's vertex to this shader.
     // Observation must not throw through generated shader frames. Remove with
@@ -53,7 +53,7 @@ void GeometryEmitter::Emit(std::span<Common::Vec4<f24>, 16> output_regs) {
             handlers->winding_setter();
         }
         for (std::size_t i = 0; i < buffer.size(); ++i) {
-            // TEST-ONLY LOG: A pending source candidate becomes
+            // CodexAstraLocal TEST-ONLY LOG: A pending source candidate becomes
             // relevant only if this slot survives to actual publication.
             if (handlers->emit_observer) {
                 try {

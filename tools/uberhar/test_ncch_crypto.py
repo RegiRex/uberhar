@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute actual NCCH/CIA crypto boundaries with generated synthetic data."""
+"""CodexAstraLocal: Execute actual NCCH/CIA crypto boundaries with generated synthetic data."""
 import argparse
 import hashlib
 import json
@@ -27,7 +27,7 @@ def main():
     repo = args.source_root.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix="run-", dir=args.output.resolve()))
-    proof = {"author": "Uberhar", "status": "INCOMPLETE", "inputs": {}, "variants": []}
+    proof = {"author": "CodexAstraLocal", "status": "INCOMPLETE", "inputs": {}, "variants": []}
 
     def read(relative):
         data = (repo / relative).read_bytes()
@@ -63,7 +63,7 @@ def main():
         load = definition(source, "Loader::ResultStatus NCCHContainer::Load()")
         start = load.index("        bool failed_to_decrypt = false;")
         end = load.index("        if (ncch_header.content_size", start)
-        # Execute the complete key/counter setup and the later
+        # CodexAstraLocal: Execute the complete key/counter setup and the later
         # no-exheader rejection. Exheader tolerance and filesystem loading remain
         # outside this bounded fixture, rather than being imitated by stubs.
         setup = ("Loader::ResultStatus NCCHContainer::SetupCrypto() {\n" + load[start:end] +

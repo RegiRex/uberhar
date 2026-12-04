@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute Android's actual four setting layers against real INIReader."""
+"""CodexAstraLocal: Execute Android's actual four setting layers against real INIReader."""
 import argparse
 import re
 from pathlib import Path
@@ -8,15 +8,15 @@ import tempfile
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--inih-root', type=Path, default=Path('externals/inih/inih'))
-# An optional source permits finite defect controls without tree changes.
+# CodexAstraLocal: An optional source permits finite defect controls without tree changes.
 parser.add_argument('--source', type=Path)
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[2]
 inih = args.inih_root.resolve()
 source = (args.source or root / 'src/android/app/src/main/jni/config.cpp').read_text()
-start = source.index('// Typed overlay parsing')
+start = source.index('// CodexAstraLocal: Typed overlay parsing')
 end = source.index('void Config::ReadValues()', start)
-# Compile the actual production read order and profile application.
+# CodexAstraLocal: Compile the actual production read order and profile application.
 # Unrelated input/audio/platform owners are the only omitted ReadValues sections.
 renderer_start = source.index('    // Core\n', end)
 renderer_end = source.index('    // Layout\n', renderer_start)
@@ -26,7 +26,7 @@ apply_effective = ('void Config::ReadValues() {\n    LoadTestingOverlay();\n' +
                    source[renderer_start:renderer_end] +
                    source[utility_start:utility_end] +
                    '\n    Settings::ApplyUberharTestProfile();\n}\n')
-# Only file/log I/O and the alpha version boundary are substituted.
+# CodexAstraLocal: Only file/log I/O and the alpha version boundary are substituted.
 prefix = r'''
 #include <cassert>
 #include <charconv>
@@ -86,7 +86,7 @@ int main() {
     cfg.ReadSetting("Layout", v.large_screen_proportion, 2.25f);
     assert(v.large_screen_proportion.GetValue() == 2.25f);
 
-    // Owner's counterexample: normal title 4x beats global Testing 2x.
+    // CodexAstraLocal: Owner's counterexample: normal title 4x beats global Testing 2x.
     // Every independent title control also beats its global Testing default, including false/zero.
     const std::string normal_title = "[Renderer]\nresolution_factor=4\nuberhar_test_mode=1\n"
         "uberhar_cpu_vertex_only=false\nuse_hw_shader=true\ndisable_right_eye_render=false\n"
@@ -103,7 +103,7 @@ int main() {
     assert(cfg.title_config->GetInteger("Renderer", "resolution_factor", 0) == 4);
     assert(cfg.android_config->GetInteger("Renderer", "resolution_factor", 0) == 1);
 
-    // Explicit title Testing is the final layer, including both preset fields.
+    // CodexAstraLocal: Explicit title Testing is the final layer, including both preset fields.
     load("[Renderer]\nresolution_factor=1\n", normal_title, testing_global + title_section +
          "preset=1\nresolution=2\nuse_hw_shader=true\ndisable_right_eye_render=true\n"
          "delay_game_render_thread_us=200\nfilter_mode=false\nfactor_3d=1\n");
@@ -113,7 +113,7 @@ int main() {
     assert(v.disable_right_eye_render.GetValue() && v.delay_game_render_thread_us.GetValue() == 200);
     assert(v.filter_mode.GetValue() && v.factor_3d.GetValue() == 1);
 
-    // Title master overrides global in both directions; disabled saved
+    // CodexAstraLocal: Title master overrides global in both directions; disabled saved
     // values survive and become effective again on re-enable, without changing normal files.
     load("[Renderer]\nuberhar_test_mode=0\nresolution_factor=3\n", "",
          testing_global + title_section + "enabled=false\nresolution=4\n");
@@ -124,11 +124,11 @@ int main() {
     assert(testing_overlay_active && v.resolution_factor.GetValue() == 2);
     assert(v.uberhar_test_mode.GetValue() == Settings::UberharTestMode::Automatic);
     assert(!v.uberhar_cpu_vertex_only.GetValue());
-    // Blank/malformed masters use the inherited master just like Kotlin.
+    // CodexAstraLocal: Blank/malformed masters use the inherited master just like Kotlin.
     load("", "", testing_global + title_section + "enabled=broken\n");
     assert(testing_overlay_active);
 
-    // Enabling Testing alone never invents a preset, scale or experiment.
+    // CodexAstraLocal: Enabling Testing alone never invents a preset, scale or experiment.
     const std::string custom = "[Renderer]\nuberhar_test_mode=0\nresolution_factor=3\n"
         "use_hw_shader=true\ndisable_right_eye_render=true\ndelay_game_render_thread_us=250\n"
         "filter_mode=false\nfactor_3d=37\n";
@@ -137,13 +137,13 @@ int main() {
     assert(v.resolution_factor.GetValue() == 3 && v.use_hw_shader.GetValue());
     assert(v.disable_right_eye_render.GetValue() && v.delay_game_render_thread_us.GetValue() == 250);
     assert(!v.filter_mode.GetValue() && v.factor_3d.GetValue() == 37);
-    // Resetting one title key restores only its inheritance.
+    // CodexAstraLocal: Resetting one title key restores only its inheritance.
     load(custom, "", testing_global + title_section + "resolution=4\nfilter_mode=true\n");
     assert(v.resolution_factor.GetValue() == 4 && !v.filter_mode.GetValue());
     load(custom, "", testing_global + title_section + "filter_mode=true\n");
     assert(v.resolution_factor.GetValue() == 2 && !v.filter_mode.GetValue());
 
-    // Explicit title Custom and non-Vulkan backends beat global modes.
+    // CodexAstraLocal: Explicit title Custom and non-Vulkan backends beat global modes.
     load("[Renderer]\nuberhar_test_mode=3\n", "[Renderer]\nuberhar_test_mode=0\n", testing_global);
     assert(v.uberhar_test_mode.GetValue() == Settings::UberharTestMode::Custom);
     load("[Renderer]\nuberhar_test_mode=3\n", "[Renderer]\ngraphics_api=1\n", testing_global);
@@ -154,7 +154,7 @@ int main() {
     assert(v.uberhar_test_mode.GetValue() == Settings::UberharTestMode::Native);
     assert(v.graphics_api.GetValue() == Settings::GraphicsAPI::Vulkan);
 
-    // Safe profile defaults fill absent/blank normal keys only.
+    // CodexAstraLocal: Safe profile defaults fill absent/blank normal keys only.
     for (int preset = 0; preset <= 2; ++preset) {
         const auto testing = "[Testing]\nenabled=true\npreset=" + std::to_string(preset) + "\n";
         load("[Renderer]\nuse_hw_shader=\nshaders_accurate_mul=\n", "", testing);
@@ -171,7 +171,7 @@ int main() {
         }
     }
 
-    // Native/Combo preserve saved independent controls beyond the
+    // CodexAstraLocal: Native/Combo preserve saved independent controls beyond the
     // Testing controls, and disabling Testing restores ordinary Custom values.
     const std::string independent = custom + "disable_spirv_optimizer=false\nuse_shader_jit=false\n"
         "shaders_accurate_mul=false\nuse_disk_shader_cache=false\ntexture_filter=1\ntexture_sampling=1\n"
@@ -193,7 +193,7 @@ int main() {
     assert(v.uberhar_test_mode.GetValue() == Settings::UberharTestMode::Custom);
     assert(v.use_hw_shader.GetValue() && v.factor_3d.GetValue() == 37);
 
-    // Existing launch resource locks and Testing controls remain
+    // CodexAstraLocal: Existing launch resource locks and Testing controls remain
     // stable, while live normal-title and explicit-title Testing resolutions work.
     load("", "", testing_global + title_section + "preset=2\nuse_hw_shader=true\n");
     cfg.runtime_reload = true;
@@ -222,7 +222,7 @@ int main() {
     assert(!testing_overlay_active && v.resolution_factor.GetValue() == 3);
     cfg.runtime_reload = false;
 
-    // Invalid preset/scale inherit the lower layer; invalid
+    // CodexAstraLocal: Invalid preset/scale inherit the lower layer; invalid
     // experiment values retain the documented safe baseline, not a global opt-in.
     for (const auto* invalid : {"-1", "16001", "broken", "100garbage", "1garbage", "0x10", "2147483648"}) {
         load("", normal_title, testing_global + title_section + "preset=" + invalid + "\nresolution=" + invalid +
@@ -239,7 +239,7 @@ int main() {
         assert(v.delay_game_render_thread_us.GetValue() == 100 && v.factor_3d.GetValue() == 1);
         assert(v.uberhar_test_mode.GetValue() == Settings::UberharTestMode::Native);
     }
-    // Another title and Home never inherit this title's master or values.
+    // CodexAstraLocal: Another title and Home never inherit this title's master or values.
     Config other{0x400000123400};
     other.android_config = Parse(custom);
     FileUtil::test_file = "[Testing]\nenabled=false\n" + title_section + "enabled=true\nresolution=4\n";
@@ -250,13 +250,13 @@ int main() {
     FileUtil::test_file = testing_global;
     home.ReadValues();
     assert(!testing_overlay_active && v.resolution_factor.GetValue() == 3);
-    // Beta/full builds ignore every stale alpha Testing value.
+    // CodexAstraLocal: Beta/full builds ignore every stale alpha Testing value.
     Common::g_uberhar_alpha_testing = false;
     load(custom, "", testing_global + title_section + "enabled=true\nresolution=4\n");
     assert(!testing_overlay_active && v.uberhar_test_mode.GetValue() == Settings::UberharTestMode::Custom);
     assert(v.resolution_factor.GetValue() == 3 && v.use_hw_shader.GetValue());
     assert(v.delay_game_render_thread_us.GetValue() == 250 && v.factor_3d.GetValue() == 37);
-    // Every new experiment must obey ordinary-title precedence,
+    // CodexAstraLocal: Every new experiment must obey ordinary-title precedence,
     // explicit title false, malformed inheritance, alpha gate and launch ownership.
     Common::g_uberhar_alpha_testing = true;
     for (const auto [key, setting] : std::array{
@@ -304,7 +304,7 @@ int main() {
 '''
 with tempfile.TemporaryDirectory(prefix='uberhar-settings-') as tmp:
     path = Path(tmp)
-    # Generate current keys into this isolated fixture, avoiding stale build headers.
+    # CodexAstraLocal: Generate current keys into this isolated fixture, avoiding stale build headers.
     keys = list(dict.fromkeys(re.findall(r'"([A-Za-z_][A-Za-z_0-9]*)"',
         (root / 'CMakeModules/GenerateSettingKeys.cmake').read_text())))
     header = (root / 'src/common/setting_keys.h.in').read_text().replace(

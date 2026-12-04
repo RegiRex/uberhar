@@ -7,7 +7,7 @@
 using namespace Common::FrameTelemetry;
 
 int main() {
-    // Compare actual production accumulators on identical endpoints;
+    // CodexAstraLocal: Compare actual production accumulators on identical endpoints;
     // one-second partitioning must not change the established five-second arithmetic.
     Accumulator a;
     Core::UberharFrameDiagnostics old;

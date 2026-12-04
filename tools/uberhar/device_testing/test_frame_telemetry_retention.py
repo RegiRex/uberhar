@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Actual incremental retention using local fixture files only; no adb."""
+"""CodexAstraLocal: Actual incremental retention using local fixture files only; no adb."""
 import hashlib
 import json
 from pathlib import Path

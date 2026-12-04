@@ -7,7 +7,7 @@
 
 namespace Vulkan {
 
-// Reuse only the pure 128-byte fragment transport for exactly
+// CodexAstraLocal: Reuse only the pure 128-byte fragment transport for exactly
 // equal original guest configuration and complete host profile. There are no
 // pipeline handles, readiness decisions, guest-memory borrows or dynamic Vulkan
 // bindings here. The draw owner copies the result before queuing its consumer.
@@ -24,7 +24,7 @@ public:
             ++counters.hits;
             return state;
         }
-        // Full equality, never a hash or partial dirty-bit map,
+        // CodexAstraLocal: Full equality, never a hash or partial dirty-bit map,
         // proves reuse. Publish the key only after the original producer succeeds.
         state = Pica::Shader::Generator::GLSL::MakeDynamicTevState(next, next_profile);
         config = next;
@@ -33,7 +33,7 @@ public:
         return state;
     }
 
-    // Title/cache teardown resets both reusable bytes and their
+    // CodexAstraLocal: Title/cache teardown resets both reusable bytes and their
     // evidence. Profile changes also miss through complete equality in Get.
     void Reset() {
         config.reset();

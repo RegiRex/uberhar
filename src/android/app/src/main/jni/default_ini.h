@@ -76,10 +76,10 @@ static const char* android_config_default_file_content = (BOOST_HANA_STRING(R"(
 
 [Renderer]
 # Whether to render using OpenGL
-# 1: OpenGL ES, 2: Vulkan; retired Software value 0 migrates to Vulkan.
+# CodexAstraLocal: 1: OpenGL ES, 2: Vulkan; retired Software value 0 migrates to Vulkan.
 )") DECLARE_KEY(graphics_api) BOOST_HANA_STRING(R"(
 
-# Total CPU raster participants including caller; clamped to allowed CPUs.
+# CodexAstraLocal: Total CPU raster participants including caller; clamped to allowed CPUs.
 # 0: Automatic (default), 1: One, 2: Two. Requires a game restart.
 )") DECLARE_KEY(software_renderer_workers) BOOST_HANA_STRING(R"(
 
@@ -87,68 +87,68 @@ static const char* android_config_default_file_content = (BOOST_HANA_STRING(R"(
 # 0: Off, 1: On (default)
 )") DECLARE_KEY(async_shader_compilation) BOOST_HANA_STRING(R"(
 
-# Experimental Vulkan TEV fallback. Overrides asynchronous draw skipping.
+# AstraEH: Experimental Vulkan TEV fallback. Overrides asynchronous draw skipping.
 # Requires a game restart. 0 (default): Off, 1: On
 )") DECLARE_KEY(uberhar_hybrid_tev) BOOST_HANA_STRING(R"(
 
-# Force the TEV fallback for image comparisons; requires hybrid TEV.
+# AstraEH: Force the TEV fallback for image comparisons; requires hybrid TEV.
 # Requires a game restart. 0 (default): Off, 1: On
 )") DECLARE_KEY(uberhar_force_tev) BOOST_HANA_STRING(R"(
 
-# Custom=0, Native=1, Combo=3; retired IDs 2/5 migrate to Native
+# CodexAstraLocal: Custom=0, Native=1, Combo=3; retired IDs 2/5 migrate to Native
 # and 4 to Combo, preserving supported saved choices without restoring old modes.
 )") DECLARE_KEY(uberhar_test_mode) BOOST_HANA_STRING(R"(
 
-# Ready-only CPU vertex bridge; active only with hybrid TEV and Force off.
+# AstraEH: Ready-only CPU vertex bridge; active only with hybrid TEV and Force off.
 # Requires a restart. 0: Off, 1 (default): On
 )") DECLARE_KEY(uberhar_cpu_vertex_bridge) BOOST_HANA_STRING(R"(
 
-# Keep Combo guest vertices on CPU, preserving fragment policy.
+# CodexAstraLocal: Keep Combo guest vertices on CPU, preserving fragment policy.
 # Requires restart; 0 (default): allow ready GPU vertices, 1: CPU vertices only.
 )") DECLARE_KEY(uberhar_cpu_vertex_only) BOOST_HANA_STRING(R"(
 
-# Native full fragment shaders; independent comparison, restart required.
+# CodexAstraLocal: Native full fragment shaders; independent comparison, restart required.
 # 0: Off, 1 (default): On
 )") DECLARE_KEY(uberhar_native_full_fragments) BOOST_HANA_STRING(R"(
 
-# Overlap CPU vertex assembly; independent comparison, restart required.
+# CodexAstraLocal: Overlap CPU vertex assembly; independent comparison, restart required.
 # 0: Off, 1 (default): On
 )") DECLARE_KEY(uberhar_cpu_prefix_overlap) BOOST_HANA_STRING(R"(
 
-# Parallel CPU texture decoding; independent comparison, restart required.
+# CodexAstraLocal: Parallel CPU texture decoding; independent comparison, restart required.
 # 0: Off, 1 (default): On
 )") DECLARE_KEY(uberhar_parallel_texture_decode) BOOST_HANA_STRING(R"(
 
-# Detailed executing/peak counts only; actual worker admission is always enforced.
+# CodexAstraLocal: Detailed executing/peak counts only; actual worker admission is always enforced.
 # 0 (default): Off, 1: On; restart the app after changing.
 )") DECLARE_KEY(uberhar_cpu_execution_census) BOOST_HANA_STRING(R"(
 
 
-# Isolated Turnip pass-end asynchronous submission comparison.
+# CodexAstraLocal: Isolated Turnip pass-end asynchronous submission comparison.
 # 0 (default): driver policy, 1: enable; game restart required.
 )") DECLARE_KEY(turnip_pass_end_flush) BOOST_HANA_STRING(R"(
 
-# Generic-only optimizer comparison; requires a new game launch.
+# CodexAstraLocal: Generic-only optimizer comparison; requires a new game launch.
 # 0 (default): lower compilation latency, 1: optimize generic GPU programs.
 )") DECLARE_KEY(uberhar_optimize_generic_shaders) BOOST_HANA_STRING(R"(
 
-# Reuse unchanged PICA state; launch-owned .57 comparison.
+# CodexAstraLocal: Reuse unchanged PICA state; launch-owned .57 comparison.
 # Default: true. Avoid repeated state preparation when register values are unchanged. Restart the game after changing.
 )") DECLARE_KEY(uberhar_changed_state_only) BOOST_HANA_STRING(R"(
 
-# Reuse contained render passes; launch-owned .57 comparison.
+# CodexAstraLocal: Reuse contained render passes; launch-owned .57 comparison.
 # Default: true. Reuse compatible render passes when the requested area fits safely. Restart the game after changing.
 )") DECLARE_KEY(uberhar_reuse_contained_pass) BOOST_HANA_STRING(R"(
 
-# Typed primitive append; launch-owned .57 comparison.
+# CodexAstraLocal: Typed primitive append; launch-owned .57 comparison.
 # Default: true. Use direct ordered primitive assembly for supported CPU vertex work. Restart the game after changing.
 )") DECLARE_KEY(uberhar_typed_primitive_append) BOOST_HANA_STRING(R"(
 
-# Narrow included scissor; launch-owned .57 comparison.
+# CodexAstraLocal: Narrow included scissor; launch-owned .57 comparison.
 # Default: true. Restrict included drawing areas while preserving guest clipping. Restart the game after changing.
 )") DECLARE_KEY(uberhar_include_scissor) BOOST_HANA_STRING(R"(
 
-# Adaptive CPU workers; launch-owned .57 comparison.
+# CodexAstraLocal: Adaptive CPU workers; launch-owned .57 comparison.
 # Default: true. Adapt worker participation for recurring workloads. OFF keeps static workers and bypasses adaptive history. Restart the game after changing.
 )") DECLARE_KEY(uberhar_adaptive_cpu_workers) BOOST_HANA_STRING(R"(
 
@@ -156,47 +156,47 @@ static const char* android_config_default_file_content = (BOOST_HANA_STRING(R"(
 # Default: false. Collect sampled GPU pass timings and attribution. OFF bypasses expensive GPU observation; ordinary logs remain. Restart the game after changing.
 )") DECLARE_KEY(uberhar_gpu_observer) BOOST_HANA_STRING(R"(
 
-# Frame workload census; launch-owned .57 comparison.
+# CodexAstraLocal: Frame workload census; launch-owned .57 comparison.
 # Default: false. Collect bounded rendering workload details for frame comparisons. OFF bypasses this census. Restart the game after changing.
 )") DECLARE_KEY(uberhar_frame_workload_census) BOOST_HANA_STRING(R"(
 
-# Prepare displayed eye only; launch-owned .57 comparison.
+# CodexAstraLocal: Prepare displayed eye only; launch-owned .57 comparison.
 # Default: true. Avoid presentation preparation for an eye that will not be displayed. This does not remove guest drawing. Restart the game after changing.
 )") DECLARE_KEY(uberhar_prepare_displayed_eye_only) BOOST_HANA_STRING(R"(
 
-# Early right-eye suppression; launch-owned .57 comparison.
+# CodexAstraLocal: Early right-eye suppression; launch-owned .57 comparison.
 # Default: false. Test guarded early suppression separately from the original heuristic. Also requires Disable Right Eye Render ON. Restart the game after changing.
 )") DECLARE_KEY(uberhar_early_right_eye) BOOST_HANA_STRING(R"(
 
-# Fast CPU vertex conversion; independent .58 control.
+# CodexAstraLocal: Fast CPU vertex conversion; independent .58 control.
 # Use exact prepared input and output recipes to reduce CPU conversion work. Default false; restart game.
 )") DECLARE_KEY(uberhar_fast_vertex_conversion) BOOST_HANA_STRING(R"(
 
-# Reuse independent vertex results; independent .58 control.
+# CodexAstraLocal: Reuse independent vertex results; independent .58 control.
 # Reuse exact indexed vertex results within a certified independent draw chunk while preserving the original FIFO order. Default false; restart game.
 )") DECLARE_KEY(uberhar_vertex_memo) BOOST_HANA_STRING(R"(
 
-# Worker CPU vertex upload; independent .58 control.
+# CodexAstraLocal: Worker CPU vertex upload; independent .58 control.
 # Copy eligible owned CPU vertex output on the existing recorder worker. Default false; restart game.
 )") DECLARE_KEY(uberhar_worker_cpu_upload) BOOST_HANA_STRING(R"(
 
-# Reject proven invisible CPU triangles; independent .58 control.
+# CodexAstraLocal: Reject proven invisible CPU triangles; independent .58 control.
 # Reject only finite triangles wholly outside a shared horizontal or vertical clip plane after guest vertex execution. Default false; restart game.
 )") DECLARE_KEY(uberhar_cpu_clip_reject) BOOST_HANA_STRING(R"(
 
-# Full pipeline capacity: 8 / 16; independent .58 control.
+# CodexAstraLocal: Full pipeline capacity: 8 / 16; independent .58 control.
 # OFF retains 8 full specialized pipeline entries; ON allows 16. The partial bank remains 8. Restart game.
 )") DECLARE_KEY(uberhar_full_pipeline_bank_16) BOOST_HANA_STRING(R"(
 
-# Prune unused specialized shader work; independent .58 control.
+# CodexAstraLocal: Prune unused specialized shader work; independent .58 control.
 # Remove proven dead TEV and lighting computations in specialized SPIR-V shaders. Default false; restart game.
 )") DECLARE_KEY(uberhar_prune_spirv) BOOST_HANA_STRING(R"(
 
-# Indexed CPU output; independent .58 test control.
+# CodexAstraLocal: Indexed CPU output; independent .58 test control.
 # Reuse byte-identical packed CPU vertices in ordinary Vulkan draws. Default false; restart game.
 )") DECLARE_KEY(uberhar_indexed_cpu_output) BOOST_HANA_STRING(R"(
 
-# Mono guest 1% path; independent .58 test control.
+# CodexAstraLocal: Mono guest 1% path; independent .58 test control.
 # Use effective guest depth 1% only for mono-left with saved slider 0%. Does not remove second-eye drawing. Default false; restart game.
 )") DECLARE_KEY(uberhar_mono_guest_3d) BOOST_HANA_STRING(R"(
 
@@ -666,7 +666,7 @@ static const char* android_config_default_file_content = (BOOST_HANA_STRING(R"(
 # Immediately commits the debug log to file. Use this if Azahar crashes and the log output is being cut.
 )") DECLARE_KEY(instant_debug_log) BOOST_HANA_STRING(R"(
 
-# Save available Android crash evidence to log/crashes on the next launch.
+# AstraEH: Save available Android crash evidence to log/crashes on the next launch.
 # Optional and file-only; no monitor or in-app reports. Set false to disable OS capture.
 )") DECLARE_KEY(android_crash_reports) BOOST_HANA_STRING(R"(
 

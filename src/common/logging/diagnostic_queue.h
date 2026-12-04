@@ -11,7 +11,7 @@
 
 namespace Common::Log {
 
-// Producers keep one fixed-size omission counter; the existing
+// CodexAstraUlt: Producers keep one fixed-size omission counter; the existing
 // consumer reports it at most once per five seconds, plus flush/shutdown barriers.
 // Only the consumer accesses the cadence or acknowledges records actually written.
 class DiagnosticDropCounter {
@@ -37,7 +37,7 @@ public:
         return count;
     }
 
-    // Subtract only the reported snapshot, retaining drops that
+    // CodexAstraUlt: Subtract only the reported snapshot, retaining drops that
     // arrived during output or an entire snapshot when its sink was unavailable.
     void Acknowledge(std::uint64_t count) {
         pending.fetch_sub(count, std::memory_order_relaxed);
@@ -48,7 +48,7 @@ private:
     Clock::time_point next_report{};
 };
 
-// Keep reliable lifecycle/error records on their existing path.
+// CodexAstraUlt: Keep reliable lifecycle/error records on their existing path.
 // Explicit diagnostics never wait for queue capacity or producer ownership, even
 // when synchronous debug logging is enabled. Formatting still precedes this call.
 template <typename Queue, typename Entry, typename SynchronousWriter>

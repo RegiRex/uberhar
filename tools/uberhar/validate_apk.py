@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail closed on missing emulator code or a non-ARM64 package."""
+"""AstraEH: Fail closed on missing emulator code or a non-ARM64 package."""
 
 import hashlib
 from pathlib import Path
@@ -12,12 +12,12 @@ import tempfile
 import zipfile
 
 source, destination = map(Path, sys.argv[1:])
-# Use the same release.beta.alpha version as Gradle and the release publisher.
+# AstraEH: Use the same release.beta.alpha version as Gradle and the release publisher.
 version = (Path(__file__).resolve().parents[2] / "UBERHAR_VERSION").read_text().strip()
 if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
     raise SystemExit("Invalid UBERHAR_VERSION; expected release.beta.alpha")
 apks = list(source.rglob("*.apk"))
-# AGP may publish a redirect to an intermediate APK instead of copying it into
+# AstraEH: AGP may publish a redirect to an intermediate APK instead of copying it into
 # outputs/apk. Accept identical copies, but reject ambiguous different builds.
 unique = {hashlib.sha256(path.read_bytes()).hexdigest(): path for path in apks}
 if len(unique) != 1:
@@ -31,7 +31,7 @@ with zipfile.ZipFile(apk) as archive:
         raise SystemExit("ARM64 emulator library missing or unexpectedly small")
     if any(name.split("/")[1] != "arm64-v8a" for name in libraries):
         raise SystemExit("Package contains native code for another ABI")
-    # ABI directory names alone do not prove the libraries contain AArch64 machine code.
+    # AstraEH: ABI directory names alone do not prove the libraries contain AArch64 machine code.
     for name in libraries:
         if not name.endswith(".so"):
             continue
@@ -45,7 +45,7 @@ with zipfile.ZipFile(apk) as archive:
             raise SystemExit(f"Native library is not a little-endian AArch64 ELF: {name}")
     if archive.testzip() is not None:
         raise SystemExit("APK failed ZIP integrity check")
-    # Every linked dependency must be bundled or one of the public Android libraries
+    # AstraEH: Every linked dependency must be bundled or one of the public Android libraries
     # already used by this Azahar baseline. Unknown dependencies require explicit review.
     platform_libraries = {
         "libandroid.so", "libcamera2ndk.so", "libjnigraphics.so", "liblog.so",
@@ -64,7 +64,7 @@ with zipfile.ZipFile(apk) as archive:
             if missing:
                 raise SystemExit(f"Unresolved or unreviewed native dependencies in {name}: {sorted(missing)}")
             print(f"Dependencies checked: {library.name}: {', '.join(sorted(needed))}")
-# Publish one stable filename and a checksum only after the package passes every gate.
+# AstraEH: Publish one stable filename and a checksum only after the package passes every gate.
 destination.mkdir(parents=True, exist_ok=True)
 target = destination / f"uberhar-{version}-arm64.apk"
 shutil.copyfile(apk, target)

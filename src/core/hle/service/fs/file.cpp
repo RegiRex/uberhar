@@ -6,7 +6,7 @@
 #include <boost/serialization/unique_ptr.hpp>
 #include "common/archives.h"
 #include "common/logging/log.h"
-#include "common/uberhar_activity.h" // Aggregate guest-read evidence only.
+#include "common/uberhar_activity.h" // AstraEH: Aggregate guest-read evidence only.
 #include "core/core.h"
 #include "core/file_sys/errors.h"
 #include "core/file_sys/file_backend.h"
@@ -77,7 +77,7 @@ void File::Read(Kernel::HLERequestContext& ctx) {
                   offset, length, backend->GetSize());
     }
 
-    // Count once before sync/async dispatch, without filenames or read tracing.
+    // AstraEH: Count once before sync/async dispatch, without filenames or read tracing.
     Common::UberharActivity::NoteRead(length);
 
     const bool allows_cache_reads = backend->AllowsCachedReads();
@@ -95,7 +95,7 @@ void File::Read(Kernel::HLERequestContext& ctx) {
             rb.Push(read.Code());
             rb.Push<u32>(0);
         } else {
-            // Azahar PR2648 clamps backend reads to initialized request storage.
+            // CodexAstraLocal: Azahar PR2648 clamps backend reads to initialized request storage.
             const std::size_t read_size = std::min<std::size_t>(*read, length);
             buffer.Write(data.get(), 0, read_size);
             rb.Push(ResultSuccess);
@@ -143,7 +143,7 @@ void File::Read(Kernel::HLERequestContext& ctx) {
                 async_data->read_size = 0;
             } else {
                 async_data->ret = ResultSuccess;
-                // Azahar PR2648 clamps backend reads to initialized request
+                // CodexAstraLocal: Azahar PR2648 clamps backend reads to initialized request
                 // storage.
                 async_data->read_size = std::min<std::size_t>(*read, async_data->length);
             }

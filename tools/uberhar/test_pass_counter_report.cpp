@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version. Refer to license.txt.
-// Execute extracted production report lifecycle and real fmt
+// CodexAstraUlt-2: Execute extracted production report lifecycle and real fmt
 // formatting. Logger delivery is modeled; no driver or file durability is tested.
 #include <chrono>
 #include <cstdint>

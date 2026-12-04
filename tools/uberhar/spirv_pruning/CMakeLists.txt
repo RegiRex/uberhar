@@ -1,4 +1,4 @@
-# Build only the pinned SPIR-V emitter for the production
+# CodexAstraLocal: Build only the pinned SPIR-V emitter for the production
 # pruning fixture; do not configure the emulator or fetch a different dependency.
 cmake_minimum_required(VERSION 3.22)
 project(UberharSpirvPruning LANGUAGES CXX)

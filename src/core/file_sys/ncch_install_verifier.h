@@ -13,13 +13,13 @@
 
 namespace FileSys {
 
-// Verify decrypted NCCH regions before replacing installed content.
+// CodexAstraLocal: Verify decrypted NCCH regions before replacing installed content.
 // A present but wrong key must not turn a valid encrypted input into a published corrupt output.
 class NCCHInstallVerifier {
 public:
     explicit NCCHInstallVerifier(u64 content_size) : content_size(content_size) {}
 
-    // Hash spans are fixed by the original header and cannot exceed the content.
+    // CodexAstraLocal: Hash spans are fixed by the original header and cannot exceed the content.
     bool Add(u64 offset, u64 size, std::span<const u8, 32> expected) {
         if (size == 0 || offset > content_size || size > content_size - offset) {
             failed = true;
@@ -33,7 +33,7 @@ public:
         return true;
     }
 
-    // Feed actual transformed output, preserving streaming order across chunk boundaries.
+    // CodexAstraLocal: Feed actual transformed output, preserving streaming order across chunk boundaries.
     bool Update(u64 offset, std::span<const u8> data) {
         // FableAi: Bytes past the size in the NCCH header are padding that no hash
         // covers. A CIA whose listed content size is larger than its NCCH (padded
@@ -59,7 +59,7 @@ public:
         return !failed;
     }
 
-    // Require complete matching regions; absent data and wrong primary/secondary keys fail.
+    // CodexAstraLocal: Require complete matching regions; absent data and wrong primary/secondary keys fail.
     bool Verify() {
         if (failed || regions.empty()) {
             return false;

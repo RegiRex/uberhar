@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Compare the actual parallel upload decoder with the inherited
+// CodexAstraLocal: Compare the actual parallel upload decoder with the inherited
 // codec, including compressed/4-bit formats, rectangular orientation and guards.
 #include <iostream>
 #include <stdexcept>
@@ -51,7 +51,7 @@ void Case(PixelFormat format, bool converted, u32 width, u32 height,
     Need((decoder.CreatedWorkers() > 0) == admit, "admission or lazy worker creation wrong");
     if (!enabled || !tiled || partial || width * height < 32768 || format >= PixelFormat::D16)
         Need(ownership_queries == 0, "serial upload queried guest ownership");
-    // Reuse the same pool with new data to expose stale borrowed
+    // CodexAstraLocal: Reuse the same pool with new data to expose stale borrowed
     // spans/results, not merely a successful first generation.
     for (u32 i = 0; i < bytes; ++i) source[i + 32] ^= 0x5A;
     DecodeTexture(info, info.addr, info.end, input,
@@ -72,7 +72,7 @@ int main() try {
             }
         }
     }
-    // OFF, concurrent-writer refusal, owner-only budgets, small,
+    // CodexAstraLocal: OFF, concurrent-writer refusal, owner-only budgets, small,
     // partial, linear and depth uploads must retain serial output without workers.
     Case(PixelFormat::RGBA8, false, 128, 256, false); ++cases;
     Case(PixelFormat::RGBA8, false, 128, 256, true, false); ++cases;

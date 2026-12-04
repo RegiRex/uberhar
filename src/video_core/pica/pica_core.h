@@ -4,9 +4,9 @@
 
 #pragma once
 
-#include <chrono> // Bounded vertex-stage windows.
-#include <string> // First-candidate producer capsule, allocated only on a fault.
-#include <optional> // At most one pending immutable capsule per GS slot.
+#include <chrono> // AstraEH: Bounded vertex-stage windows.
+#include <string> // CodexAstraLocal: First-candidate producer capsule, allocated only on a fault.
+#include <optional> // CodexAstraLocal: At most one pending immutable capsule per GS slot.
 
 #include "common/common_types.h"
 #include "core/hle/service/gsp/gsp_interrupt.h"
@@ -20,11 +20,11 @@
 #include "video_core/pica/shader_setup.h"
 #include "video_core/pica/shader_unit.h"
 #include "video_core/pica/uberhar_vertex_plan_cache.h"
-#include "video_core/pica/uberhar_vertex_output.h" // Prepared native output and sparse samples.
-#include "video_core/pica/uberhar_vertex_timing.h" // Finite opt-in CPU chunks.
-#include "video_core/uberhar_frame_workload_census.h" // Owner-only optional census.
+#include "video_core/pica/uberhar_vertex_output.h" // AstraEH: Prepared native output and sparse samples.
+#include "video_core/pica/uberhar_vertex_timing.h" // CodexAstraLocal: Finite opt-in CPU chunks.
+#include "video_core/uberhar_frame_workload_census.h" // CodexAstraLocal: Owner-only optional census.
 
-// A shared typed admission query lets Vulkan recheck the real PICA
+// AstraPro: A shared typed admission query lets Vulkan recheck the real PICA
 // assembler/debugger state, rather than substituting assumed-safe booleans.
 namespace Vulkan::ReadyVertexPolicy {
 enum class Admission : u32;
@@ -157,25 +157,25 @@ private:
 
     void DrawArrays(bool is_indexed);
 
-    // A draw-local preparation bridges a refused capture and
+    // CodexAstraLocal: A draw-local preparation bridges a refused capture and
     // synchronous execution without retaining mutable data across draws.
-    // Reuse the enclosing draw timestamp for sparse diagnostic admission.
+    // AstraEH: Reuse the enclosing draw timestamp for sparse diagnostic admission.
     struct PreparedVertexDraw;
     void LoadVertices(bool is_indexed, std::chrono::steady_clock::time_point batch_start,
                       PreparedVertexDraw* preparation = nullptr);
-    // Owned complete-list CPU work may overlap renderer
+    // CodexAstraLocal: Owned complete-list CPU work may overlap renderer
     // preparation; all guest-visible boundaries reconcile on this owner.
     bool TryDeferredVertices(bool is_indexed, std::chrono::steady_clock::time_point batch_start,
                              PreparedVertexDraw& preparation);
-    // Polling retires only the ready ordered prefix; guest-visible
+    // CodexAstraLocal: Polling retires only the ready ordered prefix; guest-visible
     // boundaries retain the default blocking reconciliation of every packet.
     void ReconcileDeferredVertices(bool wait = true);
-    // Aggregate progress, including the engine actually in use.
+    // AstraEH: Aggregate progress, including the engine actually in use.
     void ReportVirtualVertices(const char* kind, std::chrono::steady_clock::time_point now);
-    // GPU-heavy runs must not starve route progress diagnostics.
+    // AstraPro: GPU-heavy runs must not starve route progress diagnostics.
     void ReportVirtualVerticesIfDue();
 
-    // TEST-ONLY LOG: Observe demanded Software semantics before
+    // CodexAstraLocal TEST-ONLY LOG: Observe demanded Software semantics before
     // clipping without changing execution. Remove with a reproduced/fixed FEA
     // producer case; these host-only diagnostics never enter guest save state.
     u32 SoftwareProducerMask() const;
@@ -188,7 +188,7 @@ private:
         u64 title{};
         std::optional<std::array<u8, sizeof(AttributeBuffer)>> geometry_slot_bytes;
     };
-    // TEST-ONLY LOG: One owned GS entry while observation is
+    // CodexAstraLocal TEST-ONLY LOG: One owned GS entry while observation is
     // armed, not a post-EMIT carry substitute. No guest/serialization layout
     // changes; remove with the first-producer diagnostic after FEA reproduction.
     struct SoftwareGeometryEntry {
@@ -434,14 +434,14 @@ public:
     RegsLcd regs_lcd{};
     Regs regs{};
     DirtyRegs dirty_regs{};
-    // Owner-only version of fragment configuration inputs.
+    // CodexAstraLocal: Owner-only version of fragment configuration inputs.
     // It never caches texture contents, shader readiness or GPU resource state.
     u64 fragment_config_generation{1};
     u64 unchanged_register_writes{}, changed_register_writes{};
-    // Launch-owned hot-path control, resolved once by the owner.
+    // CodexAstraLocal: Launch-owned hot-path control, resolved once by the owner.
     bool changed_state_only{};
     bool typed_primitive_append{};
-    // TEST-ONLY LOG: No allocation when census is disabled;
+    // CodexAstraLocal TEST-ONLY LOG: No allocation when census is disabled;
     // GSP transfers and Vulkan enqueues share the emulation owner. Remove after attribution.
     std::unique_ptr<VideoCore::FrameWorkloadCensus> frame_census;
     u64 command_lists_submitted{};
@@ -460,7 +460,7 @@ private:
     friend class boost::serialization::access;
     template <class Archive>
     void serialize(Archive& ar, const u32 file_version) {
-        // Host tickets never enter save state. Restore the exact
+        // CodexAstraLocal: Host tickets never enter save state. Restore the exact
         // completed assembler pair before saving or replacing any guest state.
         ReconcileDeferredVertices();
         ar & regs_lcd;
@@ -502,69 +502,69 @@ private:
     PrimitiveAssembler primitive_assembler;
     CommandList cmd_list;
     std::unique_ptr<ShaderEngine> shader_engine;
-    // Placement is immutable for this PICA lifetime, does not
+    // CodexAstraLocal: Placement is immutable for this PICA lifetime, does not
     // alter guest save state, and never grants capabilities to another mode.
     const bool cpu_vertex_only;
-    // Prefix comparison is frozen independently of CPU placement.
+    // CodexAstraLocal: Prefix comparison is frozen independently of CPU placement.
     const bool cpu_prefix_overlap;
-    // New coordinator admission is opt-in with adaptation and
+    // CodexAstraLocal: New coordinator admission is opt-in with adaptation and
     // prefix overlap; their OFF controls preserve the original seed policy.
     const bool cost_qualified_cpu_seeds;
-    // Opt-in transport policy is immutable for this PICA owner.
+    // CodexAstraLocal: Opt-in transport policy is immutable for this PICA owner.
     const bool fast_vertex_conversion;
-    // TEST-ONLY LOG: One candidate/attempt per constructed PICA
+    // CodexAstraLocal TEST-ONLY LOG: One candidate/attempt per constructed PICA
     // owner, including write failure. Remove with the producer diagnostic above.
     const bool software_producer_diagnostics;
     bool software_producer_attempted{};
-    // Draw-synchronous CPU workers and bounded host certificates
+    // CodexAstraLocal: Draw-synchronous CPU workers and bounded host certificates
     // never enter guest save state; their borrowed jobs finish before each draw returns.
     struct ParallelVertexState;
     std::unique_ptr<ParallelVertexState> parallel_vertices;
     bool parallel_allocation_failed{};
-    // Published packets own all worker inputs; the bounded
+    // CodexAstraLocal: Published packets own all worker inputs; the bounded
     // owner list retains only completion/statistics and serialized-tail duties.
     struct DeferredVertexState;
     std::unique_ptr<DeferredVertexState> deferred_vertices;
     bool deferred_allocation_failed{};
-    unsigned deferred_processors{}; // Query process allowance once per PICA owner.
-    // Window snapshots are host-only diagnostics and never enter save states.
+    unsigned deferred_processors{}; // CodexAstraLocal: Query process allowance once per PICA owner.
+    // AstraEH: Window snapshots are host-only diagnostics and never enter save states.
     std::chrono::steady_clock::time_point virtual_window_start{};
     u64 virtual_vertex_invocations{}, virtual_vertex_hits{}, virtual_last_ns{},
         virtual_last_inputs{}, virtual_last_invocations{};
-    // Measure the complete CPU vertex stage separately from GPU pipeline waits.
+    // AstraEH: Measure the complete CPU vertex stage separately from GPU pipeline waits.
     u64 virtual_vertex_batches{}, virtual_vertex_inputs{}, virtual_vertex_ns{},
         virtual_vertex_max_ns{};
-    // Host-only beta route/sample counters; never serialized as guest state.
-    // Fused-input admission/results, reset with the PICA instance at title start.
+    // AstraEH: Host-only beta route/sample counters; never serialized as guest state.
+    // AstraEH: Fused-input admission/results, reset with the PICA instance at title start.
     std::array<u64, 5> native_input_results{};
     u64 native_input_maps{}, native_input_fused_vertices{}, native_input_legacy_vertices{};
-    // Five fixed actual-input invocation buckets consume 40B;
+    // CodexAstraLocal: Five fixed actual-input invocation buckets consume 40B;
     // update once after each completed FIFO draw, reset with this PICA owner,
     // and report at the existing cadence. No guest state or per-vertex counter.
     std::array<u64, 5> native_input_recipe_invocations{};
-    // Exact-index retry coverage, reset with the PICA core.
-    // Count only successfully submitted optional GPU batches.
+    // AstraPro: Exact-index retry coverage, reset with the PICA core.
+    // AstraPro: Count only successfully submitted optional GPU batches.
     u64 ready_gpu_vertex_batches{}, ready_gpu_vertex_inputs{}, ready_gpu_vertex_attempts{};
-    // Periodic host attempt spans, not GPU execution or total CPU use.
+    // AstraPro: Periodic host attempt spans, not GPU execution or total CPU use.
     // Sample one in 1024 attempts; the native CPU fallback happens after this span.
     u64 ready_gpu_host_success_samples{}, ready_gpu_host_fallback_samples{};
     u64 ready_gpu_host_success_ns{}, ready_gpu_host_fallback_ns{}, ready_gpu_host_max_ns{};
     std::array<u64, 5> ready_gpu_topologies{};
-    // Exclusive policy outcomes and actual accepted topology; host-only.
+    // AstraPro: Exclusive policy outcomes and actual accepted topology; host-only.
     std::array<u64, 11> ready_gpu_admissions{};
     std::array<u64, 5> ready_gpu_selected_topologies{};
     u64 native_index_retries{}, native_scanned_indices{}, native_index_rescues{},
         native_rescued_vertices{}, native_index_escapes{};
-    // Pure mapping reuse also accelerates CPU fallback inside Combo.
+    // AstraPro: Pure mapping reuse also accelerates CPU fallback inside Combo.
     NativeVertexPlanCache native_plan_cache;
-    // TEST-ONLY LOG: Actual synchronous invocation coverage,
+    // CodexAstraLocal TEST-ONLY LOG: Actual synchronous invocation coverage,
     // updated once per completed draw; remove after transport qualification.
     u64 native_fast_output_invocations{}, native_shared_stride_invocations{};
     NativeVertexSamples native_samples;
-    // Host-only admission state; ordinary batches add no diagnostic clock reads.
+    // AstraEH: Host-only admission state; ordinary batches add no diagnostic clock reads.
     NativeVertexSampleBudget native_sample_budget;
     bool native_batch_sampled{};
-    // Loaded once only for Combo modes; host observations never
+    // CodexAstraLocal: Loaded once only for Combo modes; host observations never
     // enter a save state, another title, or the ordinary Native/Custom runner.
     std::unique_ptr<VertexTiming::Session> vertex_timing;
     u64 native_vertex_batches{}, native_vertex_inputs{}, native_vertex_conversions{},

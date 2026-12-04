@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute the qualified output certificate with the real A64 JIT.
+"""CodexAstraLocal: Execute the qualified output certificate with the real A64 JIT.
 
 Synthetic shaders compare serial execution with actual worker grains, including
 raw special values and all rounding/FZ/DN combinations. The actual input, FIFO,
@@ -30,7 +30,7 @@ def digest(path):
 
 
 def no_core():
-    # Defects execute in bounded QEMU children and must report
+    # CodexAstraLocal: Defects execute in bounded QEMU children and must report
     # an output mismatch; crashes, timeouts and leftover core files never pass.
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
 
@@ -41,7 +41,7 @@ def replace_once(source, old, new):
 
 
 def defects():
-    # Every altered analysis rule has an independently authored
+    # CodexAstraLocal: Every altered analysis rule has an independently authored
     # shader whose selected output actually depends on the removed safeguard.
     return (
         ('zero_initial_taint', 'observable_swizzle_future_carry',
@@ -65,7 +65,7 @@ def defects():
          'const u8 address = 0;'),
         ('alias_write_before_read', 'observable_alias_swap_lane_1',
          '    std::array<std::array<bool, 4>, 3> source{};',
-         '''    // Intentional defect: erase the alias before reading it.
+         '''    // CodexAstraLocal: Intentional defect: erase the alias before reading it.
     const auto early = mad ? instruction.mad.dest.Value() : instruction.common.dest.Value();
     if (early.GetRegisterType() == nihstro::RegisterType::Temporary)
         for (u32 lane = 0; lane < 4; ++lane) if (swizzle.DestComponentEnabled(lane))
@@ -82,7 +82,7 @@ def main():
                         default=Path('build/uberhar-probe/parallel-vertex-observable'))
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[2]
-    # Reuse the installed CI/local NDK and QEMU. Missing tools
+    # CodexAstraLocal: Reuse the installed CI/local NDK and QEMU. Missing tools
     # fail the gate; this script never downloads dependencies or operates a device.
     compiler = args.compiler
     if compiler is None:
@@ -105,7 +105,7 @@ def main():
         'src/video_core/pica/primitive_assembly.cpp')]
     sources = [Path(__file__).resolve(), fixture, cases_header, header, *production]
     original = header.read_text()
-    proof = {'author': 'Uberhar', 'scope': __doc__, 'passed': False,
+    proof = {'author': 'CodexAstraLocal', 'scope': __doc__, 'passed': False,
              'sources_before': {str(p): digest(p) for p in sources},
              'tools': {str(p): digest(p) for p in (compiler, qemu)},
              'commands': [], 'dependencies': {}, 'variants': []}
@@ -126,7 +126,7 @@ def main():
         save()
         return run
 
-    # Only diagnostics/assert endpoints are isolated. Unexpected
+    # CodexAstraLocal: Only diagnostics/assert endpoints are isolated. Unexpected
     # warnings/errors abort; quiet informational logs require no emulator service.
     stubs = out / 'stubs'
     for relative, content in {
@@ -141,8 +141,8 @@ def main():
     }.items():
         path = stubs / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text('// Bounded fixture endpoints, no app services.\n' + content)
-    # The unchanged vector emitter selects absolute helper
+        path.write_text('// CodexAstraLocal: Bounded fixture endpoints, no app services.\n' + content)
+    # CodexAstraLocal: The unchanged vector emitter selects absolute helper
     # addresses for this high static image. This avoids the existing zero-based
     # ADRP relocation limitation of low-address static fixtures, without editing
     # compiler arithmetic, helper calls, executable allocation or public entries.
@@ -169,7 +169,7 @@ def main():
         save()
 
     try:
-        # Build unmodified production objects once; each defect
+        # CodexAstraLocal: Build unmodified production objects once; each defect
         # recompiles only the fixture with one isolated certificate copy.
         objects = []
         for source in production:
@@ -233,7 +233,7 @@ def main():
             print(name + ': ' + json.dumps(final), flush=True)
         proof['passed'] = True
     finally:
-        # Detect concurrent source changes instead of assigning
+        # CodexAstraLocal: Detect concurrent source changes instead of assigning
         # passing execution to bytes that were not compiled in this exact run.
         proof['sources_after'] = {str(p): digest(p) for p in sources}
         proof['source_unchanged'] = proof['sources_before'] == proof['sources_after']

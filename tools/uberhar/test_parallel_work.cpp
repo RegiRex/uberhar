@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Exercise the actual sleeping worker pool against independent
+// CodexAstraLocal: Exercise the actual sleeping worker pool against independent
 // exact-once, thread-participation, FP-environment and exception-lifetime oracles.
 #include <atomic>
 #include <barrier>
@@ -22,13 +22,13 @@ static void Require(bool condition, const char* message) {
 
 int main() {
     using Common::Uberhar::ParallelWork;
-    // Virtual 17-participant transport/FP barriers deliberately
+    // CodexAstraLocal: Virtual 17-participant transport/FP barriers deliberately
     // test that capacity independent of the CI host's allowed CPU count. The
     // shared real-capacity/admission behavior has its own concurrent fixture.
     Common::Uberhar::AuxiliaryBudget fixture_budget{17};
     const auto original = Common::Uberhar::ParallelFloatEnvironment::Capture();
     Require(Common::Uberhar::AvailableProcessors() >= 1, "processor discovery");
-    // A naming failure must not strand joined work. Enabled
+    // CodexAstraLocal: A naming failure must not strand joined work. Enabled
     // traps must keep even a large job entirely on the owner, without executing
     // faulting arithmetic in this test. Restore controls before assertions.
     {
@@ -57,7 +57,7 @@ int main() {
         Require(x87_refused, "x87 trap not detected");
 #endif
     }
-    // Generate a denormal-operand flag only on the worker, once
+    // CodexAstraLocal: Generate a denormal-operand flag only on the worker, once
     // in SSE and once in x87. Both operations are exact and leave all standard
     // FE_ALL_EXCEPT bits clear, exposing the old portable-mask omission.
 #if defined(__i386__) || defined(__x86_64__)
@@ -92,7 +92,7 @@ int main() {
         original.Apply();
     }
 #endif
-    // ARM's input-denormal and saturation flags are outside
+    // CodexAstraLocal: ARM's input-denormal and saturation flags are outside
     // portable FE_ALL_EXCEPT. Raise each only on a real worker, while the owner
     // performs no arithmetic, so a missing raw FPSR merge cannot pass by chance.
 #if defined(__aarch64__) && (defined(__GNUC__) || defined(__clang__))
@@ -134,7 +134,7 @@ int main() {
         Require(pool.CreatedWorkers() == 0, "workers created without work");
         auto zero = pool.Run(0, 32, [](auto, auto) { throw std::runtime_error("empty callback"); });
         Require(zero.owner_items == 0 && zero.worker_items == 0, "empty accounting");
-        // A single grain per participant and a common barrier
+        // CodexAstraLocal: A single grain per participant and a common barrier
         // require every configured thread to execute; timing cannot fake coverage.
         std::barrier meet{static_cast<std::ptrdiff_t>(cores)};
         std::mutex seen_mutex;
@@ -155,7 +155,7 @@ int main() {
             const unsigned count = (round * 193 + 17) % 12003;
             std::vector<std::atomic<unsigned>> visits(count);
             std::vector<std::uint64_t> values(count);
-            // Change rounding after pool creation so accidental
+            // CodexAstraLocal: Change rounding after pool creation so accidental
             // inheritance or stale previous-job state fails, including serial jobs.
             const int rounding = round % 2 ? FE_UPWARD : FE_DOWNWARD;
             std::fesetround(rounding);
@@ -181,7 +181,7 @@ int main() {
             }
             ++jobs;
         }
-        // A callback failure must drain all outstanding borrows,
+        // CodexAstraLocal: A callback failure must drain all outstanding borrows,
         // propagate to the owner, and leave the same pool reusable without stale work.
         std::atomic<unsigned> active{};
         bool caught = false;

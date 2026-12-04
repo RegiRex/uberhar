@@ -8,7 +8,7 @@
 #include <dynarmic/interface/optimization_flags.h>
 #include "common/assert.h"
 #include "common/microprofile.h"
-#include "common/scope_exit.h" // Clear execution ownership on every C++ return.
+#include "common/scope_exit.h" // CodexAstraLocal: Clear execution ownership on every C++ return.
 #include "core/arm/dynarmic/arm_dynarmic.h"
 #include "core/arm/dynarmic/arm_dynarmic_cp15.h"
 #include "core/arm/dynarmic/arm_exclusive_monitor.h"
@@ -21,7 +21,7 @@
 #endif
 #include "core/hle/kernel/svc.h"
 #include "core/memory.h"
-#include "video_core/shader_recovery_error.h" // Only typed renderer failures stop safely.
+#include "video_core/shader_recovery_error.h" // CodexAstraLocal: Only typed renderer failures stop safely.
 
 #ifndef SIGILL
 constexpr u32 SIGILL = 4;
@@ -89,7 +89,7 @@ public:
     }
 
     void CallSVC(std::uint32_t swi) override {
-        // Generated ARM frames are not an exception-unwind
+        // CodexAstraLocal: Generated ARM frames are not an exception-unwind
         // boundary. SVC already emits CheckHalt after this callback; return
         // normally through it and rethrow immediately from Run/Step instead.
         try {
@@ -203,7 +203,7 @@ ARM_Dynarmic::~ARM_Dynarmic() = default;
 MICROPROFILE_DEFINE(ARM_Jit, "ARM JIT", "ARM JIT", MP_RGB(255, 64, 64));
 
 void ARM_Dynarmic::Run() {
-    // Deliver terminal state even on debugger early returns.
+    // CodexAstraLocal: Deliver terminal state even on debugger early returns.
     if (renderer_failure) [[unlikely]] {
         std::rethrow_exception(renderer_failure);
     }
@@ -222,7 +222,7 @@ void ARM_Dynarmic::Run() {
 }
 
 void ARM_Dynarmic::Step() {
-    // Step has the same terminal/error ownership as Run.
+    // CodexAstraLocal: Step has the same terminal/error ownership as Run.
     if (renderer_failure) [[unlikely]] {
         std::rethrow_exception(renderer_failure);
     }

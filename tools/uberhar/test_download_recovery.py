@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fault-inject production readback and debug-scope cleanup.
+"""CodexAstraUlt-2: Fault-inject production readback and debug-scope cleanup.
 
 Execute the actual Surface::Download control flow and DebugScope destructor with
 mock scheduler/storage plumbing. Replace only Vulkan copy-command construction
@@ -26,7 +26,7 @@ def main() -> None:
     parser.add_argument("--sanitize", action="store_true")
     args = parser.parse_args()
     source = args.source.read_text()
-    # Keep transfer end-reason tagging source-derived while the
+    # CodexAstraUlt-2: Keep transfer end-reason tagging source-derived while the
     # scheduler remains a fault-injection endpoint, not a Vulkan implementation.
     pass_header = args.source.with_name('vk_render_manager.h').read_text()
     pass_reason = re.search(r'enum class PassEndReason[^;]+;', pass_header)
@@ -34,7 +34,7 @@ def main() -> None:
         raise RuntimeError('Render-pass reason declaration changed')
     download = extract(source, "void Surface::Download(")
     debug = extract(source, "DebugScope::~DebugScope()")
-    # Omit Vulkan payload construction, preserving its one Record
+    # CodexAstraUlt-2: Omit Vulkan payload construction, preserving its one Record
     # call and every production branch/completion/exception boundary around it.
     begin = download.index("    const RecordParams params = {")
     end = download.index("\n        });", begin) + len("\n        });")
@@ -63,7 +63,7 @@ struct TextureBlit {};
 }
 namespace Vulkan {
 using u32 = unsigned;
-// Uberhar UBERHAR_PASS_REASON
+// CodexAstraUlt-2 UBERHAR_PASS_REASON
 struct Scheduler {
     VideoCore::ShaderFailureState failure;
     std::string fail_at;
@@ -126,7 +126,7 @@ struct DebugScope {
     ~DebugScope();
 };
 '''
-    harness = harness.replace('// Uberhar UBERHAR_PASS_REASON', pass_reason.group())
+    harness = harness.replace('// CodexAstraUlt-2 UBERHAR_PASS_REASON', pass_reason.group())
     tests = r'''
 } // namespace Vulkan
 
@@ -146,7 +146,7 @@ int main() {
             }
             healthy.emplace_back("finish");
             healthy.emplace_back("commit");
-            // Inject at every actual scheduling/sync point,
+            // CodexAstraUlt-2: Inject at every actual scheduling/sync point,
             // including the D24S8 early-return path and failed readback Finish.
             for (std::size_t fault = 0; fault < healthy.size(); ++fault) {
                 Scheduler scheduler;
@@ -157,7 +157,7 @@ int main() {
                 try { surface.Download({}, {}); }
                 catch (const VideoCore::ShaderRecoveryError&) { caught = true; }
                 Check(caught != succeeds, "Readback failure did not reach its caller");
-                // Tagging must describe the existing readback
+                // CodexAstraUlt-2: Tagging must describe the existing readback
                 // boundary even when its scheduler endpoint rejects the work.
                 Check(surface.runtime.renderpass_cache.last_reason == PassEndReason::Transfer,
                       "Readback boundary lost its transfer reason");

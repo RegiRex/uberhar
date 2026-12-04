@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute real accelerated enqueue and no-target cached-use branches."""
+"""CodexAstraLocal: Execute real accelerated enqueue and no-target cached-use branches."""
 import argparse
 import json
 import os
@@ -18,17 +18,17 @@ def main():
            ROOT/'tools/uberhar/test_cached_buffer_draw_use.cpp',
            ROOT/'src/video_core/renderer_vulkan/uberhar_pass_counters.h',
            ROOT/'src/video_core/renderer_vulkan/vk_rasterizer.cpp']
-    proof={'author':'Uberhar','status':'INCOMPLETE','inputs':{str(p):digest(p) for p in paths},'variants':[]}
+    proof={'author':'CodexAstraLocal','status':'INCOMPLETE','inputs':{str(p):digest(p) for p in paths},'variants':[]}
     try:
         source=paths[-1].read_text();fixture=(ROOT/'tools/uberhar/test_cached_buffer_draw_use.cpp').read_text()
         draw=definition(source,'bool RasterizerVulkan::Draw(')
         no_target=definition(draw,'    if (!framebuffer->Handle())')
         accelerate=definition(source,'bool RasterizerVulkan::AccelerateDrawBatchInternal(')
         marker=definition(source,'void RasterizerVulkan::MarkCachedShaderBuffersUsed()')
-        # Defects remove actual enqueue stamps or move them
+        # CodexAstraLocal: Defects remove actual enqueue stamps or move them
         # before setup/refusal. Each must fail a specific observed branch outcome.
         variants=[('candidate',accelerate,None),
-          # Verify complete counter coverage in both real
+          # CodexAstraUlt-2: Verify complete counter coverage in both real
           # accelerated routes without weakening cached-resource assertions.
           ('missing-capture-pass-count',replace_once(accelerate,
            '                renderpass_cache.RecordPassDraw(PassCounters::Kind::Framebuffer);',''),
@@ -36,7 +36,7 @@ def main():
           ('missing-ordinary-pass-count',replace_once(accelerate,
            '\n    renderpass_cache.RecordPassDraw(PassCounters::Kind::Framebuffer);',''),
            b'FAIL actual draw has exactly one complete pass counter\n'),
-          # Optional owner retirement needs actual successful
+          # CodexAstraLocal: Optional owner retirement needs actual successful
           # enqueue evidence in both capture and ordinary branches as well.
           ('missing-capture-pipeline-stamp',replace_once(accelerate,
            '                pipeline_cache.CompleteReadyGpuDraw(ready_vertex_pipeline);',''),
@@ -61,7 +61,7 @@ def main():
             result=subprocess.run([str(case/'fixture')],capture_output=True,timeout=15)
             (case/'run.stdout').write_bytes(result.stdout);(case/'run.stderr').write_bytes(result.stderr)
             if error:require(result.returncode==23 and result.stderr==error,'wrong draw-use defect: '+label+' '+result.stderr.decode())
-            # 192 actual draw cases plus two supported no-target cases remain after retirement.
+            # CodexAstraLocal: 192 actual draw cases plus two supported no-target cases remain after retirement.
             else:require(result.returncode==0 and result.stdout.startswith(b'PASS draw-use cases=194 '),'draw-use candidate '+result.stderr.decode())
             proof['variants'].append({'name':label,'argv':argv,'returncode':result.returncode})
             print(label+': PASS',flush=True)

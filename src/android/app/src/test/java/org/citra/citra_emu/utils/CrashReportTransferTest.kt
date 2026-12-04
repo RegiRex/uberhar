@@ -13,7 +13,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// Provider faults must never consume the only valid crash report.
+// AstraEH: Provider faults must never consume the only valid crash report.
 class CrashReportTransferTest {
     private class Sink : CrashReportTransfer.Destination {
         var bytes: ByteArray? = null

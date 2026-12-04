@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version. Refer to license.txt.
-// Recording Vulkan endpoints execute the actual production
+// CodexAstraLocal: Recording Vulkan endpoints execute the actual production
 // pass bodies without a driver. This validates ordering/guards, not image parity.
 #include <array>
 #include <cstring>
@@ -14,7 +14,7 @@
 #include "common/math_util.h"
 #include "video_core/renderer_vulkan/uberhar_eye_policy.h"
 #include "video_core/renderer_vulkan/uberhar_pass_union.h"
-// Execute the real cheap counter beside the recorded commands.
+// CodexAstraUlt-2: Execute the real cheap counter beside the recorded commands.
 #include "video_core/renderer_vulkan/uberhar_pass_counters.h"
 
 namespace vk {
@@ -59,7 +59,7 @@ struct RenderPassBeginInfo {
     u32 clearValueCount{};
     const ClearValue* pClearValues{};
 };
-// Commands keep their production captures until explicit drain;
+// CodexAstraLocal: Commands keep their production captures until explicit drain;
 // copied clear/barrier bytes expose owner mutation and previous-target mistakes.
 struct Commands {
     struct Begin { RenderPass pass; Framebuffer framebuffer; Rect2D area; u32 clears; ClearValue clear; };
@@ -88,7 +88,7 @@ constexpr u64 VK_NULL_HANDLE = 0;
 constexpr u32 VK_QUEUE_FAMILY_IGNORED = ~u32{};
 constexpr u32 VK_REMAINING_ARRAY_LAYERS = ~u32{};
 namespace Settings {
-// Supply only the existing driver-policy setting endpoint.
+// CodexAstraLocal: Supply only the existing driver-policy setting endpoint.
 struct Flag { bool value{}; bool GetValue() const { return value; } };
 inline struct Values { Flag turnip_pass_end_flush; } values;
 }
@@ -104,7 +104,7 @@ struct Scheduler {
     vk::Commands commands;
     std::vector<std::function<void(vk::CommandBuffer)>> pending;
     unsigned flushes{};
-    // Failed queue admission must not manufacture a counted pass.
+    // CodexAstraUlt-2: Failed queue admission must not manufacture a counted pass.
     bool reject_record{};
     template<class F> void Record(F&& fn) {
         if (reject_record) throw std::runtime_error("modeled queue rejection");
@@ -129,7 +129,7 @@ struct Framebuffer {
     auto Aspects() const { return aspects; }
     auto Extent() const { return extent; }
 };
-// Keep only data consumed by extracted production methods.
+// CodexAstraLocal: Keep only data consumed by extracted production methods.
 // Diagnostic endpoints count invocation but allocate no queries or GPU timings.
 struct RenderManager {
     Instance instance;
@@ -141,7 +141,7 @@ struct RenderManager {
     std::array<vk::ImageAspectFlags, 2> aspects{};
     bool shadow_rendering{}, containment_eligible{}, reuse_contained_pass{true};
     bool diagnostics_enabled{true};
-    // Counters remain enabled when the timestamp observer is OFF.
+    // CodexAstraUlt-2: Counters remain enabled when the timestamp observer is OFF.
     bool counter_enabled{true};
     PassCounters pass_counters;
     PassCounters::Kind counter_managed_kind{PassCounters::Kind::Framebuffer};
@@ -193,7 +193,7 @@ void PassChecks() {
         m.BeginRendering(a, true, true);
         Require(m.diagnostic_reuses == 1, "exact reuse retains original behavior");
     }
-    // Each guard is varied alone; a refusal must end then begin,
+    // CodexAstraLocal: Each guard is varied alone; a refusal must end then begin,
     // rather than only incrementing a counter and leaving stale attachments open.
     for (unsigned variant = 0; variant < 10; ++variant) {
         RenderManager m;
@@ -313,7 +313,7 @@ void PassChecks() {
         Require(m.contained_pass_reuses == (edge == 0 || edge == 5 ? 1u : 0u), "signed/extent containment edge");
     }
 }
-// These checks execute the production Begin/End bodies with
+// CodexAstraUlt-2: These checks execute the production Begin/End bodies with
 // timestamp diagnostics OFF and compare counters to the actual recorded commands.
 void CounterChecks() {
     using namespace Vulkan;
@@ -428,7 +428,7 @@ void EyeChecks() {
     }
 }
 
-// Exact production pass transitions must close A normally and
+// CodexAstraLocal: Exact production pass transitions must close A normally and
 // start the bounded union as B; only subsequent contained draws avoid endings.
 void UnionChecks() {
     using namespace Vulkan;

@@ -21,7 +21,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// Inject connections directly into the real suspending checker;
+// CodexAstraUlt-2: Inject connections directly into the real suspending checker;
 // no global URL handlers, sockets, Android classes or elapsed-time sleeps are used.
 class UberharUpdateCheckerTest {
     private val response = """
@@ -51,7 +51,7 @@ class UberharUpdateCheckerTest {
         }
     }
 
-    // Generate oversized streams lazily so a bounds regression
+    // CodexAstraUlt-2: Generate oversized streams lazily so a bounds regression
     // is exercised without allocating an oversized fixture or contacting a host.
     private class RepeatedStream(private var remaining: Int, private val value: Int) : InputStream() {
         override fun read(): Int {

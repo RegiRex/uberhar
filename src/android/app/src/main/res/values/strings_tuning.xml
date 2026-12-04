@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Advisory tuning never changes a preference or launches a game. -->
+<!-- CodexAstraLocal: Advisory tuning never changes a preference or launches a game. -->
 <resources>
     <string name="tuning_title">Tune performance — advice only</string>
     <string name="tuning_resume">Review performance tuning</string>

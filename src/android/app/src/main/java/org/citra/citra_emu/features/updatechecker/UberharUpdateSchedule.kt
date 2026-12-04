@@ -4,7 +4,7 @@
 
 package org.citra.citra_emu.features.updatechecker
 
-// Main-thread-owned state permits warm reopen checks without
+// CodexAstraUlt-2: Main-thread-owned state permits warm reopen checks without
 // overlapping requests, repeated prompts or a persistent polling worker.
 class UberharUpdateSchedule {
     private var lastStartedMillis: Long? = null
@@ -17,7 +17,7 @@ class UberharUpdateSchedule {
         }
         val previous = lastStartedMillis
         if (previous != null && nowMillis >= previous) {
-            // Null distinguishes the first check at time zero.
+            // CodexAstraUlt-2: Null distinguishes the first check at time zero.
             // A backwards clock or overflow-sized elapsed time allows a retry.
             val elapsed = nowMillis - previous
             if (elapsed >= 0L && elapsed < CHECK_INTERVAL_MILLIS) {
@@ -30,7 +30,7 @@ class UberharUpdateSchedule {
     }
 
     fun complete() {
-        // Completion also covers failure/cancellation; the
+        // CodexAstraUlt-2: Completion also covers failure/cancellation; the
         // start-based cooldown and last offered version intentionally survive.
         inFlight = false
     }
@@ -38,7 +38,7 @@ class UberharUpdateSchedule {
     fun shouldOffer(version: String): Boolean = version != lastOfferedVersion
 
     fun markOffered(version: String) {
-        // Mark only when the UI actually commits the prompt.
+        // CodexAstraUlt-2: Mark only when the UI actually commits the prompt.
         lastOfferedVersion = version
     }
 

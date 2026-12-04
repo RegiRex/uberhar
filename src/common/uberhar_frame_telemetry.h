@@ -9,7 +9,7 @@
 #include <type_traits>
 
 namespace Common::FrameTelemetry {
-// Fixed storage for measured system-end intervals, not display
+// CodexAstraLocal: Fixed storage for measured system-end intervals, not display
 // presents. No allocation, formatting, or clock read occurs in this accumulator.
 constexpr std::uint64_t GuestTicksPerSecond = 268111856;
 constexpr std::uint64_t SectionTargetNs = 1'000'000'000;
@@ -84,7 +84,7 @@ struct Section {
 };
 enum class Kind : std::uint32_t { Context, Window, Final };
 struct Record {
-    // A record is POD so the nonblocking producer copies bounded
+    // CodexAstraLocal: A record is POD so the nonblocking producer copies bounded
     // data only. Context text is populated solely at settings/lifecycle boundaries.
     Kind kind{Kind::Window};
     std::uint64_t run_ns{}, session{}, title{}, sequence{}, context_generation{}, wall_clock_ns{},

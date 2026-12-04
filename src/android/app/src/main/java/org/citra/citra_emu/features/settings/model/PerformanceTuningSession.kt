@@ -19,7 +19,7 @@ import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
 
-/** An advisory per-title journal records requested profiles and native
+/** CodexAstraLocal: An advisory per-title journal records requested profiles and native
  * measurements plus pure-engine decisions before the next manual launch.
  * No setting writes, game launch, save, cache operation or quality change occurs here. */
 class PerformanceTuningSession(private val context: Context, titleId: String) {
@@ -59,7 +59,7 @@ class PerformanceTuningSession(private val context: Context, titleId: String) {
     private fun root(): DocumentFile = requireNotNull(DocumentFile.fromTreeUri(
         context, Uri.parse(DirectoryInitialization.userDirectory)))
 
-    // Unlike a forgiving settings display, admission must fail on
+    // CodexAstraLocal: Unlike a forgiving settings display, admission must fail on
     // unreadable storage. An I/O error must never masquerade as key absence/inheritance.
     private fun readIni(parent: String, name: String): Wini {
         val dir = root().findFile(parent)
@@ -85,7 +85,7 @@ class PerformanceTuningSession(private val context: Context, titleId: String) {
         include("testing", readIni("config", "testing.ini"), listOf("Testing", section))
         include("driver", readIni("config", "drivers.ini"), listOf("Driver.$title"))
         values["directory"] = DirectoryInitialization.userDirectory
-        // Monotonic samples cannot cross a reboot or restored app data on
+        // CodexAstraLocal: Monotonic samples cannot cross a reboot or restored app data on
         // another device. Hash host identity at UI boundaries, never on the native frame path.
         val boot = android.provider.Settings.Global.getInt(context.contentResolver, "boot_count", -1)
         check(boot >= 0) { "Android boot identity is unavailable; this tuning session cannot be compared safely." }
@@ -94,7 +94,7 @@ class PerformanceTuningSession(private val context: Context, titleId: String) {
         values["host/boot"] = boot.toString()
         values["host/deviceId"] = deviceId
         values["host/fingerprint"] = Build.FINGERPRINT
-        // Persisted advice is tied to the installed APK, not a future source tree.
+        // CodexAstraLocal: Persisted advice is tied to the installed APK, not a future source tree.
         values["app/git"] = BuildConfig.GIT_HASH
         values["app/versionName"] = BuildConfig.VERSION_NAME
         values["app/versionCode"] = BuildConfig.VERSION_CODE.toString()
@@ -107,7 +107,7 @@ class PerformanceTuningSession(private val context: Context, titleId: String) {
         return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
 
-    // Display validity is read-only. Historical evidence survives ordinary
+    // CodexAstraLocal: Display validity is read-only. Historical evidence survives ordinary
     // Graphics edits, reboot or APK changes without being shown as a current recommendation.
     fun isContextCurrent(value: JSONObject): Boolean = runCatching {
         value.getString("fixedSettings") == fixedSettingsFingerprint()
@@ -174,7 +174,7 @@ class PerformanceTuningSession(private val context: Context, titleId: String) {
     fun nextFeatures(value: JSONObject): Set<String> =
         if (step(value) == "candidate") requireNotNull(next(value)).features else emptySet()
 
-    // Planning records the suggestion only. The owner edits preferences
+    // CodexAstraLocal: Planning records the suggestion only. The owner edits preferences
     // manually and restarts; begin() checks the resulting native profile before accepting it.
     fun prepare() {
         stopped()
@@ -263,7 +263,7 @@ class PerformanceTuningSession(private val context: Context, titleId: String) {
                     controller.submit(id, comparison(value, event))
                     value.getJSONArray("events").put(event)
                 }
-                // Reuse this exact trailing baseline, not a synthesized reference.
+                // CodexAstraLocal: Reuse this exact trailing baseline, not a synthesized reference.
                 value.put("before", native).put("trial", JSONObject.NULL)
             }
         }
@@ -336,7 +336,7 @@ class PerformanceTuningSession(private val context: Context, titleId: String) {
         value.put("comparisonReport", comparisonReport(value))
     }
 
-    /** Read-only export of measured primary/secondary comparisons.
+    /** CodexAstraLocal: Read-only export of measured primary/secondary comparisons.
      * Each candidate keeps its own verified A/B/A interpolated baseline. Only an
      * explicitly requested, accepted recommendation supplies the secondary reference.
      * No resolution bridge is inferred from archived sessions or missing identities. */
@@ -407,7 +407,7 @@ class PerformanceTuningSession(private val context: Context, titleId: String) {
         if (NativeLibrary.isRunning() && title == "%016X".format(NativeLibrary.getRunningTitleId())) NativeLibrary.cancelTuningSample()
     }
 
-    // Ending a session changes evidence state only; current preferences stay intact.
+    // CodexAstraLocal: Ending a session changes evidence state only; current preferences stay intact.
     fun cancel() {
         val value = requireNotNull(read())
         if (value.getString("state") in listOf("arming", "measuring") && NativeLibrary.isRunning() &&

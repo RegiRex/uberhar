@@ -6,7 +6,7 @@
 #include <cstdint>
 
 namespace Vulkan::UnusedEyePolicy {
-// The opt-in experiment recognizes only dedicated right scanout
+// CodexAstraLocal: The opt-in experiment recognizes only dedicated right scanout
 // targets, not guessed alternating lists or reused offscreen intermediates. This
 // local eligibility test does not prove absence of future guest reads; runtime
 // diagnostics must report that experimental limitation and any observed hazard.

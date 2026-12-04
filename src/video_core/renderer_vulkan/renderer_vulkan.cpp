@@ -81,7 +81,7 @@ RendererVulkan::RendererVulkan(Core::System& system, Pica::PicaCore& pica_,
                                          update_queue,
                                          main_present_window.ImageCount()},
       present_heap{instance, scheduler.GetMasterSemaphore(), PRESENT_BINDINGS, 32} {
-    // Preparation control is launch-owned; the selected eye is
+    // CodexAstraLocal: Preparation control is launch-owned; the selected eye is
     // resolved per frame so later user eye/layout changes refresh correctly.
     prepare_displayed_eye_only = Settings::values.uberhar_prepare_displayed_eye_only.GetValue();
     CompileShaders();
@@ -95,7 +95,7 @@ RendererVulkan::RendererVulkan(Core::System& system, Pica::PicaCore& pica_,
 
 RendererVulkan::~RendererVulkan() {
     vk::Device device = instance.GetDevice();
-    // A reported shader failure must not throw again during teardown.
+    // CodexAstraUlt-2: A reported shader failure must not throw again during teardown.
     scheduler.BeginShutdown();
     scheduler.Finish();
     main_present_window.WaitPresent();
@@ -124,7 +124,7 @@ RendererVulkan::~RendererVulkan() {
 void RendererVulkan::PrepareRendertarget(bool force_both_eyes) {
     const auto& framebuffer_config = pica.regs.framebuffer_config;
     const auto& regs_lcd = pica.regs_lcd;
-    // Prune only an unconsumed top eye. Both active windows must
+    // CodexAstraLocal: Prune only an unconsumed top eye. Both active windows must
     // be mono; screenshot preparation below uses its own complete consumer set.
     prepared_mono_eye = static_cast<int>(Settings::values.mono_render_option.GetValue());
     const auto is_mono = [](const Layout::FramebufferLayout& layout) {
@@ -164,7 +164,7 @@ void RendererVulkan::PrepareDraw(Frame* frame, const Layout::FramebufferLayout& 
     const auto sampler = present_samplers[!Settings::values.filter_mode.GetValue()];
     const auto present_set = present_heap.Commit();
     for (u32 index = 0; index < screen_infos.size(); index++) {
-        // Vulkan still binds three valid descriptors. Alias the
+        // CodexAstraLocal: Vulkan still binds three valid descriptors. Alias the
         // unused slot to this frame's retained selected-eye view, never a stale
         // unprepared texture. Existing cache ownership protects the actual view.
         const u32 source = static_cast<int>(index) == unused_presentation_eye
@@ -173,7 +173,7 @@ void RendererVulkan::PrepareDraw(Frame* frame, const Layout::FramebufferLayout& 
                                      sampler);
     }
 
-    // TEST-ONLY LOG: Label the existing presentation boundary;
+    // CodexAstraUlt-2 TEST-ONLY LOG: Label the existing presentation boundary;
     // remove after pass qualification without changing command ordering.
     renderpass_cache.EndRendering(PassEndReason::Presentation);
     scheduler.Record([this, layout, frame, present_set,
@@ -214,7 +214,7 @@ void RendererVulkan::PrepareDraw(Frame* frame, const Layout::FramebufferLayout& 
         cmdbuf.bindPipeline(vk::PipelineBindPoint::eGraphics, present_pipelines[index]);
         cmdbuf.bindDescriptorSets(vk::PipelineBindPoint::eGraphics, layout, 0, present_set, {});
     });
-    // TEST-ONLY LOG: This direct pass bypasses RenderManager;
+    // CodexAstraUlt-2 TEST-ONLY LOG: This direct pass bypasses RenderManager;
     // count each queued window/screenshot pass, not each display refresh.
     // Remove after pass qualification; area is not measured shaded pixels.
     renderpass_cache.RecordPassBegin(PassCounters::Kind::Presentation,
@@ -671,7 +671,7 @@ void RendererVulkan::FillScreen(Common::Vec3<u8> color, const TextureInfo& textu
             },
     };
 
-    // TEST-ONLY LOG: This is a transfer clear, not an extra
+    // CodexAstraUlt-2 TEST-ONLY LOG: This is a transfer clear, not an extra
     // render pass; retain the distinction until pass qualification completes.
     renderpass_cache.EndRendering(PassEndReason::Clear);
     scheduler.Record([image = texture.image, clear_color](vk::CommandBuffer cmdbuf) {
@@ -802,10 +802,10 @@ void RendererVulkan::DrawSingleScreen(u32 screen_id, float x, float y, float w, 
         cmdbuf.bindVertexBuffers(0, vertex_buffer.Handle(), {0});
         cmdbuf.draw(4, 1, first_vertex, 0);
     });
-    // TEST-ONLY LOG: Count actual presentation draws; remove
+    // CodexAstraUlt-2 TEST-ONLY LOG: Count actual presentation draws; remove
     // after pass qualification, retaining the existing dirty-state update.
     renderpass_cache.RecordPassDraw(PassCounters::Kind::Presentation);
-    // Presentation shares this scheduler and overwrites fragment constants.
+    // AstraEH: Presentation shares this scheduler and overwrites fragment constants.
     scheduler.MakeDirty(StateFlags::FragmentConstants);
 }
 
@@ -880,10 +880,10 @@ void RendererVulkan::DrawSingleScreenStereo(u32 screen_id_l, u32 screen_id_r, fl
         cmdbuf.bindVertexBuffers(0, vertex_buffer.Handle(), {0});
         cmdbuf.draw(4, 1, first_vertex, 0);
     });
-    // TEST-ONLY LOG: Stereo composition is one queued draw here;
+    // CodexAstraUlt-2 TEST-ONLY LOG: Stereo composition is one queued draw here;
     // remove after pass qualification, without inferring guest eye passes.
     renderpass_cache.RecordPassDraw(PassCounters::Kind::Presentation);
-    // Presentation shares this scheduler and overwrites fragment constants.
+    // AstraEH: Presentation shares this scheduler and overwrites fragment constants.
     scheduler.MakeDirty(StateFlags::FragmentConstants);
 }
 
@@ -1060,7 +1060,7 @@ void RendererVulkan::DrawScreens(Frame* frame, const Layout::FramebufferLayout& 
     DrawCursor(layout);
 
     scheduler.Record([](vk::CommandBuffer cmdbuf) { cmdbuf.endRenderPass(); });
-    // TEST-ONLY LOG: Close the directly queued presentation
+    // CodexAstraUlt-2 TEST-ONLY LOG: Close the directly queued presentation
     // pass in the accounting only; remove after pass qualification.
     renderpass_cache.RecordPassEnd(PassCounters::Kind::Presentation, PassEndReason::Presentation);
 }
@@ -1123,7 +1123,7 @@ void RendererVulkan::DrawCursor(const Layout::FramebufferLayout& layout) {
         const u32 first_vertex = static_cast<u32>(offset) / (sizeof(float) * 2);
         cmdbuf.draw(12, 1, first_vertex, 0);
     });
-    // TEST-ONLY LOG: Include a visible cursor's queued draw;
+    // CodexAstraUlt-2 TEST-ONLY LOG: Include a visible cursor's queued draw;
     // remove after pass qualification. Hidden cursors return before this hook.
     renderpass_cache.RecordPassDraw(PassCounters::Kind::Presentation);
 }
@@ -1150,7 +1150,7 @@ void RendererVulkan::SwapBuffers() {
 
     const Layout::FramebufferLayout& layout = render_window.GetFramebufferLayout();
     PrepareRendertarget();
-    // TEST-ONLY LOG: Remove after presentation pruning coverage
+    // CodexAstraLocal TEST-ONLY LOG: Remove after presentation pruning coverage
     // is qualified; no per-draw logging and no added GPU synchronization.
     const auto report_now = std::chrono::steady_clock::now();
     if (report_now >= presentation_next_report) {
@@ -1200,7 +1200,7 @@ void RendererVulkan::RenderScreenshot() {
     if (!settings.screenshot_requested.exchange(false)) {
         return;
     }
-    // A screenshot can arrive after ordinary preparation and
+    // CodexAstraLocal: A screenshot can arrive after ordinary preparation and
     // request a different stereo layout. Prepare both before consuming that request.
     if (prepare_displayed_eye_only) PrepareRendertarget(true);
 

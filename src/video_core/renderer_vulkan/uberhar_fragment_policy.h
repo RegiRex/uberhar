@@ -8,7 +8,7 @@
 #include "common/common_types.h"
 
 namespace Vulkan::ReadyFragmentPolicy {
-// Bound optional specialization independently of mandatory recovery.
+// AstraPro: Bound optional specialization independently of mandatory recovery.
 // Repeated draw demand, not FPS, controls admission. A miss always retains a CPU
 // draw; this gate cannot select a shader or infer that specialization is faster.
 constexpr std::size_t MaxModules = 128;
@@ -16,7 +16,7 @@ constexpr u32 WarmupDraws = 16;
 constexpr bool PreferSpecialized(bool force_generic, bool cacheable) {
     return !force_generic && cacheable;
 }
-// Only an optional GPU specialization can omit generic transport.
+// AstraPro: Only an optional GPU specialization can omit generic transport.
 // Any failed promotion re-enters the CPU draw with ready_gpu=false.
 constexpr bool NeedsDynamicTransport(bool covered, bool ready_gpu, bool prefer_specialized) {
     return covered && !(ready_gpu && prefer_specialized);
@@ -34,7 +34,7 @@ class DemandGate {
         u32 count{};
     };
 public:
-    // A hash collision can defer work, never alias two shader configs.
+    // AstraPro: A hash collision can defer work, never alias two shader configs.
     // Saturate counts to avoid wrap and retain no guest pointers or vertex data.
     bool Observe(u64 hash, const Key& key) {
         auto& entry = entries[hash % Capacity];

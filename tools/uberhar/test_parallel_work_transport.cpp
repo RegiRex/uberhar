@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// A finite transport fixture uses the exact pool with
+// CodexAstraLocal: A finite transport fixture uses the exact pool with
 // two test-only call seams: synthetic syscall outcomes and a delayed final Wake.
 // The normal path still executes real Linux/Android futex syscalls.
 #include <atomic>
@@ -20,7 +20,7 @@
 
 namespace FutexTest {
 inline std::atomic<unsigned> mode{}, calls{}, retry_index{}, clock_reads{};
-// Only the isolated counted-clock header calls this endpoint.
+// CodexAstraLocal: Only the isolated counted-clock header calls this endpoint.
 inline std::chrono::steady_clock::time_point ReadClock() {
     return std::chrono::steady_clock::time_point{std::chrono::nanoseconds{10 * ++clock_reads}};
 }
@@ -30,7 +30,7 @@ long Syscall(long number, std::uint32_t* word, int operation, std::uint32_t valu
              const void* timeout, const void* second, unsigned mask) {
     ++calls;
     const auto selected = mode.load();
-    // Error controls do not install seccomp or alter host policy.
+    // CodexAstraLocal: Error controls do not install seccomp or alter host policy.
     if (selected == 1) { errno = ENOSYS; return -1; }
     if (selected == 2) { errno = EINVAL; return -1; }
     if (selected == 3 && operation == FUTEX_WAIT_PRIVATE) {
@@ -57,7 +57,7 @@ static void Require(bool okay, const char* why) {
     if (!okay) throw std::runtime_error(why);
 }
 
-// Real-clock bounds and FP parity cover zero, owner-only and
+// CodexAstraLocal: Real-clock bounds and FP parity cover zero, owner-only and
 // joined work; the counted variant proves unmeasured calls read no clock.
 static void Timing(bool counted) {
     using namespace Common::Uberhar;
@@ -123,7 +123,7 @@ static int Execute(int argc, char** argv) {
         return 0;
     }
     if (argument == "permanent-wait" || argument == "permanent-wake") {
-        // A permanent transport error has a terminal contract;
+        // CodexAstraLocal: A permanent transport error has a terminal contract;
         // returning or retrying forever is a test failure, not a graceful drain.
         std::set_terminate(+[] { std::_Exit(77); });
         FutexTest::mode = 2;
@@ -149,7 +149,7 @@ static int Execute(int argc, char** argv) {
     Require(ParallelFutexWord::Available(), "real futex unavailable in local fixture");
     { ParallelWork identity{1};
       Require(std::string_view{identity.WaitTransport()} == "futex", "actual futex transport identity"); }
-    // Real mismatch must return immediately and preserve errno;
+    // CodexAstraLocal: Real mismatch must return immediately and preserve errno;
     // a stale notification cannot satisfy an unchanged user-space predicate.
     ParallelFutexWord word;
     errno = EDOM;
@@ -162,7 +162,7 @@ static int Execute(int argc, char** argv) {
     Require(word.Load() == 0xffffffffU, "generation before wrap");
     word.Publish();
     Require(word.Load() == 0, "generation wrap");
-    // EINTR/EAGAIN controls execute the exact Wait and owner
+    // CodexAstraLocal: EINTR/EAGAIN controls execute the exact Wait and owner
     // predicate loop; after three synthetic returns the real syscall blocks
     // until the worker releases a valid result. No policy change is involved.
     {
@@ -181,7 +181,7 @@ static int Execute(int argc, char** argv) {
                 "interrupt/mismatch lost completion");
         Require(FutexTest::retry_index >= 3, "retry seam not exercised");
     }
-    // Force the final worker to pause AFTER releasing count0
+    // CodexAstraLocal: Force the final worker to pause AFTER releasing count0
     // but BEFORE notifying. Owner observes completion, destroys the old borrow,
     // publishes the next job, then releases the delayed notification. The old
     // Wake must be harmless and the worker must acquire the new generation.
@@ -209,7 +209,7 @@ static int Execute(int argc, char** argv) {
         Require(new_visits == 2 && second.owner_items == 1 && second.worker_items == 1,
                 "delayed old notification corrupted new job");
     }
-    // Repeated short-lived owners cover sleeping-stop and heap
+    // CodexAstraLocal: Repeated short-lived owners cover sleeping-stop and heap
     // address reuse; the underlying regression separately checks callback drain.
     for (unsigned i = 0; i < 16; ++i) {
         ParallelWork pool{2};
@@ -221,7 +221,7 @@ static int Execute(int argc, char** argv) {
     return 0;
 }
 
-// Assertion failures are explicit finite child outcomes, never
+// CodexAstraLocal: Assertion failures are explicit finite child outcomes, never
 // confused with successful mutation rejection by an unrelated crash/timeout.
 int main(int argc, char** argv) {
     try { return Execute(argc, argv); }

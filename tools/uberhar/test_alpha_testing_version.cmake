@@ -1,4 +1,4 @@
-# Exercise the actual version parser and generated native/UI decision,
+# CodexAstraLocal: Exercise the actual version parser and generated native/UI decision,
 # including retained alpha settings becoming inert in beta/full builds.
 if(NOT DEFINED TEST_OUTPUT)
     message(FATAL_ERROR "TEST_OUTPUT is required")

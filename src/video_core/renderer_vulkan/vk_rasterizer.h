@@ -4,20 +4,20 @@
 
 #pragma once
 
-#include <chrono> // CPU bridge batch timing.
+#include <chrono> // AstraEH: CPU bridge batch timing.
 
 #include "video_core/rasterizer_accelerated.h"
-// Keep the recovered optional output guard owned by the renderer.
+// CodexAstraLocal: Keep the recovered optional output guard owned by the renderer.
 #include "video_core/renderer_vulkan/uberhar_gpu_output_policy.h"
-#include "video_core/renderer_vulkan/uberhar_eye_policy.h" // Separate opt-in eye policy.
-#include "video_core/renderer_vulkan/vk_compute_rect.h" // Bounded compute test path.
-// Independent Calculated runtime owners are retired.
+#include "video_core/renderer_vulkan/uberhar_eye_policy.h" // CodexAstraLocal: Separate opt-in eye policy.
+#include "video_core/renderer_vulkan/vk_compute_rect.h" // AstraEH: Bounded compute test path.
+// CodexAstraLocal: Independent Calculated runtime owners are retired.
 #include "video_core/renderer_vulkan/vk_descriptor_update_queue.h"
 #include "video_core/renderer_vulkan/vk_pipeline_cache.h"
 #include "video_core/renderer_vulkan/vk_render_manager.h"
 #include "video_core/renderer_vulkan/vk_stream_buffer.h"
 #include "video_core/renderer_vulkan/vk_texture_runtime.h"
-#include "video_core/uberhar_frame_workload_census_log.h" // Bounded optional records.
+#include "video_core/uberhar_frame_workload_census_log.h" // CodexAstraLocal: Bounded optional records.
 
 namespace Frontend {
 class EmuWindow;
@@ -57,7 +57,7 @@ public:
                                   const VideoCore::DiskResourceLoadCallback& callback) override;
 
     void DrawTriangles() override;
-    // Ordered state preparation and independently owned CPU
+    // CodexAstraLocal: Ordered state preparation and independently owned CPU
     // vertices meet only at the final coherent upload command.
     DeferredHardwareWriter PrepareDeferredVertices(u32 count) const override;
     bool DrawDeferredVertices(const std::shared_ptr<Pica::CpuDrawPacket>& packet) override;
@@ -73,10 +73,10 @@ public:
     bool AccelerateDisplay(const Pica::FramebufferConfig& config, PAddr framebuffer_addr,
                            u32 pixel_stride, ScreenInfo& screen_info);
     bool AccelerateDrawBatch(bool is_indexed) override;
-    // Opt-in Combo route; no partial draws on a false return.
+    // AstraPro: Opt-in Combo route; no partial draws on a false return.
     bool AccelerateDrawBatchReady(bool is_indexed) override;
 
-    // PicaCore uses this only immediately after the unsubmitted GPU attempt.
+    // AstraEH: PicaCore uses this only immediately after the unsubmitted GPU attempt.
     bool HasPreparedCpuVertexBridge() const override {
         return cpu_bridge.ready != nullptr;
     }
@@ -93,29 +93,29 @@ private:
     void SyncAndUploadLUTsLF();
 
     /// Syncs all enabled PICA texture units
-    // Only graphics shader consumers bind sampled textures.
+    // CodexAstraLocal: Only graphics shader consumers bind sampled textures.
     void SyncTextureUnits(const Framebuffer* framebuffer);
 
     /// Syncs all utility textures in the fragment shader.
     void SyncUtilityTextures(const Framebuffer* framebuffer);
 
     /// Binds the PICA shadow cube required for shadow mapping
-    // Graphics shadow sampling has no retired compute feedback argument.
+    // CodexAstraLocal: Graphics shadow sampling has no retired compute feedback argument.
     void BindShadowCube(const Pica::TexturingRegs::FullTextureConfig& texture);
 
     /// Binds a texture cube to texture unit 0
-    // Graphics cube sampling keeps only its actual texture input.
+    // CodexAstraLocal: Graphics cube sampling keeps only its actual texture input.
     void BindTextureCube(const Pica::TexturingRegs::FullTextureConfig& texture);
 
     /// Upload the uniform blocks to the uniform buffer object
     void UploadUniforms(bool accelerate_draw);
 
-    // Retain clean cached UBO/LUT ranges through the final
+    // CodexAstraLocal: Retain clean cached UBO/LUT ranges through the final
     // consuming draw tick, independently of whether this draw uploaded them.
     void MarkCachedShaderBuffersUsed();
 
     /// Generic draw function for DrawTriangles and AccelerateDrawBatch
-    // Deferred CPU output changes only geometry readiness;
+    // CodexAstraLocal: Deferred CPU output changes only geometry readiness;
     // live draw state and every resource decision stay on the current owner.
     bool Draw(bool accelerate, bool is_indexed,
               const std::shared_ptr<Pica::CpuDrawPacket>& deferred = {});
@@ -132,7 +132,7 @@ private:
     /// Setup the fixed attribute emulation in vulkan
     void SetupFixedAttribs();
 
-    // Both cold loading and rights switches use this one-shot
+    // CodexAstraLocal: Both cold loading and rights switches use this one-shot
     // diagnostic initializer; Native/Custom never read the optional sidecar.
     void InitializeVertexCapture(u64 title) noexcept;
     /// Setup vertex shader for AccelerateDrawBatch
@@ -153,49 +153,49 @@ private:
     TextureRuntime runtime;
     RasterizerCache res_cache;
 
-    // Created only for a selected test profile; custom rendering allocates nothing.
+    // AstraEH: Created only for a selected test profile; custom rendering allocates nothing.
     std::unique_ptr<ComputeRectRenderer> compute_rect;
-    // Combo rectangle resources retain their existing ownership.
+    // CodexAstraLocal: Combo rectangle resources retain their existing ownership.
     VertexLayout software_layout;
     std::array<u32, 16> binding_offsets{};
     std::array<bool, 16> enable_attributes{};
     std::array<vk::Buffer, 16> vertex_buffers;
     VertexArrayInfo vertex_info;
     PipelineInfo pipeline_info{};
-    // One draw's pre-submission CPU routing decision, consumed by DrawTriangles.
+    // AstraEH: One draw's pre-submission CPU routing decision, consumed by DrawTriangles.
     PipelineCache::CpuBridgePreparation cpu_bridge{};
-    // Scoped to one call; no ready handle survives a draw or title switch.
-    // Bounded host-state evidence shared by Native and Combo.
+    // AstraPro: Scoped to one call; no ready handle survives a draw or title switch.
+    // AstraPro: Bounded host-state evidence shared by Native and Combo.
     u32 fixed_attribute_max_bytes{};
     u64 fixed_attribute_over_legacy{}, diagnostic_draws{};
-    // TEST-ONLY LOG: Actual ordinary-HW dispatch coverage; remove after placement tests.
+    // CodexAstraLocal TEST-ONLY LOG: Actual ordinary-HW dispatch coverage; remove after placement tests.
     u64 ordinary_gpu_draws{}, ordinary_gpu_vertices{};
-    // Count input fallbacks; only the first four emit a record.
+    // CodexAstraUlt-2: Count input fallbacks; only the first four emit a record.
     u64 ready_vertex_zero_stride_rejections{};
-    // Count each additional input-parity fallback separately, with
+    // CodexAstraUlt: Count each additional input-parity fallback separately, with
     // four records per reason and one reliable summary at rasterizer teardown.
     std::array<u64, static_cast<std::size_t>(ReadyVertexPolicy::InputLayoutIssue::Count)>
         ready_vertex_layout_rejections{};
-    // Count lit draws lacking GPU quaternion correction; only four
+    // CodexAstraUlt: Count lit draws lacking GPU quaternion correction; only four
     // detail records per rasterizer, followed by one existing teardown summary.
     u64 ready_vertex_quaternion_rejections{};
-    // Optional-only output-default containment; no shader/register
+    // CodexAstraUlt: Optional-only output-default containment; no shader/register
     // mutation. Exact program memoization is lazy and bounded to 128 entries.
-    // This memo and its counters die with the rasterizer; no
+    // CodexAstraLocal: This memo and its counters die with the rasterizer; no
     // app cache files, Native shader state or cross-title verdicts are persisted.
     ReadyVertexPolicy::OutputWriteMemo<> ready_vertex_output_writes;
     u64 ready_vertex_output_checks{}, ready_vertex_output_w_checks{},
         ready_vertex_output_rejections{};
     std::chrono::steady_clock::time_point next_draw_snapshot{};
-    // Existing TickFrame owner samples memory at most every 30 seconds;
+    // CodexAstraUlt: Existing TickFrame owner samples memory at most every 30 seconds;
     // the clock is checked once per 64 completed frames, never once per draw.
     u64 memory_diagnostic_frames{};
     std::chrono::steady_clock::time_point next_memory_snapshot{};
     bool ready_vertex_attempt{};
-    // Launch-owned experiment controls keep settings resolution
+    // CodexAstraLocal: Launch-owned experiment controls keep settings resolution
     // out of the per-draw path. Counters are reported at the existing frame boundary.
     bool include_scissor{};
-    // Launch-owned exact postpacked rejection. Timings sample
+    // CodexAstraLocal: Launch-owned exact postpacked rejection. Timings sample
     // inspection/compaction only; original guest execution/packing remains intact.
     bool cpu_clip_reject{};
     u64 clip_attempts{}, clip_eligible{}, clip_ineligible{}, clip_triangles{}, clip_rejected{}, clip_bytes{},
@@ -209,18 +209,18 @@ private:
     std::array<u64, static_cast<std::size_t>(UnusedEyePolicy::Decision::Count)> eye_decisions{};
     u64 eye_draws_omitted{}, eye_cpu_vertices_retained{}, eye_gpu_vertices_omitted{};
     std::array<std::pair<PAddr, u64>, 2> omitted_eye_ranges{};
-    // Observed later consumers invalidate the experiment for
+    // CodexAstraLocal: Observed later consumers invalidate the experiment for
     // the session and emit an error; they cannot recover already omitted output.
     void ObserveOmittedEyeRead(PAddr address, u64 size);
     void ObserveEyeTextureReads();
     void ReportWorkReduction(bool final);
     bool TryOmitUnusedEye(bool accelerate, u32 cpu_vertices);
-    // TEST-ONLY LOG: Retire with scissor/eye experiment qualification.
+    // CodexAstraLocal TEST-ONLY LOG: Retire with scissor/eye experiment qualification.
     u64 narrowed_scissors{}, scissor_area_before{}, scissor_area_after{};
     u64 scissor_no_change{}, scissor_empty{}, eye_cheap_gate_refusals{};
     std::chrono::steady_clock::time_point next_work_report{};
     GraphicsPipeline* ready_vertex_pipeline{};
-    // No capture allocation exists without a valid opt-in file.
+    // CodexAstraLocal: No capture allocation exists without a valid opt-in file.
     std::unique_ptr<VertexCapture::Session> vertex_capture;
     bool vertex_capture_initialized{};
     std::chrono::steady_clock::time_point cpu_bridge_start{};

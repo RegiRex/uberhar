@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version
-// Export the existing text logs and incident-only saved files through staged copies.
+// AstraEH: Export the existing text logs and incident-only saved files through staged copies.
 package org.citra.citra_emu.utils
 
 import android.content.Context
@@ -14,7 +14,7 @@ import java.util.UUID
 import org.json.JSONObject
 import java.time.Instant
 
-// A concrete provider subclass avoids device-specific direct FileProvider issues.
+// AstraEH: A concrete provider subclass avoids device-specific direct FileProvider issues.
 class LogFileProvider : FileProvider()
 
 object LogExporter {
@@ -27,7 +27,7 @@ object LogExporter {
         val telemetry: Boolean = false
     )
 
-    // Required compact telemetry chunks remain independently exportable
+    // CodexAstraLocal: Required compact telemetry chunks remain independently exportable
     // even after the ordinary file cap; crash-only artifacts stay outside this picker.
     fun choices(context: Context): List<Choice> {
         val flushed = Log.flush()
@@ -66,13 +66,13 @@ object LogExporter {
         }
     }
 
-    // The file picker may outlive the current Activity or app process. Stage a
+    // AstraEH: The file picker may outlive the current Activity or app process. Stage a
     // byte-for-byte snapshot first so later log rotation cannot export another session.
     fun snapshot(context: Context, choice: Choice, style: LogExportNames.Style): File {
         val flushed = !choice.current || Log.flush()
         if (!flushed) throw IOException("Log flush did not complete")
         val root = File(context.cacheDir, DIRECTORY).apply { mkdirs() }
-        // Only expired export copies are cleaned; never touch source logs or saves.
+        // AstraEH: Only expired export copies are cleaned; never touch source logs or saves.
         val expiry = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
         root.listFiles()?.filter {
             it.isDirectory && it.lastModified() < expiry
@@ -111,7 +111,7 @@ object LogExporter {
         }
     }
 
-    // Saved-state paths can reference only a staged file inside the export root.
+    // AstraEH: Saved-state paths can reference only a staged file inside the export root.
     fun restore(context: Context, relative: String): File {
         val root = File(context.cacheDir, DIRECTORY).canonicalFile
         val file = File(root, relative).canonicalFile

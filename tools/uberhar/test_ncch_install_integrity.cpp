@@ -1,4 +1,4 @@
-// Exercise the real NCCH streaming transformation and verifier with synthetic bytes.
+// CodexAstraLocal: Exercise the real NCCH streaming transformation and verifier with synthetic bytes.
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -38,7 +38,7 @@ std::array<u8,16> GetNormalKey(KeySlotID slot) {
 namespace FileSys { std::optional<std::array<u8,16>> GetSeed(u64) { return {}; } }
 namespace FileUtil {
 constexpr u32 MakeMagic(char a,char b,char c,char d) { return u32(a)|(u32(b)<<8)|(u32(c)<<16)|(u32(d)<<24); }
-// Recording raw output controls short writes/close failures; crypto remains real.
+// CodexAstraLocal: Recording raw output controls short writes/close failures; crypto remains real.
 class IOFileBase {
 public:
  std::vector<u8> bytes;
@@ -68,7 +68,7 @@ void Crypt(std::vector<u8>& data,std::size_t start,std::size_t length,Key key,Ke
  cipher.ProcessData(data.data()+start,data.data()+start,length);
 }
 struct Sample { std::vector<u8> encoded,expected; };
-// Independently assemble header hashes and ciphertext for primary/secondary regions.
+// CodexAstraLocal: Independently assemble header hashes and ciphertext for primary/secondary regions.
 Sample Make(bool exefs=true,bool romfs=true,bool exheader=true) {
  NCCH_Header h{};h.magic=FileUtil::MakeMagic('N','C','C','H');h.version=2;h.content_size=20;
  h.program_id=0x0004000001234500ULL;h.secondary_key_slot=1;h.no_crypto.Assign(0);

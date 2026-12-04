@@ -12,7 +12,7 @@
 #include "common/logging/log.h"
 #include "common/scope_exit.h"
 #include "common/settings.h"
-#include "common/uberhar_cpu_work_budget.h" // Configure immutable process diagnostics before pools.
+#include "common/uberhar_cpu_work_budget.h" // CodexAstraLocal: Configure immutable process diagnostics before pools.
 #include "core/arm/arm_interface.h"
 #include "core/arm/exclusive_monitor.h"
 #include "core/hle/service/cam/cam.h"
@@ -58,7 +58,7 @@
 #include "video_core/custom_textures/custom_tex_manager.h"
 #include "video_core/gpu.h"
 #include "video_core/renderer_base.h"
-#include "video_core/shader_recovery_error.h" // Stop unsupported isolated startup.
+#include "video_core/shader_recovery_error.h" // CodexAstraLocal: Stop unsupported isolated startup.
 
 namespace Core {
 
@@ -118,7 +118,7 @@ System::ResultStatus System::RunLoop(bool tight_loop) {
             // Treat reset as shutdown if we are doing the initial setup
             return ResultStatus::ShutdownRequested;
         }
-        // A failed reload is terminal once Reset has shut down
+        // CodexAstraLocal: A failed reload is terminal once Reset has shut down
         // the previous core; preserve its status instead of reporting success.
         return Reset();
     }
@@ -169,17 +169,17 @@ System::ResultStatus System::RunLoop(bool tight_loop) {
         const u32 slot = save_state_slot;
         save_state_request_status = SaveStateStatus::NONE;
         LOG_INFO(Core, "Begin load of slot {}", slot);
-        // Loading can move guest time forward or backward; exclude that frame interval.
+        // AstraEH: Loading can move guest time forward or backward; exclude that frame interval.
         perf_stats->BeginUberharPause("savestate_load");
         SCOPE_EXIT({ perf_stats->EndUberharPause(); });
         try {
             System::LoadState(slot);
             LOG_INFO(Core, "Load completed");
         } catch (const VideoCore::ShaderRecoveryError& e) {
-            // An unavailable renderer during restore must not
+            // CodexAstraLocal: An unavailable renderer during restore must not
             // become a recoverable save-file error or escape a frontend loop.
             SetStatus(ResultStatus::ErrorRendererRecovery, e.what());
-            // Log line: Preserve one terminal restore diagnostic.
+            // CodexAstraLocal Log Line: Preserve one terminal restore diagnostic.
             LOG_ERROR(Core, "Renderer stopped during restore: {}", e.what());
             return ResultStatus::ErrorRendererRecovery;
         } catch (const std::exception& e) {
@@ -194,7 +194,7 @@ System::ResultStatus System::RunLoop(bool tight_loop) {
         save_state_request_status = SaveStateStatus::NONE;
         const u32 slot = save_state_slot;
         LOG_INFO(Core, "Begin save to slot {}", slot);
-        // Account for save-state IO separately from ordinary frame pacing.
+        // AstraEH: Account for save-state IO separately from ordinary frame pacing.
         perf_stats->BeginUberharPause("savestate_save");
         SCOPE_EXIT({ perf_stats->EndUberharPause(); });
         try {
@@ -430,7 +430,7 @@ System::ResultStatus System::Load(Frontend::EmuWindow& emu_window, const std::st
 
     kernel->UpdateCPUAndMemoryState(program_id, app_mem_mode, app_n3ds_hw_capabilities);
 
-    // Log line: One launch snapshot distinguishes model selection, title requests and
+    // AstraEH Log Line: One launch snapshot distinguishes model selection, title requests and
     // kernel metadata from the independent CPU-clock setting; it does not claim physical L2 timing.
     LOG_INFO(Core,
              "Uberhar machine: schema=1 title={:016X} model_new={} cores={} cpu_clock_percent={} "
@@ -549,11 +549,11 @@ void System::Reschedule() {
 System::ResultStatus System::Init(Frontend::EmuWindow& emu_window,
                                   Frontend::EmuWindow* secondary_window,
                                   Kernel::MemoryMode memory_mode, u32 num_cores) {
-    // First initialization fixes optional census instrumentation
+    // CodexAstraLocal: First initialization fixes optional census instrumentation
     // for this process; later titles cannot change counters while leases survive.
     const bool requested_census = Settings::values.uberhar_cpu_execution_census.GetValue();
     const auto census = Common::Uberhar::AuxiliaryBudget::Global(requested_census).GetStatistics();
-    // TEST-ONLY LOG: Explain requested/effective differences;
+    // CodexAstraLocal TEST-ONLY LOG: Explain requested/effective differences;
     // remove after worker accounting is qualified, retaining immutable ownership.
     LOG_INFO(Core, "Uberhar CPU census: requested={} effective={} app_restart_required={}",
         requested_census, census.execution_census, requested_census != census.execution_census);
@@ -641,14 +641,14 @@ System::ResultStatus System::Init(Frontend::EmuWindow& emu_window,
     custom_tex_manager = std::make_unique<VideoCore::CustomTexManager>(*this);
 
     auto gsp = service_manager->GetService<Service::GSP::GSP_GPU>("gsp::Gpu");
-    // GPU construction precedes frontend gameplay catches.
+    // CodexAstraLocal: GPU construction precedes frontend gameplay catches.
     // Return the existing terminal status for strict-backend rejection so Load
     // executes its normal partial-initialization cleanup instead of crossing JNI.
     try {
         gpu = std::make_unique<VideoCore::GPU>(*this, emu_window, secondary_window);
     } catch (const VideoCore::ShaderRecoveryError& error) {
         SetStatus(ResultStatus::ErrorRendererRecovery, error.what());
-        // Log line: One startup failure; no substitute backend or retry.
+        // CodexAstraLocal Log Line: One startup failure; no substitute backend or retry.
         LOG_ERROR(Core, "Renderer initialization stopped: {}", error.what());
         return ResultStatus::ErrorRendererRecovery;
     }
@@ -671,7 +671,7 @@ System::ResultStatus System::Init(Frontend::EmuWindow& emu_window,
     return ResultStatus::Success;
 }
 
-// Serial guest-core execution does not exclude DSP/RPC writers
+// CodexAstraLocal: Serial guest-core execution does not exclude DSP/RPC writers
 // or asynchronous IPC bodies such as directory reads. Pending jobs stay counted
 // until owner-thread completion; no new guest job starts inside the joined draw.
 bool System::HasConcurrentGuestMemoryWriters() const {
@@ -687,7 +687,7 @@ bool System::HasConcurrentGuestMemoryWriters() const {
     return false;
 }
 
-// An absent/shut-down core never opts in. CPU teardown clears
+// CodexAstraLocal: An absent/shut-down core never opts in. CPU teardown clears
 // the owners before reinitialization replaces running_core, so guard both.
 bool System::IsHostFpStatusIsolated() const {
     return !cpu_cores.empty() && running_core && running_core->IsHostFpStatusIsolated();
@@ -823,7 +823,7 @@ void System::Shutdown(bool is_deserializing) {
     LOG_DEBUG(Core, "Shutdown OK");
 }
 
-// Keep the existing reset ownership sequence but propagate the
+// CodexAstraLocal: Keep the existing reset ownership sequence but propagate the
 // replacement load result to the caller that decides whether execution can resume.
 System::ResultStatus System::Reset() {
     // This is NOT a proper reset, but a temporary workaround by shutting down the system and
@@ -850,12 +850,12 @@ System::ResultStatus System::Reset() {
         m_chainloadpath.clear();
     }
 
-    // A failed reload leaves no running system to continue.
+    // CodexAstraLocal: A failed reload leaves no running system to continue.
     return Load(*m_emu_window, m_filepath, m_secondary_window);
 }
 
 void System::ApplySettings() {
-    // A live settings change invalidates an interval that spans
+    // CodexAstraLocal: A live settings change invalidates an interval that spans
     // two contexts without doing logging or locking on the settings caller.
     if (perf_stats) perf_stats->NotifyTelemetryContextChanged();
 #ifdef ENABLE_GDBSTUB
@@ -982,7 +982,7 @@ void System::serialize(Archive& ar, const unsigned int file_version) {
 
         const System::ResultStatus result =
             Init(*m_emu_window, m_secondary_window, mem_mode, num_cores);
-        // Reinitialization can now return a contained renderer
+        // CodexAstraLocal: Reinitialization can now return a contained renderer
         // failure. Abort deserialization through the existing exception handler
         // before dereferencing an absent GPU; never continue with partial state.
         if (result != ResultStatus::Success) {

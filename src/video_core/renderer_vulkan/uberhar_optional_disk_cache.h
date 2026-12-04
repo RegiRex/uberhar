@@ -5,7 +5,7 @@
 #include "video_core/renderer_vulkan/uberhar_spirv_cache.h"
 
 namespace Vulkan::OptionalDiskCache {
-// Persist an exact reconstruction identity with framed SPIR-V.
+// CodexAstraLocal: Persist an exact reconstruction identity with framed SPIR-V.
 // Hashes locate fixed disk slots; equality of every identity word admits reuse.
 constexpr u32 Magic = 0x554F5054, Schema = 1;
 constexpr std::size_t MaxIdentityWords = 2048, MaxProgramWords = 64 * 1024;

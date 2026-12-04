@@ -42,7 +42,7 @@ Framebuffer::Framebuffer(Memory::MemorySystem& memory_, const Pica::FramebufferR
 Framebuffer::~Framebuffer() = default;
 
 void Framebuffer::Bind() {
-    // Depth-only and color-only draws may omit the other
+    // CodexAstraLocal: Depth-only and color-only draws may omit the other
     // attachment. Only bind storage actually consumed by this triangle.
     const bool shadow = regs.output_merger.fragment_operation_mode == FramebufferRegs::FragmentOperationMode::Shadow;
     const bool uses_color = shadow || regs.framebuffer.allow_color_write != 0;

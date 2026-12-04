@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fault-inject extracted production stream allocation/cleanup.
+"""CodexAstraUlt: Fault-inject extracted production stream allocation/cleanup.
 
 The Vulkan device is modeled; actual constructor, CreateBuffers, DestroyBuffers
 and destructor bodies run. This checks ownership, not GPU behavior or Dark Moon.
@@ -13,7 +13,7 @@ import subprocess
 def extract(source: str, signature: str) -> str:
     start = source.find(signature)
     if start < 0:
-        return ""  # Pre-fix source has no shared cleanup helper.
+        return ""  # CodexAstraUlt: Pre-fix source has no shared cleanup helper.
     end = source.index("\n}\n", start) + 3
     return source[start:end]
 
@@ -27,7 +27,7 @@ def main() -> None:
     parser.add_argument("--sanitize", action="store_true")
     args = parser.parse_args()
     source = args.source.read_text()
-    # Complete allocations now share a mapping lease. Extract
+    # CodexAstraLocal: Complete allocations now share a mapping lease. Extract
     # that owner as well; partial driver failures still run original cleanup.
     allocation = ""
     marker = "class StreamBuffer::Allocation final"
@@ -45,7 +45,7 @@ def main() -> None:
 #include <array>
 #include <cstdint>
 #include <cstdio>
-#include <memory> // Actual complete-allocation shared owner.
+#include <memory> // CodexAstraLocal: Actual complete-allocation shared owner.
 #include <stdexcept>
 #include <string_view>
 #include <tuple>
@@ -56,7 +56,7 @@ using u32=std::uint32_t;
 using u64=std::uint64_t;
 constexpr u64 operator""_KiB(unsigned long long value) { return value*1024; }
 constexpr u64 VK_NULL_HANDLE=0;
-// A formatting/allocation exception is not a Vulkan retry error.
+// CodexAstraUlt: A formatting/allocation exception is not a Vulkan retry error.
 void TestLog();
 #define LOG_INFO(...) TestLog()
 #define UNREACHABLE_MSG(...) throw std::runtime_error("allocation exhausted")
@@ -64,7 +64,7 @@ void Check(bool value,const char* why) {
     if (!value) throw std::runtime_error(why);
 }
 
-// Model driver failures at each ownership transition, including
+// CodexAstraUlt: Model driver failures at each ownership transition, including
 // successful allocation followed by bind/map failure and post-map naming failure.
 enum class Failure { None, Create, Requirements, Allocation, Bind, Map, Naming, Logging };
 struct Driver {
@@ -199,7 +199,7 @@ template<typename... T> void SetObjectName(vk::Device device,T&&...) {
     device.Fail(Failure::Naming);
 }
 struct StreamBuffer {
-    // This declaration matches the extracted complete owner.
+    // CodexAstraLocal: This declaration matches the extracted complete owner.
     class Allocation;
     std::shared_ptr<Allocation> allocation;
     const Instance& instance;
@@ -214,7 +214,7 @@ struct StreamBuffer {
     bool is_coherent{};
     struct Watch {};
     std::vector<Watch> current_watches,previous_watches;
-    // Direct-method tests avoid construction; separate cases below
+    // CodexAstraUlt: Direct-method tests avoid construction; separate cases below
     // invoke the exact production constructor, including its watch reserves.
     explicit StreamBuffer(const Instance& instance_)
         : instance{instance_},scheduler{fixture_scheduler},device{instance.GetDevice()} {}
@@ -232,7 +232,7 @@ struct StreamBuffer {
     tests = r'''
 } // namespace Vulkan
 
-// Validate actual handle ownership before checking telemetry, so
+// CodexAstraUlt: Validate actual handle ownership before checking telemetry, so
 // pre-fix production code fails for the leak rather than merely missing counters.
 void Scenario(Failure failure,bool dedicated) {
     Driver driver;
@@ -260,7 +260,7 @@ void Scenario(Failure failure,bool dedicated) {
 }
 int main() {
     u32 scenarios=0;
-    // Bind/map first ensure archived production code exposes the
+    // CodexAstraUlt: Bind/map first ensure archived production code exposes the
     // original memory leak even though it predates allocation telemetry.
     for (auto failure : {Failure::Bind,Failure::Map,Failure::None,Failure::Create,
                          Failure::Requirements,Failure::Allocation,Failure::Naming}) {
@@ -284,7 +284,7 @@ int main() {
         }
         ++scenarios;
     }
-    // A constructor that throws never calls its destructor. Cover
+    // CodexAstraUlt: A constructor that throws never calls its destructor. Cover
     // both watch-reserve failures and a non-Vulkan exception after mapping.
     for (u32 fail_reserve : {0U,1U,2U}) {
         Driver driver;
@@ -306,7 +306,7 @@ int main() {
         ++scenarios;
     }
     {
-        // Successful construction still performs both reserves and
+        // CodexAstraUlt: Successful construction still performs both reserves and
         // leaves exactly one owned allocation for the normal destructor.
         Driver driver;
         Vulkan::Instance instance{driver};

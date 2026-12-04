@@ -30,7 +30,7 @@ Loader::ResultStatus TitleMetadata::Load(const std::string& file_path) {
     return result;
 }
 
-// Azahar PR2648: check input offset and replace old chunk state when loading
+// CodexAstraLocal: Azahar PR2648: check input offset and replace old chunk state when loading
 // metadata.
 Loader::ResultStatus TitleMetadata::Load(std::span<const u8> file_data, std::size_t offset) {
     if (offset > file_data.size()) {
@@ -87,7 +87,7 @@ Loader::ResultStatus TitleMetadata::Save(const std::string& file_path) {
     if (!file.IsOpen())
         return Loader::ResultStatus::Error;
 
-    // Exact header/signature writes are required before metadata can be published.
+    // CodexAstraLocal: Exact header/signature writes are required before metadata can be published.
     if (file.WriteBytes(&signature_type, sizeof(u32_be)) != sizeof(u32_be))
         return Loader::ResultStatus::Error;
 
@@ -139,7 +139,7 @@ Loader::ResultStatus TitleMetadata::Save(const std::string& file_path) {
             return Loader::ResultStatus::Error;
     }
 
-    // A buffered close failure must keep the old staged-install destination
+    // CodexAstraLocal: A buffered close failure must keep the old staged-install destination
     // intact.
     return file.Close() ? Loader::ResultStatus::Success : Loader::ResultStatus::Error;
 }
@@ -180,12 +180,12 @@ u32 TitleMetadata::GetContentIDByIndex(std::size_t index) const {
     return tmd_chunks[index].id;
 }
 
-// Distinguish encoded content indices from vector positions in sparse CIA bundles.
+// CodexAstraLocal: Distinguish encoded content indices from vector positions in sparse CIA bundles.
 u16 TitleMetadata::GetContentIndexByIndex(std::size_t index) const {
     return tmd_chunks[index].index;
 }
 
-// Verify decrypted outer CIA contents before publishing staged replacements.
+// CodexAstraLocal: Verify decrypted outer CIA contents before publishing staged replacements.
 const std::array<u8, 0x20>& TitleMetadata::GetContentHashByIndex(std::size_t index) const {
     return tmd_chunks[index].hash;
 }
@@ -250,7 +250,7 @@ void TitleMetadata::AddContentChunk(const ContentChunk& chunk) {
     tmd_chunks.push_back(chunk);
 }
 
-// Azahar PR2648: diagnostics must stop at the actual parsed chunk count.
+// CodexAstraLocal: Azahar PR2648: diagnostics must stop at the actual parsed chunk count.
 void TitleMetadata::Print() const {
     LOG_DEBUG(Service_FS, "{} chunks", static_cast<u32>(tmd_body.content_count));
 

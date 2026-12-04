@@ -7,7 +7,7 @@
 #include <type_traits>
 
 namespace Pica::Shader {
-// Preserve boost::circular_buffer's overwrite-oldest stack behavior,
+// AstraEH: Preserve boost::circular_buffer's overwrite-oldest stack behavior,
 // including overflow, without three heap allocations for every interpreted vertex.
 template <typename T, std::size_t Capacity>
 class InterpreterStack {

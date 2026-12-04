@@ -28,7 +28,7 @@ foreach(KEY IN ITEMS
     "steps_per_hour"
     "apply_region_free_patch"
     "graphics_api"
-    # CPU raster participants, not physical core assignments.
+    # CodexAstraLocal: CPU raster participants, not physical core assignments.
     "software_renderer_workers"
     "physical_device"
     "use_gles"
@@ -38,24 +38,24 @@ foreach(KEY IN ITEMS
     "spirv_shader_gen"
     "disable_spirv_optimizer"
     "async_shader_compilation"
-    # Shared native/JNI keys for the opt-in Uberhar experiment.
+    # AstraEH: Shared native/JNI keys for the opt-in Uberhar experiment.
     "uberhar_hybrid_tev"
     "uberhar_force_tev"
-    # Independently compare the ready-only CPU vertex bridge.
+    # AstraEH: Independently compare the ready-only CPU vertex bridge.
     "uberhar_cpu_vertex_bridge"
-    # Compare CPU vertex placement without changing Combo fragments.
+    # CodexAstraLocal: Compare CPU vertex placement without changing Combo fragments.
     "uberhar_cpu_vertex_only"
-    # Independent renderer controls shared by native and JNI.
+    # CodexAstraLocal: Independent renderer controls shared by native and JNI.
     "uberhar_native_full_fragments"
     "uberhar_cpu_prefix_overlap"
     "uberhar_parallel_texture_decode"
-    # Optional detailed worker census, independent of admission safety.
+    # CodexAstraLocal: Optional detailed worker census, independent of admission safety.
     "uberhar_cpu_execution_census"
-    # Isolated driver submission comparison; no shader-policy changes.
+    # CodexAstraLocal: Isolated driver submission comparison; no shader-policy changes.
     "turnip_pass_end_flush"
-    # Launch-only generic shader optimization tradeoff.
+    # CodexAstraLocal: Launch-only generic shader optimization tradeoff.
     "uberhar_optimize_generic_shaders"
-    # Independent .57 launch-owned work-reduction experiments.
+    # CodexAstraLocal: Independent .57 launch-owned work-reduction experiments.
     "uberhar_changed_state_only"
     "uberhar_reuse_contained_pass"
     "uberhar_typed_primitive_append"
@@ -69,12 +69,12 @@ foreach(KEY IN ITEMS
     "uberhar_vertex_memo"
     "uberhar_worker_cpu_upload"
     "uberhar_cpu_clip_reject"
-    # Register all independent .58 controls before JNI generation.
+    # CodexAstraLocal: Register all independent .58 controls before JNI generation.
     "uberhar_full_pipeline_bank_16"
     "uberhar_prune_spirv"
     "uberhar_indexed_cpu_output"
     "uberhar_mono_guest_3d"
-    # One mutually exclusive experimental renderer profile.
+    # AstraEH: One mutually exclusive experimental renderer profile.
     "uberhar_test_mode"
     "async_presentation"
     "use_hw_shader"
@@ -155,7 +155,7 @@ foreach(KEY IN ITEMS
     "use_gdbstub"
     "gdbstub_port"
     "instant_debug_log"
-    "android_crash_reports" # Optional Android-only evidence; no UI dependency.
+    "android_crash_reports" # AstraEH: Optional Android-only evidence; no UI dependency.
     "enable_rpc_server"
     "log_filter"
     "log_regex_filter"

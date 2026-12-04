@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Validate histogram boundaries and bounded retention after the old
+// AstraEH: Validate histogram boundaries and bounded retention after the old
 // first-20 limit, including concurrent snapshot reads during event recording.
 #include <cstdio>
 #include <numeric>

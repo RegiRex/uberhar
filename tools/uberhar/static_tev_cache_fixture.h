@@ -1,10 +1,10 @@
 #pragma once
-// Execute exact extracted candidate helpers and bind closure
+// CodexAstraLocal: Execute exact extracted candidate helpers and bind closure
 // with controlled driver/queue endpoints.
 #include "video_core/renderer_vulkan/uberhar_adaptive_cpu_policy.h"
 #include "video_core/renderer_vulkan/uberhar_static_tev_policy.h"
-#include "video_core/renderer_vulkan/uberhar_optional_failure_cache.h" // Real bounded failure ledger.
-// Test the actual pure transport cache alongside extracted routing.
+#include "video_core/renderer_vulkan/uberhar_optional_failure_cache.h" // CodexAstraLocal: Real bounded failure ledger.
+// CodexAstraLocal: Test the actual pure transport cache alongside extracted routing.
 #include "video_core/renderer_vulkan/uberhar_dynamic_tev_preparation.h"
 #include "common/logging/log.h"
 #include "common/settings.h"
@@ -22,7 +22,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
-// Preserve the real state/layout/Shader types; only
+// CodexAstraLocal: Preserve the real state/layout/Shader types; only
 // driver-backed PSO construction is modeled.
 #define GraphicsPipeline UnusedDriverGraphicsPipeline
 #include "video_core/renderer_vulkan/vk_graphics_pipeline.h"
@@ -34,14 +34,14 @@
 #include "video_core/renderer_vulkan/uberhar_push_constants.h"
 #include "video_core/renderer_vulkan/uberhar_shader_compile_policy.h"
 #include "video_core/renderer_vulkan/uberhar_wait_diagnostics.h"
-#include "video_core/renderer_vulkan/vk_shader_util.h" // Actual typed compile failures.
+#include "video_core/renderer_vulkan/vk_shader_util.h" // CodexAstraLocal: Actual typed compile failures.
 #include "video_core/shader/generator/glsl_fs_shader_gen.h"
 #define MICROPROFILE_SCOPE(...) ((void)0)
 using namespace Pica::Shader::Generator;
 using Pica::Shader::FSConfig;
 using Pica::Shader::Profile;
 using Pica::Shader::UserConfig;
-// Fail one real allocation at a time only inside optional CPU
+// CodexAstraLocal: Fail one real allocation at a time only inside optional CPU
 // admission; after the failure, restoration/reporting allocate normally and
 // rendering controls continue.
 namespace AllocationProbe {
@@ -73,13 +73,13 @@ void operator delete[](void *p) noexcept { std::free(p); }
 void operator delete(void *p, std::size_t) noexcept { std::free(p); }
 void operator delete[](void *p, std::size_t) noexcept { std::free(p); }
 namespace Probe {
-// The legacy suite isolates the inherited full route with
+// CodexAstraLocal: The legacy suite isolates the inherited full route with
 // exhausted partial-module credit. The new suite enables actual partial work;
 // both execute the same production cache and binding bodies.
 bool partial_tier{};
 unsigned checks{}, compiler_calls{}, pipeline_builds{}, required_waits{},
     optional_waits{}, lifetime_errors{}, destroyed_pipelines{};
-// Keep direct generation distinct from the GLSL frontend in
+// CodexAstraLocal: Keep direct generation distinct from the GLSL frontend in
 // extracted route fixtures; real SPIR-V code remains the ordinary generator.
 unsigned direct_spirv_calls{};
 int compiler_failure{}, build_failure{};
@@ -124,7 +124,7 @@ public:
 class RenderManager {};
 Shader::Shader(const Instance &) { Probe::live_shaders.insert(this); }
 Shader::~Shader() { Probe::live_shaders.erase(this); }
-// Real AsyncHandle and production execution identity remain;
+// CodexAstraLocal: Real AsyncHandle and production execution identity remain;
 // GPU allocation alone is controlled.
 class GraphicsPipeline : public Common::AsyncHandle {
 public:
@@ -191,7 +191,7 @@ public:
     return !!stages[0] | (!!stages[1] << 1) | (!!stages[2] << 2);
   }
   void RecordFallbackUse() {}
-  // Driver endpoint retains the production optional-owner
+  // CodexAstraLocal: Driver endpoint retains the production optional-owner
   // request/use identities; the real bank controls compiler-release ownership.
   u64 optional_request{}, optional_tick{};
   bool optional_released{};
@@ -226,7 +226,7 @@ vk::ShaderModule CompileOptionalSPV(const std::vector<u32> &, vk::Device) {
   return vk::ShaderModule{
       reinterpret_cast<VkShaderModule>(++Probe::next_handle)};
 }
-// The recording endpoint stores command values so live
+// CodexAstraLocal: The recording endpoint stores command values so live
 // producer mutation can be adversarial.
 struct CommandsState {
   u64 pipeline{};
@@ -327,7 +327,7 @@ struct Scheduler {
   u64 KnownGpuTick() const { return known; }
 };
 
-// Exact production observation-key declaration.
+// CodexAstraLocal: Exact production observation-key declaration.
 #include "cpu_fragment_key.inc"
 
 class ShaderDiskCache;
@@ -347,7 +347,7 @@ public:
   std::unique_ptr<Common::ThreadWorker> ready_vertex_worker =
       std::make_unique<Common::ThreadWorker>();
   std::unordered_map<u64, std::unique_ptr<GraphicsPipeline>> ready_vertex_pipelines;
-  // Account for detached GPU retirement owners in exact route bodies.
+  // CodexAstraLocal: Account for detached GPU retirement owners in exact route bodies.
   std::unique_ptr<GraphicsPipeline> retiring_ready_gpu;
   std::atomic_bool retiring_ready_gpu_done{true};
   bool retiring_ready_gpu_active{}, ready_gpu_pressure{};
@@ -374,7 +374,7 @@ public:
   std::unique_ptr<ShaderDiskCache> curr_disk_cache;
   bool hybrid_tev = true, force_tev = false, allow_specialized_fragments = true;
   bool allow_static_cpu_tev = true, allow_ready_gpu_vertices = true;
-  // Exercise CPU full-fragment permission independently from
+  // CodexAstraLocal: Exercise CPU full-fragment permission independently from
   // the original GPU-fragment/vertex capabilities in extracted production code.
   bool allow_full_cpu_fragments = true;
   const FSConfig* prepared_cpu_family{};
@@ -386,9 +386,9 @@ public:
   GLSL::DynamicTevSupport tev_support_reason{};
   using TevPushConstants = GLSL::DynamicTevState;
   TevPushConstants tev_constants{};
-  // Bind the production lazy transport owner in extracted route tests.
+  // CodexAstraLocal: Bind the production lazy transport owner in extracted route tests.
   std::optional<FSConfig> pending_tev_transport;
-  // Match the production pure register preparation cache.
+  // CodexAstraLocal: Match the production pure register preparation cache.
   std::optional<FSConfig> cached_fragment_config;
   u64 cached_fragment_generation{}, fragment_config_builds{}, fragment_config_reuses{};
   DynamicTevPreparation dynamic_tev_preparation;
@@ -447,7 +447,7 @@ public:
                     const VertexLayout * = nullptr, CpuFragmentToken* = nullptr);
   GraphicsPipeline *PrepareReadyCpuFragment(PipelineInfo &, GraphicsPipeline *,
                                             const VertexLayout &, CpuFragmentToken*, bool*) noexcept;
-  // Legacy controls inspect only the selected owner; adapt
+  // CodexAstraLocal: Legacy controls inspect only the selected owner; adapt
   // their old call shape without bypassing the actual five-argument selection.
   GraphicsPipeline* PrepareReadyCpuFragment(PipelineInfo& info,GraphicsPipeline* generic,
           const VertexLayout& layout,CpuFragmentToken* token) noexcept {
@@ -459,8 +459,8 @@ public:
   bool PreferReadySpecializedFragment(const UserConfig &) const;
   void UseFragmentShader(const Pica::RegsInternal &, const UserConfig &,
                          bool = false, u64 = 0);
-  void EnsureDynamicTevState(); // Extract the actual materialization body.
-  // Descriptor allocation is a controlled boundary here: the
+  void EnsureDynamicTevState(); // CodexAstraLocal: Extract the actual materialization body.
+  // CodexAstraLocal: Descriptor allocation is a controlled boundary here: the
   // fixture supplies resolved handles and the extracted bind captures them.
   // Preserve that call and its final-consumer order (checked by the driver);
   // actual allocation/reuse and Vulkan consumers have the image-descriptor gate.
@@ -470,13 +470,13 @@ public:
   u64 GetProgramID() const { return current_program_id; }
   void ClearTevFallbacks();
   void Fresh(const FSConfig &config) {
-    // Legacy payload tests explicitly own their constants; a
+    // CodexAstraLocal: Legacy payload tests explicitly own their constants; a
     // fixture reset cannot retain a prior production draw's pending obligation.
     pending_tev_transport.reset();
     virtual_fs_config = config;
     tev_family_config = config;
     owned_family = GLSL::MakeDynamicTevFamilyConfig(config, profile);
-    // The partial suite uses the real transport producer;
+    // CodexAstraLocal: The partial suite uses the real transport producer;
     // legacy binding controls retain their explicitly assigned payload bytes.
     if (Probe::partial_tier) tev_constants = GLSL::MakeDynamicTevState(config, profile);
     current_shaders = {&trivial_vertex_shader, nullptr, nullptr};
@@ -489,7 +489,7 @@ public:
   PipelineCache &parent;
 #include "fragment_members.inc"
 #include "optional_state.inc"
-  // Disk and module-reclamation endpoints are isolated from
+  // CodexAstraLocal: Disk and module-reclamation endpoints are isolated from
   // this PSO ownership fixture; actual codec/lifecycle checks cover those paths.
   bool WarmDemand(u64, bool) const { return false; }
   template<class F> auto LoadOrCompileOptional(std::span<const u32>, bool, F&& compile) {
@@ -539,7 +539,7 @@ PipelineCache::PipelineCache() {
   profile.vk_disable_spirv_optimizer = true;
   curr_disk_cache = std::make_unique<ShaderDiskCache>(*this);
   if (!Probe::partial_tier)
-    // Exhaust actual partial module credit; this gate does not
+    // CodexAstraLocal: Exhaust actual partial module credit; this gate does not
     // disable the full CPU-fragment route or rewrite production selection.
     while (curr_disk_cache->static_module_credit.Spend()) {}
 }
@@ -552,7 +552,7 @@ GraphicsPipeline *PipelineCache::GetTevFallback(const PipelineInfo &i, bool cpu_
   prepared_cpu_family = owned_family ? &*owned_family : nullptr;
   if (generic_mode == 3)
     return nullptr;
-  // Execute production vertex-stage selection rather than a CPU-only
+  // CodexAstraLocal: Execute production vertex-stage selection rather than a CPU-only
   // stand-in; only driver compilation/readiness remains a controlled boundary here.
 #include "generic_vertex_selection.inc"
   auto stages = shaders;
@@ -574,14 +574,14 @@ GraphicsPipeline *PipelineCache::GetTevFallback(const PipelineInfo &i, bool cpu_
   tev_pipelines.emplace(k, std::move(p));
   return r;
 }
-// Only these exact production/candidate function bodies are
+// CodexAstraLocal: Only these exact production/candidate function bodies are
 // injected; driver creation and command execution are explicit endpoints above.
 #include UBERHAR_CPU_FRAGMENT_FUNCTIONS
 } // namespace Vulkan
 using namespace Vulkan;
 using Probe::Require;
 
-// Actual software layout fields are extracted separately; no
+// CodexAstraLocal: Actual software layout fields are extracted separately; no
 // new ABI is invented for the selection tests.
 VertexLayout SoftwareLayout() {
   VertexLayout software_layout{};
@@ -623,7 +623,7 @@ void SeedModule(PipelineCache &p, const FSConfig &c) {
   e->shader.MarkDone();
   p.curr_disk_cache->ready_fragments.emplace(c.Hash(), std::move(e));
 }
-// Actual shadow helper/bind/reset functions are injected into
+// CodexAstraLocal: Actual shadow helper/bind/reset functions are injected into
 // production-key recording endpoints. These tests do not execute Vulkan.
 void Advance(PipelineCache& p, bool completed = true) {
     p.scheduler.WaitWorker();
@@ -640,7 +640,7 @@ PipelineCache::CpuFragmentToken DrawCpu(PipelineCache& p, PipelineInfo info,
     Require(p.BindPipeline(info, true, nullptr, true, nullptr, &layout, &token),
             "generic or specialized draw always binds");
     if (flush) { p.scheduler.WaitWorker(); ++p.scheduler.tick; }
-    // Command emission is controlled, while the exact production
+    // CodexAstraLocal: Command emission is controlled, while the exact production
     // post-enqueue stamp below is extracted from the rasterizer shadow.
     p.scheduler.Record([](RecordingCommands command) {
         Require(command.s->pipeline != 0, "complete draw has actual pipeline");

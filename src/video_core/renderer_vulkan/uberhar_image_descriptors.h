@@ -7,12 +7,12 @@
 #include <array>
 #include <limits>
 #include "common/assert.h"
-#include "common/common_types.h" // Descriptor keys use fixed-width fields.
+#include "common/common_types.h" // CodexAstraLocal: Descriptor keys use fixed-width fields.
 #include "video_core/renderer_vulkan/vk_common.h"
 
 namespace Vulkan {
 
-// Preserve the exact declared writes, including cube array
+// CodexAstraLocal: Preserve the exact declared writes, including cube array
 // elements and descriptor type. Equality compares fields, never Vulkan padding.
 struct ImageDescriptorWrite {
     vk::DescriptorType type{};
@@ -29,7 +29,7 @@ struct ImageDescriptorPayload {
     std::array<ImageDescriptorWrite, Capacity> writes{};
     std::size_t count{};
 
-    // Preparation owns a fixed payload, not a descriptor set.
+    // CodexAstraLocal: Preparation owns a fixed payload, not a descriptor set.
     // Every preparation resets count, so a rejected GPU attempt cannot leak writes.
     void Append(ImageDescriptorWrite write) {
         ASSERT(count < Capacity);
@@ -45,7 +45,7 @@ struct ImageDescriptorPayload {
     }
 };
 
-// One immutable last value per heap. Resolve only at the final
+// CodexAstraLocal: One immutable last value per heap. Resolve only at the final
 // consumer tick; pool retirement and handle lifetime are separate requirements.
 // The allocator callback must enqueue all writes before returning its new set.
 class ImageDescriptorReuse {
@@ -61,7 +61,7 @@ public:
         }
         const auto next = allocate(requested);
         ASSERT(next);
-        // Publish only after successful allocation/writes. An
+        // CodexAstraLocal: Publish only after successful allocation/writes. An
         // old captured set is never rewritten or extended into a later tick.
         payload = requested;
         tick = final_tick;
@@ -73,7 +73,7 @@ public:
 
     void Invalidate() { set = nullptr; }
 
-    // TEST-ONLY LOG: Existing report cadence exposes useful
+    // CodexAstraLocal TEST-ONLY LOG: Existing report cadence exposes useful
     // descriptor work removed. Remove counters after on-device reuse qualification.
     u64 requests{}, hits{}, writes{};
 

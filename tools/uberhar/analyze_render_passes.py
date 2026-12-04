@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Analyze matched queued-pass endpoints without inventing frames."""
+"""CodexAstraUlt-2: Analyze matched queued-pass endpoints without inventing frames."""
 
 import argparse
 from dataclasses import dataclass
@@ -9,7 +9,7 @@ import re
 import sys
 
 
-# These names and bucket bounds are the schema-1 wire contract.
+# CodexAstraUlt-2: These names and bucket bounds are the schema-1 wire contract.
 PREFIX = "Uberhar render passes: "
 KINDS = ("framebuffer", "utility", "presentation", "clear")
 ARRAY_NAMES = {
@@ -41,12 +41,12 @@ UINT64_MAX = (1 << 64) - 1
 
 
 class AnalysisError(ValueError):
-    """Reject evidence whose schema or identity is ambiguous."""
+    """CodexAstraUlt-2: Reject evidence whose schema or identity is ambiguous."""
 
 
 @dataclass
 class Record:
-    """Retain source locations with each validated endpoint."""
+    """CodexAstraUlt-2: Retain source locations with each validated endpoint."""
 
     source: str
     line: int
@@ -58,7 +58,7 @@ class Record:
 
 
 def unsigned(value, field):
-    """Do not accept floats, signs or boolean-like counter text."""
+    """CodexAstraUlt-2: Do not accept floats, signs or boolean-like counter text."""
     if not re.fullmatch(r"[0-9]+", value):
         raise AnalysisError(f"{field}: expected an unsigned decimal integer")
     number = int(value)
@@ -73,7 +73,7 @@ def histogram_contains(index, value):
 
 
 def validate_record(data):
-    """Validate conservation and partial-window semantics before ratios."""
+    """CodexAstraUlt-2: Validate conservation and partial-window semantics before ratios."""
     if data["schema"] != 1:
         raise AnalysisError(f"unsupported schema {data['schema']}")
     if data["seq"] == 0 or data["stream"] == 0:
@@ -121,7 +121,7 @@ def validate_record(data):
 
 
 def parse_line(line, source, line_number):
-    """Ignore other log families but fail on malformed matching records."""
+    """CodexAstraUlt-2: Ignore other log families but fail on malformed matching records."""
     if PREFIX not in line:
         return None
     payload = line.split(PREFIX, 1)[1].strip()
@@ -164,7 +164,7 @@ def parse_line(line, source, line_number):
 
 
 def complete_starts(data):
-    """Startup and post-callback tail never enter complete-frame rates."""
+    """CodexAstraUlt-2: Startup and post-callback tail never enter complete-frame rates."""
     return [a - b - c for a, b, c in
             zip(data["starts"], data["startup_starts"], data["tail_starts"])]
 
@@ -181,7 +181,7 @@ def read_records(paths):
 
 
 def decreased(previous, current):
-    """A reset/reorder creates a new segment, never a negative delta."""
+    """CodexAstraUlt-2: A reset/reorder creates a new segment, never a negative delta."""
     scalar = ("seq", "callback", "command_lists", "top_swaps", "callback_command_lists",
               "callback_top_swaps", "wall_ns", "complete_callbacks",
               "discontinuities")
@@ -192,7 +192,7 @@ def decreased(previous, current):
 
 
 def segment_records(records):
-    """Never join files, renderer lifetimes, title changes or reset epochs."""
+    """CodexAstraUlt-2: Never join files, renderer lifetimes, title changes or reset epochs."""
     segments, active = [], {}
     for record in records:
         data = record.data
@@ -227,7 +227,7 @@ def named(values, names):
 
 
 def interval(previous, current):
-    """Compare exact endpoints; cumulative histograms recover gaps safely."""
+    """CodexAstraUlt-2: Compare exact endpoints; cumulative histograms recover gaps safely."""
     before, after = previous.data, current.data
     callbacks = after["complete_callbacks"] - before["complete_callbacks"]
     starts = [b - a for a, b in zip(complete_starts(before), complete_starts(after))]
@@ -252,7 +252,7 @@ def interval(previous, current):
 
 
 def analyze(records, *, stream=None, session=None, title=None, from_sequence=None, to_sequence=None):
-    """Sequence selectors name baseline/end endpoints, not guessed scene times."""
+    """CodexAstraUlt-2: Sequence selectors name baseline/end endpoints, not guessed scene times."""
     if from_sequence is not None and to_sequence is not None and from_sequence > to_sequence:
         raise AnalysisError("from-sequence must not exceed to-sequence")
     selected = [r for r in records if
@@ -300,7 +300,7 @@ def analyze(records, *, stream=None, session=None, title=None, from_sequence=Non
             warnings.append("report gaps: cumulative counters/histograms recover totals, not omitted window extrema")
         if last["tail_work"]:
             warnings.append("final incomplete tail excluded from pass/frame rates; other counter deltas include it")
-        # Keep anomalous evidence inspectable without presenting its ratios as qualified.
+        # CodexAstraUlt-2: Keep anomalous evidence inspectable without presenting its ratios as qualified.
         if any(first["anomalies"]):
             warnings.append("accounting anomalies already existed at baseline; investigate counter integrity before qualifying ratios")
         if any(counter_delta["anomalies"].values()):
@@ -342,7 +342,7 @@ def analyze(records, *, stream=None, session=None, title=None, from_sequence=Non
 
 
 def render_text(report):
-    """Label denominators and missing evidence in the default human report."""
+    """CodexAstraUlt-2: Label denominators and missing evidence in the default human report."""
     output = ["Queued Vulkan render-pass analysis (not measured GPU execution)"]
     for item in report["segments"]:
         output.extend(["", f"{item['source']} | stream {item['stream']} | session {item['session']} | "

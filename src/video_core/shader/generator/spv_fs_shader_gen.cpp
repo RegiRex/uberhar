@@ -17,7 +17,7 @@ using TextureType = TexturingRegs::TextureConfig::TextureType;
 
 constexpr u32 SPIRV_VERSION_1_3 = 0x00010300;
 
-// Both generated consumers remap stage-zero Previous in their
+// CodexAstraLocal: Both generated consumers remap stage-zero Previous in their
 // modifier functions, except a whole passthrough stage is skipped first. Keep
 // this original SPIR-V rule visible instead of inferring semantics from GetSource.
 static bool IsPassThroughTevStage(const TevStageConfig& stage) {
@@ -35,7 +35,7 @@ FragmentModule::FragmentModule(const FSConfig& config_, const Profile& profile_)
       use_fragment_shader_barycentric{profile.has_fragment_shader_barycentric &&
                                       config.lighting.enable} {
     config.ApplyProfile(profile_);
-    // A launch-owned OFF policy retains the original generator.
+    // CodexAstraLocal: A launch-owned OFF policy retains the original generator.
     // No value-dependent simplification or derivative-divergent branch is added.
     prune_tev = profile.is_vulkan && profile.vk_prune_tev;
     if (prune_tev) {
@@ -78,7 +78,7 @@ void FragmentModule::Generate() {
     WriteScissor();
 
     // Write shader bytecode to emulate all enabled PICA lights
-    // Lighting, including shadow/bump reads, has no side effects.
+    // CodexAstraLocal: Lighting, including shadow/bump reads, has no side effects.
     // Keep it whenever either output has a path to final RGB or alpha.
     if (!prune_tev || tev_liveness.Uses(TevStageConfig::Source::PrimaryFragmentColor) ||
         tev_liveness.Uses(TevStageConfig::Source::SecondaryFragmentColor))
@@ -715,7 +715,7 @@ void FragmentModule::WriteTevStage(s32 index) {
     }
 }
 
-// Use the existing modifier/combiner instructions unchanged.
+// CodexAstraLocal: Use the existing modifier/combiner instructions unchanged.
 // Dead components keep their previous SSA value; backwards liveness proves they
 // cannot reach output, including delayed RGB/alpha combiner-buffer consumers.
 // Dot3_RGBA alpha still reads the rounded but unscaled RGB dot result.
@@ -1095,7 +1095,7 @@ void FragmentModule::DefineTexSampler(u32 texture_unit) {
             break;
         case Pica::TexturingRegs::TextureConfig::Shadow2D:
             ret_val = SampleShadow();
-            // ShadowCube remains unsupported by this SPIR-V path;
+            // CodexAstraLocal: ShadowCube remains unsupported by this SPIR-V path;
             // the default error branch below deliberately remains active.
             break;
         default:

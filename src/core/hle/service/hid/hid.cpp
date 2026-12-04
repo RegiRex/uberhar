@@ -312,7 +312,7 @@ void Module::UpdatePadCallback(std::uintptr_t user_data, s64 cycles_late) {
 
     // TODO(xperia64): How the 3D Slider is updated by the HID module needs to be RE'd
     // and possibly moved to its own Core::Timing event.
-    // One resolved input for both guest interfaces; saved depth
+    // CodexAstraLocal: One resolved input for both guest interfaces; saved depth
     // and actual stereo presentation remain independent of the opt-in mono path.
     const float guest_depth = Settings::GetEffectiveGuest3DSlider();
     mem->pad.sliderstate_3d = guest_depth;

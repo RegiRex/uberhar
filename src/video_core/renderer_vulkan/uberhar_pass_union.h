@@ -8,7 +8,7 @@
 
 namespace Vulkan::PassUnionPolicy {
 
-// Geometry only; framebuffer identity, hazards and submission
+// CodexAstraLocal: Geometry only; framebuffer identity, hazards and submission
 // are checked by RenderManager. A union changes the NEXT pass's LOAD/STORE area,
 // never the currently active render pass or any draw's viewport/scissor/dirty rect.
 struct Rect {

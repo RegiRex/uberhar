@@ -12,7 +12,7 @@
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_render_manager.h"
 #include "video_core/renderer_vulkan/vk_shader_util.h"
-#include "video_core/shader_recovery_error.h" // Typed dependency failure.
+#include "video_core/shader_recovery_error.h" // CodexAstraUlt-2: Typed dependency failure.
 
 namespace Vulkan {
 
@@ -34,7 +34,7 @@ vk::ShaderStageFlagBits MakeShaderStage(std::size_t index) {
 }
 
 u64 StaticPipelineInfo::OptimizedHash(const Instance& instance) const {
-    // Preserve guest shader IDs for candidate diagnostics; runtime caches
+    // AstraEH: Preserve guest shader IDs for candidate diagnostics; runtime caches
     // supply effective host-module IDs through ExecutionHash instead.
     return ExecutionHash(instance.IsExtendedDynamicStateSupported(), shader_ids);
 }
@@ -57,7 +57,7 @@ Shader::Shader(const Instance& instance) : device{instance.GetDevice()} {}
 Shader::Shader(const Instance& instance, vk::ShaderStageFlagBits stage, std::string code)
     : Shader{instance} {
     module = Compile(code, stage, instance.GetDevice());
-    // Publish startup failure without unwinding a partly-built
+    // CodexAstraUlt-2: Publish startup failure without unwinding a partly-built
     // renderer. Its first dependent pipeline takes the normal terminal route.
     PublishModule();
 }
@@ -97,15 +97,15 @@ bool GraphicsPipeline::TryBuild(bool wait_built, bool background_only) {
         instance.IsPipelineCreationCacheControlSupported() && Build(true)) {
         return true;
     }
-    // A failed cache probe is terminal for this object, not a retry.
+    // CodexAstraUlt-2: A failed cache probe is terminal for this object, not a retry.
     if (HasFailed())
         return true;
 
     // Fallback to (a)synchronous compilation
-    // Publish queue time before the worker can read it.
+    // AstraEH: Publish queue time before the worker can read it.
     queued_at = std::chrono::steady_clock::now();
     build_phase.store(0, std::memory_order::relaxed);
-    // Queue allocation is a terminal completion boundary too;
+    // CodexAstraLocal: Queue allocation is a terminal completion boundary too;
     // a published pipeline must never retain an unfinishable pending state.
     try {
         worker->QueueWork([this] { Build(); });
@@ -117,7 +117,7 @@ bool GraphicsPipeline::TryBuild(bool wait_built, bool background_only) {
     return wait_built;
 }
 
-// Shader pointers are immutable; readiness is published by their atomic flags.
+// AstraEH: Shader pointers are immutable; readiness is published by their atomic flags.
 u32 GraphicsPipeline::PendingShaderMask() const noexcept {
     u32 mask = 0;
     for (u32 i = 0; i < stages.size(); ++i) {
@@ -129,12 +129,12 @@ u32 GraphicsPipeline::PendingShaderMask() const noexcept {
 }
 
 u64 GraphicsPipeline::Key() const noexcept {
-    // Match the runtime map key, including effective shader-module identity.
+    // AstraEH: Match the runtime map key, including effective shader-module identity.
     return info.state.ExecutionHash(instance.IsExtendedDynamicStateSupported(),
                                     HostShaderIds(stages));
 }
 
-// Module object identity is stable until the owning queues are drained.
+// AstraPro: Module object identity is stable until the owning queues are drained.
 bool GraphicsPipeline::MatchesExecution(
     const PipelineInfo& candidate, const std::array<u64, MAX_SHADER_STAGES>& shaders) const {
     return HostShaderIds(stages) == shaders &&
@@ -142,18 +142,18 @@ bool GraphicsPipeline::MatchesExecution(
 }
 
 bool GraphicsPipeline::Build(bool fail_on_compile_required) {
-    // Mandatory and optional jobs both release their waiters.
+    // CodexAstraUlt-2: Mandatory and optional jobs both release their waiters.
     // Only a cache-control miss remains pending for a later full build.
     const auto fail = [this](const char* reason) noexcept {
         MarkFailed();
         static std::atomic<u32> reported_failures{};
         if (reported_failures.fetch_add(1, std::memory_order_relaxed) < 8) {
             try {
-                // Log line: At most eight pipeline failures per process.
+                // CodexAstraUlt-2 Log Line: At most eight pipeline failures per process.
                 LOG_ERROR(Render_Vulkan, "Uberhar pipeline failed: key={:016X} error={} limit=8",
                           Key(), reason);
             } catch (...) {
-                // Logging cannot rethrow an already-contained compiler failure.
+                // CodexAstraUlt-2: Logging cannot rethrow an already-contained compiler failure.
             }
         }
     };
@@ -169,7 +169,7 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required) {
 
 bool GraphicsPipeline::BuildImpl(bool fail_on_compile_required) {
     MICROPROFILE_SCOPE(Vulkan_Pipeline);
-    // Timers run once per build, not once per draw. Shader waits are distinct
+    // AstraEH: Timers run once per build, not once per draw. Shader waits are distinct
     // from vkCreateGraphicsPipelines wall time, which may include internal driver locks.
     const auto build_start = std::chrono::steady_clock::now();
     const auto nanoseconds = [](auto duration) -> u64 {
@@ -331,7 +331,7 @@ bool GraphicsPipeline::BuildImpl(bool fail_on_compile_required) {
             shader->WaitDone();
             shader_wait_ns[i] = nanoseconds(std::chrono::steady_clock::now() - wait_start);
         }
-        // Completion includes failed compilation; never pass a
+        // CodexAstraUlt-2: Completion includes failed compilation; never pass a
         // missing module to the driver or wait forever for a failed dependency.
         if (shader->HasFailed() || !shader->Handle())
             throw VideoCore::ShaderRecoveryError{};
@@ -358,7 +358,7 @@ bool GraphicsPipeline::BuildImpl(bool fail_on_compile_required) {
                                                      info.state.attachments.depth, false),
     };
 
-    // Restore normal driver optimization for the compact fallback. The
+    // AstraEH: Restore normal driver optimization for the compact fallback. The
     // 0.0.5 reduced-optimization experiment still spent seconds in driver builds
     // and disabled GPU optimizations. Loop structure now controls shader size.
     if (fail_on_compile_required) {
@@ -375,7 +375,7 @@ bool GraphicsPipeline::BuildImpl(bool fail_on_compile_required) {
                result.result == vk::Result::eErrorPipelineCompileRequiredEXT) {
         return false;
     } else {
-        // The wrapper publishes failure for every pipeline kind.
+        // CodexAstraUlt-2: The wrapper publishes failure for every pipeline kind.
         throw VideoCore::ShaderRecoveryError{};
     }
 
@@ -393,7 +393,7 @@ bool GraphicsPipeline::BuildImpl(bool fail_on_compile_required) {
         const auto total_ns = nanoseconds(std::chrono::steady_clock::now() - build_start);
         if (total_ns + queue_ns >= 50000000 &&
             stats->slow_builds.fetch_add(1, std::memory_order::relaxed) < 20) {
-            // Log line: bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
+            // AstraEH Log Line: bounded renderer diagnostics; see docs/UBERHAR_DIAGNOSTICS.md.
             LOG_INFO(Render_Vulkan,
                      "Uberhar pipeline build: path={} key={:016X} queue_ms={:.3f} "
                      "vs_wait_ms={:.3f} fs_wait_ms={:.3f} gs_wait_ms={:.3f} driver_ms={:.3f}",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute CPU-ready fragment routing and queued binding.
+"""CodexAstraLocal: Execute CPU-ready fragment routing and queued binding.
 
 Production selection, key, reset and queued command bodies are extracted without
 rewriting their decisions. GPU compilation, task scheduling and command emission
@@ -15,7 +15,7 @@ import re
 import subprocess
 
 
-# Balanced extraction rejects missing/ambiguous source rather than
+# CodexAstraLocal: Balanced extraction rejects missing/ambiguous source rather than
 # silently compiling a second implementation of selection or a neighboring job.
 def function(source: str, signature: str) -> str:
     if source.count(signature) != 1:
@@ -65,7 +65,7 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-# The route fixture supplies resolved handles at the descriptor
+# CodexAstraLocal: The route fixture supplies resolved handles at the descriptor
 # boundary. Keep the real final-consumer call and immutable command capture in
 # order; allocation, tick/epoch reuse and Vulkan pixels have their separate gate.
 def check_final_image_capture(bind: str) -> None:
@@ -84,7 +84,7 @@ def check_final_image_capture(bind: str) -> None:
         raise ValueError('Queued descriptor binding must consume captured handles')
 
 
-# These endpoints deliberately expose a delayed queue and one
+# CodexAstraLocal: These endpoints deliberately expose a delayed queue and one
 # frontend mode. No production worker or settings implementation is replaced.
 WORKER = r'''#pragma once
 #include <deque>
@@ -117,7 +117,7 @@ public:
 '''
 SETTINGS = r'''#pragma once
 namespace Settings {
-// Match the remaining production modes and their persisted IDs.
+// CodexAstraLocal: Match the remaining production modes and their persisted IDs.
 // Retired IDs belong to the actual migration fixture, not live render controls.
 enum class UberharTestMode {Custom = 0, Native = 1, Automatic = 3};
 struct Mode {
@@ -157,7 +157,7 @@ def main() -> None:
     disk_source=read('src/video_core/renderer_vulkan/vk_shader_disk_cache.cpp')
     parts=[function(graphics,'u64 GraphicsPipeline::Key()').replace('GraphicsPipeline::Key()','GraphicsPipeline::ActualKey()'),
            function(graphics,'bool GraphicsPipeline::MatchesExecution(')]
-    # Cache identities remain production code; only disk I/O
+    # CodexAstraLocal: Cache identities remain production code; only disk I/O
     # and driver endpoints are modeled in this route/ownership fixture.
     parts += [function(disk_source,'std::vector<u32> OptionalProfileWords('),
               function(disk_source,'std::vector<u32> OptionalIdentity('),
@@ -177,7 +177,7 @@ def main() -> None:
                       'bool PipelineCache::BindPipeline(',
                       'void PipelineCache::ClearTevFallbacks()'):
         parts.append(function(cpp,signature))
-    # Hardware input must exercise the real fallback VS/GS selection;
+    # CodexAstraLocal: Hardware input must exercise the real fallback VS/GS selection;
     # the old driver adapter unconditionally substituted CPU stages and hid this contract.
     fallback = function(cpp, 'GraphicsPipeline* PipelineCache::GetTevFallback(')
     selection = fallback[fallback.index('    auto shaders = current_shaders;'):
@@ -199,13 +199,13 @@ def main() -> None:
     pipeline_header=read('src/video_core/renderer_vulkan/vk_pipeline_cache.h')
     (out/'gpu_failure_state.inc').write_text(pipeline_header[pipeline_header.index('    struct GpuFailureKey {'):pipeline_header.index('    OptionalFailureCache<GpuFailureKey, 64> ready_gpu_failures;')+len('    OptionalFailureCache<GpuFailureKey, 64> ready_gpu_failures;')])
     (out/'optional_state.inc').write_text(disk_header[disk_header.index('    std::string optional_directory;'):
-        disk_header.index('    // Distinguish startup reuse')])
+        disk_header.index('    // AstraEH: Distinguish startup reuse')])
     body=replace_once('\n\n'.join(parts),'vk::CommandBuffer cmdbuf','RecordingCommands cmdbuf')
     key=read('src/video_core/renderer_vulkan/uberhar_cpu_fragment_cache.h')
     if key.count('namespace Vulkan {')!=1:raise ValueError('observation-key namespace changed')
     (out/'cpu_fragment_key.inc').write_text(key.split('namespace Vulkan {',1)[1].rsplit('} // namespace Vulkan',1)[0])
     read('src/video_core/renderer_vulkan/uberhar_adaptive_cpu_policy.h')
-    # Bind the newly consumed pure-cache implementation to this result.
+    # CodexAstraLocal: Bind the newly consumed pure-cache implementation to this result.
     read('src/video_core/renderer_vulkan/uberhar_dynamic_tev_preparation.h')
     ras=read('src/video_core/renderer_vulkan/vk_rasterizer.cpp')
     layout=function(ras,'void RasterizerVulkan::MakeSoftwareVertexLayout()')
@@ -219,7 +219,7 @@ def main() -> None:
     (out/'after_draw.inc').write_text(stamp+'\n')
     stubs=out/'stubs/common';stubs.mkdir(parents=True)
     (stubs/'thread_worker.h').write_text(WORKER);(stubs/'settings.h').write_text(SETTINGS)
-    # Share driver/command endpoints while keeping the legacy
+    # CodexAstraLocal: Share driver/command endpoints while keeping the legacy
     # full-route population and the new partial-policy population explicit.
     fixture=Path(__file__).with_name('test_static_tev_cache.cpp') if args.static_tev else Path(__file__).with_suffix('.cpp')
     common=Path(__file__).with_name('static_tev_cache_fixture.h')
@@ -256,7 +256,7 @@ def main() -> None:
             ('stale-generic-constants','tev_push_constants.Invalidate();','(void)constants_dirty;',
              'specialized dirty state invalidates same-A generic constants'),
         ]:
-            # CPU and GPU retirement now share the same safe
+            # CodexAstraLocal: CPU and GPU retirement now share the same safe
             # pointer-clear spelling. Mutate only the CPU boundary this case tests.
             if name == 'stale-warming-pointer':
                 boundary=function(body,'void PipelineCache::RetireReadyCpuAfterWorkerDrain(')
@@ -269,7 +269,7 @@ def main() -> None:
         for name,old,new,expected in [
             ('no-full-promotion','if (partial.ready) {\n            if (allow_full) advance(full);',
              'if (partial.ready) {\n            if (false) advance(full);','CPU demand still promotes full while partial ready'),
-            # Mutate the live condition while retaining the new
+            # CodexAstraLocal: Mutate the live condition while retaining the new
             # lazy-transport body, so these controls still exercise real routing.
             ('partial-priority','if (full.ready) {','if (false) {','exact ready full wins priority'),
             ('pending-full-blocks','return select(partial);',
@@ -305,7 +305,7 @@ def main() -> None:
         good=(r.returncode==0)if expected is None else(r.returncode==1 and f'FAIL {expected}'in r.stderr)
         results.append({'name':name,'argv':cmd,'expected':expected,'returncode':r.returncode,'output':r.stdout+r.stderr,'pass':good,
             'artifacts':{p.name:digest(p)for p in case.iterdir()if p.is_file()}})
-        (out/'provenance.json').write_text(json.dumps({'author':'Uberhar','scope':__doc__,
+        (out/'provenance.json').write_text(json.dumps({'author':'CodexAstraLocal','scope':__doc__,
             'inputs':inputs,'generator_commands':commands,'cases':results,
             'artifacts':{p.name:digest(p)for p in out.iterdir()if p.is_file()and p.name!='provenance.json'}},indent=2)+'\n')
         print(name,good,r.stdout.strip(),flush=True)

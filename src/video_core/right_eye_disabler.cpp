@@ -9,7 +9,7 @@
 #include "video_core/gpu_impl.h"
 
 namespace VideoCore {
-// TEST-ONLY LOG: Remove the bounded observer after the owner completes
+// CodexAstraLocal TEST-ONLY LOG: Remove the bounded observer after the owner completes
 // Native/Combo suppression comparisons. This does not change the inherited heuristic.
 RightEyeDisabler::~RightEyeDisabler() {
     ReportDiagnostics(true);
@@ -27,7 +27,7 @@ void RightEyeDisabler::ReportDiagnostics(bool final) noexcept {
     last_reported_requested = requested;
     last_reported_allowed = enabled;
     last_diagnostic_report = now;
-    // TEST-ONLY LOG: Optional periodic records must not stall rendering under
+    // CodexAstraLocal TEST-ONLY LOG: Optional periodic records must not stall rendering under
     // logger load. Preserve state/final records, but contain allocation/format failures so this
     // observer cannot interrupt heuristic state updates or terminate GPU destruction.
     try {
@@ -44,12 +44,12 @@ void RightEyeDisabler::ReportDiagnostics(bool final) noexcept {
             display_transfers_seen, display_transfers_evaluated, display_transfers_skipped,
             last_guessed_viewport_height, last_guessed_color_buffer, final);
     } catch (...) {
-        // TEST-ONLY LOG: Dropping observer output is preferable to changing gameplay.
+        // CodexAstraLocal TEST-ONLY LOG: Dropping observer output is preferable to changing gameplay.
     }
 }
 
 bool RightEyeDisabler::ShouldAllowCmdQueueTrigger(PAddr addr, u32 size) {
-    // TEST-ONLY LOG: Count decision calls even with suppression OFF; remove
+    // CodexAstraLocal TEST-ONLY LOG: Count decision calls even with suppression OFF; remove
     // these counters after owner comparison. No per-command clock or logging work is added.
     ++command_lists_seen;
     if (!enabled || !enable_for_frame)
@@ -65,7 +65,7 @@ bool RightEyeDisabler::ShouldAllowCmdQueueTrigger(PAddr addr, u32 size) {
     cmd_queue_trigger_happened = true;
 
     auto guess = gpu.impl->pica.GuessCmdRenderProperties(addr, size);
-    // TEST-ONLY LOG: Reuse the existing guess; it is not proof of an eye or duplicate.
+    // CodexAstraLocal TEST-ONLY LOG: Reuse the existing guess; it is not proof of an eye or duplicate.
     last_guessed_viewport_height = guess.vp_height;
     last_guessed_color_buffer = guess.paddr;
     if (guess.vp_height == top_screen_size && !top_screen_blocked) {
@@ -75,7 +75,7 @@ bool RightEyeDisabler::ShouldAllowCmdQueueTrigger(PAddr addr, u32 size) {
         top_screen_drawn = true;
         if (top_screen_transfered) {
             cmd_trigger_blocked = true;
-            // TEST-ONLY LOG: Count actual whole-list suppression decisions.
+            // CodexAstraLocal TEST-ONLY LOG: Count actual whole-list suppression decisions.
             ++command_lists_skipped;
             return false;
         }
@@ -85,7 +85,7 @@ bool RightEyeDisabler::ShouldAllowCmdQueueTrigger(PAddr addr, u32 size) {
     return true;
 }
 bool RightEyeDisabler::ShouldAllowDisplayTransfer(PAddr src_address, size_t size) {
-    // TEST-ONLY LOG: Count transfer decisions; size is the caller's input
+    // CodexAstraLocal TEST-ONLY LOG: Count transfer decisions; size is the caller's input
     // height, not bytes. Remove with the comparison observer, preserving all decisions.
     ++display_transfers_seen;
     if (!enabled || !enable_for_frame)
@@ -99,7 +99,7 @@ bool RightEyeDisabler::ShouldAllowDisplayTransfer(PAddr src_address, size_t size
 
         if (src_address == top_screen_buf && cmd_trigger_blocked) {
             top_screen_blocked = true;
-            // TEST-ONLY LOG: Count actual display-transfer suppression decisions.
+            // CodexAstraLocal TEST-ONLY LOG: Count actual display-transfer suppression decisions.
             ++display_transfers_skipped;
             return false;
         }
@@ -110,7 +110,7 @@ bool RightEyeDisabler::ShouldAllowDisplayTransfer(PAddr src_address, size_t size
     return true;
 }
 void RightEyeDisabler::ReportEndFrame() {
-    // TEST-ONLY LOG: Observe even compatibility-disallowed titles. This callback
+    // CodexAstraLocal TEST-ONLY LOG: Observe even compatibility-disallowed titles. This callback
     // also runs from a pending command-list fallback, so its count is not completed frames.
     ++end_frame_callbacks;
     if (enabled) enable_for_frame = Settings::values.disable_right_eye_render.GetValue();

@@ -12,7 +12,7 @@ namespace Common::FrameTelemetry { struct Record; }
 namespace Common::Log {
 
 struct FrameTelemetryStatus;
-// Bounded required telemetry uses a separate, cap-independent
+// CodexAstraLocal: Bounded required telemetry uses a separate, cap-independent
 // sink on the existing worker. False means explicit delivery failure, not a wait.
 bool SubmitFrameTelemetry(const Common::FrameTelemetry::Record& record);
 FrameTelemetryStatus GetFrameTelemetryStatus();
@@ -20,15 +20,15 @@ FrameTelemetryStatus GetFrameTelemetryStatus();
 class Filter;
 
 /// Initializes the logging system. This should be the first thing called in main.
-// Failed incident preservation can suppress rotation and keep append-only evidence.
+// AstraEH: Failed incident preservation can suppress rotation and keep append-only evidence.
 void Initialize(std::string_view log_file = "", bool rotate = true);
 
-// Surface the primary writer's open/write/flush/size-limit failures.
+// AstraEH: Surface the primary writer's open/write/flush/size-limit failures.
 bool FileHealthy();
 
 void Start();
 
-// Flush earlier queued entries before exporting a log. Call off the UI/log thread.
+// AstraEH: Flush earlier queued entries before exporting a log. Call off the UI/log thread.
 // Returns false if the queue is full, logging is uninitialized, or the barrier times out.
 bool Flush();
 

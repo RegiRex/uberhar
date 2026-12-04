@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute actual NCCH streaming methods and hash verifier with synthetic AES data."""
+"""CodexAstraLocal: Execute actual NCCH streaming methods and hash verifier with synthetic AES data."""
 import argparse,hashlib,json,os,subprocess,tempfile
 from pathlib import Path
 from test_installer_security import definition,require,replace_once
@@ -13,7 +13,7 @@ def main():
   fixture=read('tools/uberhar/test_ncch_install_integrity.cpp');read('tools/uberhar/test_ncch_install_integrity.py');am=read('src/core/hle/service/am/am.cpp');header=read('src/core/hle/service/am/am.h');ncch=read('src/core/file_sys/ncch_container.h');read('src/core/file_sys/ncch_install_verifier.h')
   structures=ncch[ncch.index('struct NCSD_Partitions'):ncch.index('namespace FileSys')]
   cls=definition(header,'class NCCHCryptoFile final')+';';cls=cls.replace('private:','public:')
-  # Preserve the production out-of-line owner destructor in this extracted class.
+  # CodexAstraLocal: Preserve the production out-of-line owner destructor in this extracted class.
   destructor='NCCHCryptoFile::~NCCHCryptoFile() = default;'
   require(am.count(destructor)==1,'NCCH verifier destruction boundary changed')
   methods=destructor+'\n'+'\n'.join(definition(am,s) for s in ['void NCCHCryptoFile::WriteExact(','bool NCCHCryptoFile::Finalize(','void NCCHCryptoFile::Write('])

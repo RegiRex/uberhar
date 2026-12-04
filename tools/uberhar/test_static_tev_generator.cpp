@@ -2,14 +2,14 @@
 // Licensed under GPLv2 or any later version; see license.txt.
 #include <filesystem>
 #include <fstream>
-// Exercise actual prepared-key and compiler ownership with synthetic state only.
+// CodexAstraLocal: Exercise actual prepared-key and compiler ownership with synthetic state only.
 #include <cstdio>
 #include <cstring>
 #include <stdexcept>
 #include "common/logging/log.h"
 #include "video_core/shader/generator/glsl_fs_shader_gen.h"
 
-// Expected normal generation is silent; an actual generator error fails this control.
+// CodexAstraLocal: Expected normal generation is silent; an actual generator error fails this control.
 namespace Common::Log {
 void Stop() {}
 void FmtLogMessageImpl(Class, Level level, const char*, unsigned int, const char*,
@@ -18,7 +18,7 @@ void FmtLogMessageImpl(Class, Level level, const char*, unsigned int, const char
 }
 }
 
-// G1 is confined to cacheable full Vulkan GLSL. The existing
+// CodexAstraLocal: G1 is confined to cacheable full Vulkan GLSL. The existing
 // pixel corpus checks formulas; these directed source witnesses ensure the
 // intended dead work disappears without pruning the other generation domains.
 void CheckFullPruning() {
@@ -91,7 +91,7 @@ void CheckPlan() {
     auto state = MakeDynamicTevState(config, profile);
     const auto family = MakeDynamicTevFamilyConfig(config, profile);
     const auto plan = MakeStaticTevPlan(state);
-    // Exact structure bytes are independently compared with the
+    // CodexAstraLocal: Exact structure bytes are independently compared with the
     // original prepared prefix, including every unused bit and stage word.
     if (std::memcmp(&plan, &state, sizeof(plan)) != 0)
         throw std::runtime_error("Plan did not preserve the full structural prefix");
@@ -157,7 +157,7 @@ int main(int argc, char** argv) {
             config.proctex.enable.Assign(1);
             config.proctex.lut_width = 128;
         }
-        // Exercise all four real sampling helper interfaces,
+        // CodexAstraLocal: Exercise all four real sampling helper interfaces,
         // unlike an empty TEV plan whose unused samplers could disappear.
         config.texture.tev_stages[0] = {0x00030003,0,0,0};
         config.texture.tev_stages[1] = {0x004f004f,0,0x00010001,0};

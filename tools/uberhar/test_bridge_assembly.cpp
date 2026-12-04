@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Compare the real PICA assembler with independent host-topology
+// AstraEH: Compare the real PICA assembler with independent host-topology
 // sequences, including indexing, winding, repeated route changes and exceptions.
 #include <array>
 #include <cstdio>
@@ -81,7 +81,7 @@ int main() {
             }
         }
     }
-    // Ordinary CPU batches still carry partial list/strip/fan state.
+    // AstraEH: Ordinary CPU batches still carry partial list/strip/fan state.
     for (auto topology : {Topology::List, Topology::Strip, Topology::Fan}) {
         Pica::PrimitiveAssembler assembler{topology};
         std::vector<Triangle> actual;
@@ -90,7 +90,7 @@ int main() {
         Submit(assembler, {2, 3, 4, 5}, actual);
         Check(actual == Reference(topology, {0, 1, 2, 3, 4, 5}), "Ordinary CPU continuity changed");
     }
-    // The host path ignores pending GS winding; isolate it but restore it
+    // AstraEH: The host path ignores pending GS winding; isolate it but restore it
     // for a later ordinary software batch, including exceptional/empty bridge exits.
     for (bool fail : {false, true}) {
         Pica::PrimitiveAssembler assembler{Topology::Shader};

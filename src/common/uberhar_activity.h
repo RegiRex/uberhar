@@ -8,7 +8,7 @@
 #include "common/common_types.h"
 
 namespace Common::UberharActivity {
-// Host-only evidence shared by frontend, core and renderer. A game does
+// AstraEH: Host-only evidence shared by frontend, core and renderer. A game does
 // not expose a universal loading flag. Only frontend startup or a user's explicit
 // marker confirms a phase; read/submission activity is never a rendering policy.
 enum class Phase : u32 { Unknown, Startup, Loading, Gameplay, Mixed, Count };
@@ -24,7 +24,7 @@ struct Snapshot {
     }
 };
 
-// Reset only at a new PerfStats lifetime, after the previous run drains.
+// AstraEH: Reset only at a new PerfStats lifetime, after the previous run drains.
 inline void Reset(u64 run) {
     state.store(0);
     read_requests.store(0);
@@ -40,7 +40,7 @@ inline Snapshot Capture() {
 inline u32 ManualPhase() {
     return static_cast<u32>(state.load() & 3U);
 }
-// One CAS updates both phase and generation. A Loading->Gameplay->Loading
+// AstraEH: One CAS updates both phase and generation. A Loading->Gameplay->Loading
 // change during a wait remains mixed, even if endpoint labels happen to match.
 inline void Change(u64 mask, u64 bits) {
     auto previous = state.load();
@@ -60,7 +60,7 @@ inline void SetStartup(bool enabled) {
     Change(4U, enabled ? 4U : 0U);
 }
 inline void NoteRead(u64 bytes) {
-    // Requested guest bytes include cache hits/failures, not physical I/O.
+    // AstraEH: Requested guest bytes include cache hits/failures, not physical I/O.
     read_requests.fetch_add(1, std::memory_order_relaxed);
     requested_bytes.fetch_add(bytes, std::memory_order_relaxed);
 }
@@ -70,7 +70,7 @@ inline Phase Between(const Snapshot& first, const Snapshot& last) {
 inline std::string_view Name(Phase phase) {
     return Names[static_cast<std::size_t>(phase)];
 }
-// A conservative clue, explicitly not a confirmed loading-screen label.
+// AstraEH: A conservative clue, explicitly not a confirmed loading-screen label.
 // Games can stream while playing or animate a loading screen at full frame rate.
 inline std::string_view Evidence(u64 reads, u64 bytes, u64 frames, u64 wall_ns) {
     if (reads && bytes >= 1024 * 1024 && wall_ns &&

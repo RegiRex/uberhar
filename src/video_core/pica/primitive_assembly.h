@@ -6,11 +6,11 @@
 
 #include <array>
 #include <functional>
-#include <type_traits> // Enforce the immutable borrowed getter contract.
+#include <type_traits> // CodexAstraLocal: Enforce the immutable borrowed getter contract.
 #include <boost/serialization/access.hpp>
 #include <boost/serialization/array.hpp>
-#include "common/assert.h"     // Enforce the accelerated-batch entry contract.
-#include "common/scope_exit.h" // Restore assembly state on every exit path.
+#include "common/assert.h"     // AstraEH: Enforce the accelerated-batch entry contract.
+#include "common/scope_exit.h" // AstraEH: Restore assembly state on every exit path.
 #include "video_core/pica/output_vertex.h"
 #include "video_core/pica/regs_pipeline.h"
 
@@ -67,7 +67,7 @@ struct PrimitiveAssembler {
         return buffer_index == 0 && !strip_ready;
     }
 
-    // Read-only admission evidence. Do not clear a pending GS winding
+    // AstraPro: Read-only admission evidence. Do not clear a pending GS winding
     // request to make a GPU draw eligible; the ordinary CPU path must consume it.
     bool HasPendingWinding() const noexcept {
         return winding;
@@ -80,7 +80,7 @@ struct PrimitiveAssembler {
         return topology;
     }
 
-    // Reset/Reconfigure preserve buffer[] and are logical no-ops
+    // CodexAstraLocal: Reset/Reconfigure preserve buffer[] and are logical no-ops
     // for an empty, unwound complete-triangle stream with unchanged topology.
     // Its deferred packets still own the exact saved pair until reconciliation.
     bool CanResetDeferredTriangles(PipelineRegs::TriangleTopology next) const {
@@ -90,7 +90,7 @@ struct PrimitiveAssembler {
                IsEmpty() && !winding;
     }
 
-    // A completed deferred List/Shader draw has emitted every
+    // CodexAstraLocal: A completed deferred List/Shader draw has emitted every
     // triangle in order. Reconcile its exact serialized trailing pair on the
     // owner without replaying all vertices or emitting the draw a second time.
     void AdoptCompletedTriangleTail(const std::array<OutputVertex, 2>& last_pair) {
@@ -99,8 +99,8 @@ struct PrimitiveAssembler {
         buffer = last_pair;
     }
 
-    // Only CPU/deferred owners retain persistent primitive state.
-    // An accelerated host draw assembles its own primitives and leaves
+    // CodexAstraLocal: Only CPU/deferred owners retain persistent primitive state.
+    // AstraEH: An accelerated host draw assembles its own primitives and leaves
     // this persistent assembler untouched. A ready CPU bridge must do the same:
     // otherwise a strip/fan tail forces later draws onto the ordinary CPU path.
     // Entry is allowed only at the existing acceleration boundary (empty buffer,
@@ -118,7 +118,7 @@ struct PrimitiveAssembler {
         std::forward<Draw>(draw)();
     }
 
-    // The accelerated append-only sink cannot inspect/reenter
+    // CodexAstraLocal: The accelerated append-only sink cannot inspect/reenter
     // this assembler. Borrow immutable references through the full call and skip
     // redundant first/second-vertex copies for interior List/Shader triangles.
     // On normal exit or callback exception, restore the exact last buffered pair
@@ -130,7 +130,7 @@ struct PrimitiveAssembler {
         SubmitOrderedImpl<false>(count, std::forward<Getter>(get), handler);
     }
 
-    // A typed append handler removes per-triangle std::function
+    // CodexAstraLocal: A typed append handler removes per-triangle std::function
     // dispatch without changing the retained pair, winding or throw boundary.
     template <typename Getter, typename Handler>
     void SubmitOrderedTyped(u32 count, Getter&& get, const Handler& handler) {
@@ -138,7 +138,7 @@ struct PrimitiveAssembler {
     }
 
 private:
-    // Exact scalar semantics for typed tails and Strip/Fan.
+    // CodexAstraLocal: Exact scalar semantics for typed tails and Strip/Fan.
     // The original public scalar entry remains the reference and OFF route.
     template <typename Handler>
     void SubmitVertexTyped(const OutputVertex& vtx, const Handler& handler) {
@@ -162,7 +162,7 @@ private:
             buffer_index = topology == PipelineRegs::TriangleTopology::Strip ? !buffer_index : 1;
             break;
         default:
-            // Preserve the inherited invalid-topology diagnostic.
+            // CodexAstraLocal: Preserve the inherited invalid-topology diagnostic.
             SubmitVertex(vtx, handler);
             break;
         }

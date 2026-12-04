@@ -7,7 +7,7 @@
 
 namespace Pica {
 
-// An owner consumes this immutable FIFO/result view immediately.
+// CodexAstraLocal: An owner consumes this immutable FIFO/result view immediately.
 // It never escapes append, submits GPU work, or outlives its joined shader job.
 // References below results.size() address this chunk; the others address the
 // retained preceding-chunk FIFO. Subranges preserve that same index domain.

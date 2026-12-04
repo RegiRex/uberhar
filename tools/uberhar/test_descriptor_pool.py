@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute exact pool methods against strict Vulkan endpoints.
+"""CodexAstraLocal: Execute exact pool methods against strict Vulkan endpoints.
 
 The extracted owner bindings/hints cover supported graphics, rectangle and utility
 consumers. Endpoint capacity/failure/completion is modeled; this gate neither
@@ -21,7 +21,7 @@ def digest(path):
 
 
 def declaration(text, name, start=0):
-    # Keep each production declaration intact; only the single
+    # CodexAstraLocal: Keep each production declaration intact; only the single
     # Native texture-template parameter is instantiated explicitly below.
     match = re.search(r"(?:const|constexpr)(?: static)? std::array(?:<[^;]+?>)?\s+" + name + r"\s*(?:=\s*)?\{",
                       text[start:])
@@ -39,7 +39,7 @@ def declaration(text, name, start=0):
 
 
 def owner_definition(text, signature):
-    # Diagnostic parameters can change without changing the
+    # CodexAstraLocal: Diagnostic parameters can change without changing the
     # heap contract. Bind the unique actual method body, so its declaration and
     # allocation must still belong to the same owner rather than a later method.
     if text.count(signature) != 1:
@@ -72,7 +72,7 @@ def owner_contracts(root):
             body = body.replace("NumTex0", "1")
         contracts.append(f"{{ constexpr auto stage = vk::ShaderStageFlagBits::eCompute;\n"
                          f"{body}\nCheckContract({name}, {hint}, {expected}); }}")
-    # Retired independent renderer heaps no longer own descriptor pools.
+    # CodexAstraLocal: Retired independent renderer heaps no longer own descriptor pools.
     for name, hint in (("BUFFER_BINDINGS", 32), ("TEXTURE_BINDINGS", 1024), ("UTILITY_BINDINGS", 32)):
         call = (r"DescriptorHeap\{instance, scheduler.GetMasterSemaphore\(\), TEXTURE_BINDINGS<1>\}"
                 if name == "TEXTURE_BINDINGS" else
@@ -112,7 +112,7 @@ def main():
         "// UBERHAR_DESCRIPTOR_METHODS", "").replace("// UBERHAR_OWNER_CONTRACTS", contracts)
     (run / "production-source.cpp").write_text(text)
     variants = {"baseline": template}
-    # Each defect changes an executed production seam. Required
+    # CodexAstraLocal: Each defect changes an executed production seam. Required
     # failures prove sensitivity to the actual capacity/retry/lifetime contract.
     mutations = {
         "undersized-pool": ("std::max<u64>(DESCRIPTOR_SET_BATCH,\n                                     u64{descriptor_heap_count_} * DESCRIPTOR_MULTIPLIER)",
@@ -159,7 +159,7 @@ def main():
             if name == "baseline":
                 if result.returncode != 0: raise RuntimeError(f"baseline failed; {run}")
             elif name == "undersized-pool":
-                # Retirement removed the low-hint live owner.
+                # CodexAstraLocal: Retirement removed the low-hint live owner.
                 # Require the shared API's explicit capacity witness; a crash or
                 # a different later assertion cannot qualify this negative case.
                 row["expected_assertion"] = "exact effective set capacity"

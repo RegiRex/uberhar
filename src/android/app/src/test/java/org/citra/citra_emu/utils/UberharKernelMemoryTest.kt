@@ -8,7 +8,7 @@ import java.io.InputStream
 import org.junit.Assert.*
 import org.junit.Test
 
-// Parser and fixed-path bounds only; these tests do not simulate
+// CodexAstraUlt: Parser and fixed-path bounds only; these tests do not simulate
 // KGSL driver allocation costs, device permissions or resident GPU memory.
 class UberharKernelMemoryTest {
     @Test fun fixedOwnProcessPathsAndUnits() {
@@ -33,7 +33,7 @@ class UberharKernelMemoryTest {
         assertEquals(0L, snapshot.kgslCpuMappedBytes)
     }
 
-    // Permission denial and disappeared post-teardown nodes never
+    // CodexAstraUlt: Permission denial and disappeared post-teardown nodes never
     // imply zero ownership. Failure of one independent source preserves the others.
     @Test fun optionalAndIndependentSources() {
         val sample = UberharKernelMemory.sample(77) { path ->
@@ -52,7 +52,7 @@ class UberharKernelMemoryTest {
         assertEquals(UberharKernelMemory.Snapshot(), absent)
     }
 
-    // The kernel's KiB estimate and plain-byte GPU counters must
+    // CodexAstraUlt: The kernel's KiB estimate and plain-byte GPU counters must
     // not accept each other's units, negative values, duplicates or overflow.
     @Test fun invalidValuesRemainUnknown() {
         for (text in listOf(null, "", "MemAvailable: -1 kB", "MemAvailable: 2 B",
@@ -65,7 +65,7 @@ class UberharKernelMemoryTest {
         assertEquals(0L, UberharKernelMemory.parseCounterBytes(" 0\n"))
     }
 
-    // Endless data consumes only each file's bound plus one byte;
+    // CodexAstraUlt: Endless data consumes only each file's bound plus one byte;
     // no truncated prefix is accepted, and each stream closes despite rejection.
     @Test fun boundedReadsAndCleanup() {
         var bytesRead = 0
@@ -82,7 +82,7 @@ class UberharKernelMemoryTest {
         assertEquals(3, closed)
     }
 
-    // Short reads work; zero-progress and exactly-over-limit sources
+    // CodexAstraUlt: Short reads work; zero-progress and exactly-over-limit sources
     // terminate with unknown instead of looping or guessing a truncated value.
     @Test fun shortReadsAndExactBounds() {
         val prefix = "MemAvailable: 56 kB\n"
@@ -101,7 +101,7 @@ class UberharKernelMemoryTest {
         assertNull(UberharKernelMemory.sample(42) { (exact + "X").byteInputStream() }.availableKiB)
     }
 
-    // Sysfs accepts exactly 32 complete bytes, rejects a 33-byte
+    // CodexAstraUlt: Sysfs accepts exactly 32 complete bytes, rejects a 33-byte
     // prefix, and never trusts digits delivered before a subsequent IO failure.
     @Test fun counterBoundariesAndPartialFailure() {
         val bounded = UberharKernelMemory.sample(42) { path ->

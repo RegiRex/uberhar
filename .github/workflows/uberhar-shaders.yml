@@ -1,11 +1,11 @@
-# Exercise production GLSL generation and combiner math without an Android device.
+# AstraEH: Exercise production GLSL generation and combiner math without an Android device.
 name: Uberhar shader correctness
 
 on:
   workflow_dispatch:
-  # The release workflow calls this gate and waits for it before publication.
+  # AstraEH: The release workflow calls this gate and waits for it before publication.
   workflow_call:
-    # Let the trusted comparison caller select its immutable head
+    # CodexAstraUlt: Let the trusted comparison caller select its immutable head
     # SHA instead of implicitly testing concurrent changes in a synthetic PR merge.
     inputs:
       checkout_ref:
@@ -19,17 +19,17 @@ permissions:
 jobs:
   shaders:
     runs-on: ubuntu-24.04
-    # Expanded lighting corpus validates both optimizer modes and offscreen pixels.
-    # The .39 shader job took 31.78 minutes before adding the
+    # AstraEH: Expanded lighting corpus validates both optimizer modes and offscreen pixels.
+    # CodexAstraLocal: The .39 shader job took 31.78 minutes before adding the
     # static-TEV/cache/ABI controls. Keep a finite margin without dropping checks.
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
         with:
-          # Manual runs retain their source SHA; callers may pin a PR head.
+          # CodexAstraUlt: Manual runs retain their source SHA; callers may pin a PR head.
           ref: ${{ inputs.checkout_ref || github.sha }}
           persist-credentials: false
-      # Test production first-ready completion before any renderer release.
+      # AstraEH: Test production first-ready completion before any renderer release.
       - name: Test asynchronous pipeline completion
         run: |
           mkdir -p build/uberhar-tests
@@ -37,37 +37,37 @@ jobs:
             -o build/uberhar-tests/test-async-completion
           timeout 30s build/uberhar-tests/test-async-completion
       - name: Get generator dependencies
-        # The production interpreter test also includes MicroProfile's disabled header.
-        # The real Libretro logger regression also needs its pinned API header;
+        # AstraEH: The production interpreter test also includes MicroProfile's disabled header.
+        # CodexAstraUlt: The real Libretro logger regression also needs its pinned API header;
         # a full local checkout already has it, but this narrow CI checkout must fetch it.
-        # The mixed-depth regression executes the production x64 JIT.
-        # The scratch regression executes the pinned runtime GLSL
+        # CodexAstraLocal: The mixed-depth regression executes the production x64 JIT.
+        # CodexAstraLocal: The scratch regression executes the pinned runtime GLSL
         # parser/preamble, rather than relying only on separately adapted CLI shaders.
-        # CPU Software's small helper gate shares the pinned
+        # CodexAstraLocal: CPU Software's small helper gate shares the pinned
         # Catch fixture with native tests without building the full guest core.
-        # The settings-layer fixture uses the same INI parser as Android.
-        # Compatibility fixtures use pinned real crypto/seekable code.
+        # CodexAstraLocal: The settings-layer fixture uses the same INI parser as Android.
+        # CodexAstraLocal: Compatibility fixtures use pinned real crypto/seekable code.
         run: git submodule update --init --depth 1 externals/fmt externals/xxHash externals/boost externals/nihstro externals/vulkan-headers externals/microprofile externals/xbyak externals/glslang externals/catch2 externals/inih/inih externals/cryptopp externals/zstd externals/sirit/sirit externals/spirv-headers
       - name: Install validation tools
-        # The cached-buffer lifetime gate submits real Vulkan
+        # CodexAstraLocal: The cached-buffer lifetime gate submits real Vulkan
         # draws through an explicitly selected software ICD and real fences.
         run: |
           sudo apt-get update
-          # Z3DS synthetic roundtrips link the system zstd public API.
+          # CodexAstraLocal: Z3DS synthetic roundtrips link the system zstd public API.
           sudo apt-get install -y glslang-tools spirv-tools libegl1-mesa-dev libgl1-mesa-dri libvulkan1 mesa-vulkan-drivers libzstd-dev
           python3 -m venv /tmp/uberhar-test-env
           /tmp/uberhar-test-env/bin/pip install moderngl==5.12.0 glcontext==3.0.0
-      # Require real crypto/seekable synthetic checks and all
+      # CodexAstraLocal: Require real crypto/seekable synthetic checks and all
       # deliberate defects before the remaining generator/renderer release gates.
       - name: Test file compatibility with pinned dependencies
         run: bash tools/uberhar/run_file_compatibility_checks.sh
       - name: Compile production generator and emit cases
         run: bash tools/uberhar/build_probe.sh
-      # Keep the old gates and require exact UBO/proctex/
+      # CodexAstraLocal: Keep the old gates and require exact UBO/proctex/
       # lighting-fog output when a clean later draw outlives its allocation tick.
       - name: Execute Vulkan cached buffer lifetime
         run: |
-          # Mesa packages use either the current unsuffixed
+          # CodexAstraLocal: Mesa packages use either the current unsuffixed
           # Lavapipe manifest or the older architecture-suffixed filename.
           # Require an installed software ICD instead of skipping the gate.
           uberhar_lvp_icd=/usr/share/vulkan/icd.d/lvp_icd.json
@@ -79,7 +79,7 @@ jobs:
             --glslang "$(command -v glslangValidator)" \
             --spirv-val "$(command -v spirv-val)" \
             --icd "$uberhar_lvp_icd"
-      # Exercise immutable image descriptors with real sampled
+      # CodexAstraLocal: Exercise immutable image descriptors with real sampled
       # pixels and deliberate tick/epoch/rewrite defects before publication.
       - name: Execute Vulkan image descriptor reuse
         run: |
@@ -93,92 +93,92 @@ jobs:
             --spirv-val "$(command -v spirv-val)" \
             --icd "$uberhar_lvp_icd"
       - name: Validate Vulkan fragment modules
-        # Both user-selectable frontend optimizer modes must preserve
+        # AstraEH: Both user-selectable frontend optimizer modes must preserve
         # valid Vulkan modules and the compact TEV loop's no-unroll hint.
-        # New lighting source permutations must pass Vulkan validation, too.
+        # AstraEH: New lighting source permutations must pass Vulkan validation, too.
         run: python3 tools/uberhar/validate_shaders.py build/uberhar-probe/cases build/uberhar-probe/fragment-state
       - name: Compare TEV results with specialized generator
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: /tmp/uberhar-test-env/bin/python tools/uberhar/compare_tev.py build/uberhar-probe/cases
-      # Keep the legacy TEV gate and require the new partial
+      # CodexAstraLocal: Keep the legacy TEV gate and require the new partial
       # route's exact prepared-plan pixels, lazy fetches and validated modules.
       - name: Compare static TEV prepared plan, pixels and modules
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: /tmp/uberhar-test-env/bin/python tools/uberhar/test_static_tev_generator.py --reuse-build --render --require-spirv
-      # Exercise runtime alpha/fog/scissor/depth/texture state on complete fragment shaders.
+      # AstraEH: Exercise runtime alpha/fog/scissor/depth/texture state on complete fragment shaders.
       - name: Compare full fragment color and depth
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: /tmp/uberhar-test-env/bin/python tools/uberhar/compare_fragment_state.py build/uberhar-probe/fragment-state
-      # Connect actual CPU software vertices and the production
+      # CodexAstraLocal: Connect actual CPU software vertices and the production
       # trivial VS to both fragment routes, including state changes and optimized
       # binary execution. Vulkan validation is separate from host pixel evidence.
       - name: Compare CPU vertex fragment ABI and optimized binaries
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
-        # Preserve full/generic comparisons and add the partial
+        # CodexAstraLocal: Preserve full/generic comparisons and add the partial
         # route, its dynamic transport and mixed-route restoration to this gate.
         run: /tmp/uberhar-test-env/bin/python tools/uberhar/test_cpu_fragment_abi.py --static-tev --render --require-spirv
-      # Vary actual vertex outputs; constant-quaternion fragment
+      # CodexAstraUlt: Vary actual vertex outputs; constant-quaternion fragment
       # fixtures cannot catch missing per-triangle hemisphere correction.
       - name: Compare quaternion interpolation with CPU triangles
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: /tmp/uberhar-test-env/bin/python tools/uberhar/test_gpu_quaternion_parity.py --render-only
-      # Execute typed vertex inputs, including real fourth-component
+      # CodexAstraUlt: Execute typed vertex inputs, including real fourth-component
       # controls, after the production loader/interpreter/generator host comparison.
       - name: Compare emulated vertex attribute padding
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: /tmp/uberhar-test-env/bin/python tools/uberhar/test_gpu_attribute_padding.py --render-only
-      # Execute the emitted missing-W divergence and written-W
+      # CodexAstraLocal: Execute the emitted missing-W divergence and written-W
       # control after the production CPU/admission probe; host Mesa is not Thor parity.
       - name: Compare mapped vertex output defaults with CPU
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: /tmp/uberhar-test-env/bin/python tools/uberhar/test_gpu_output_guard.py --render-only
-      # Fixed witnesses must fail in both legacy mixed depth
+      # CodexAstraLocal: Fixed witnesses must fail in both legacy mixed depth
       # directions and recover with precise production shaders, including SPIR-V.
       - name: Compare JIT and GPU dot depth coverage
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: /tmp/uberhar-test-env/bin/python tools/uberhar/test_gpu_dot_depth.py --render-only --require-spirv
-      # Replay synthetic bounded captures with real typed fetch
+      # CodexAstraLocal: Replay synthetic bounded captures with real typed fetch
       # and bound uniforms; Mesa evidence does not establish Thor pixel correctness.
       - name: Compare bounded vertex replay with production CPU
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: /tmp/uberhar-test-env/bin/python tools/uberhar/test_vertex_capture_replay.py --render --reuse-build
-      # Native-vs-compute pixels plus Vulkan/SPIR-V validation gate publication.
+      # AstraEH: Native-vs-compute pixels plus Vulkan/SPIR-V validation gate publication.
       - name: Compare compute rasterization with native triangles
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
         run: /tmp/uberhar-test-env/bin/python tools/uberhar/compare_compute_rect.py --require-vulkan
-      # Compare both bounded scratch routes with the independent
+      # CodexAstraLocal: Compare both bounded scratch routes with the independent
       # image oracle, original CPU vertices and validated production Vulkan shaders.
       # Reuse only the source/payload-hashed fixture emitted by the preceding host gate.
-      # Independent Calculated benchmark is retired; retained Combo rectangle gate remains.
+      # CodexAstraLocal: Independent Calculated benchmark is retired; retained Combo rectangle gate remains.
 
-      # Host compiler failures must retain the actual captured
+      # CodexAstraLocal: Host compiler failures must retain the actual captured
       # transport/assembly stderr, including when a control stops the probe.
-      # Preserve host decoder failures and exact input/output
+      # CodexAstraLocal: Preserve host decoder failures and exact input/output
       # digests alongside the other prerequisite CPU contracts.
-      # Retain source-derived stream-order compile and mutation
+      # CodexAstraLocal: Retain source-derived stream-order compile and mutation
       # evidence so a CI-only command-order failure remains inspectable.
-      # Preserve actual cache/worker .log diagnostics and
+      # CodexAstraLocal: Preserve actual cache/worker .log diagnostics and
       # provenance for both legacy and static-tier controls, including failure.
-      # Keep the compiler-policy fixture and exact assertion
+      # CodexAstraLocal: Keep the compiler-policy fixture and exact assertion
       # diagnostics when optional-lane or frontend controls reject a candidate.
-      # Retain cached-ring source, synthetic payloads, real
+      # CodexAstraLocal: Retain cached-ring source, synthetic payloads, real
       # Vulkan modules and specific defect diagnostics, including failed gates.
-      # Retain bounded Software checks, including failures.
-      # Retain actual CPU overlap/rollback failure evidence.
-      # Retain allocation and terminal worker-boundary controls.
-      # Retain descriptor pixels, sources and failure controls.
-      # Preserve proof-cache extraction and compiler failures.
-      # Preserve all six file checks, dependency failures, alpha
+      # CodexAstraLocal: Retain bounded Software checks, including failures.
+      # CodexAstraLocal: Retain actual CPU overlap/rollback failure evidence.
+      # CodexAstraLocal: Retain allocation and terminal worker-boundary controls.
+      # CodexAstraLocal: Retain descriptor pixels, sources and failure controls.
+      # CodexAstraLocal: Preserve proof-cache extraction and compiler failures.
+      # CodexAstraLocal: Preserve all six file checks, dependency failures, alpha
       # classification and sampled GPU-attribution proofs without broad build uploads.
       - name: Upload CPU coordination contract evidence
         if: always()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise local finalization gates with disposable keys and tools.
+"""CodexAstraUlt-2: Exercise local finalization gates with disposable keys and tools.
 
 The actual finalizer, keystore verification, native-package validator and manifest
 validator run. Android tool execution is modeled; no fixture is an installable APK.
@@ -27,7 +27,7 @@ COMMIT = 'a' * 40
 PASSWORD = 'synthetic-finalizer-password-never-print'
 
 
-# Preserve complete validator requirements so failures in the
+# CodexAstraUlt-2: Preserve complete validator requirements so failures in the
 # real manifest gate remain meaningful instead of replacing the gate itself.
 MANIFEST = '''<manifest xmlns:android="http://schemas.android.com/apk/res/android"
  package="org.uberhar.uberhar_emu" android:versionName="VERSION" android:versionCode="123">
@@ -46,7 +46,7 @@ MANIFEST = '''<manifest xmlns:android="http://schemas.android.com/apk/res/androi
 </manifest>'''.replace('VERSION', VERSION)
 
 
-# External tools record only arguments, never secret values.
+# CodexAstraUlt-2: External tools record only arguments, never secret values.
 # Actual ZIP bytes and the genuine package/manifest Python validators are used.
 PLATFORM = r'''#!/usr/bin/env python3
 import json, os, shutil, sys, zipfile
@@ -111,7 +111,7 @@ else:
 
 
 class FinalizerTest(unittest.TestCase):
-    # Only this disposable fixture generates a private key.
+    # CodexAstraUlt-2: Only this disposable fixture generates a private key.
     # Production finalization must retain the already established release key.
     @classmethod
     def setUpClass(cls):
@@ -158,7 +158,7 @@ class FinalizerTest(unittest.TestCase):
         self.pin_file = self.root / 'release.sha256'
         self.pin_file.write_text(self.pin + '\n')
 
-        # Real native-header/ABI/size checks see a synthetic
+        # CodexAstraUlt-2: Real native-header/ABI/size checks see a synthetic
         # AArch64 ELF. readelf only models its dynamic dependency list.
         elf = bytearray(1_000_064)
         elf[:6] = b'\x7fELF\x02\x01'
@@ -220,7 +220,7 @@ class FinalizerTest(unittest.TestCase):
         }
         self.run_json = self.root / 'run.json'
         self.jobs_json = self.root / 'jobs.json'
-        # Bind the actual local validators to the API tree
+        # CodexAstraUlt-2: Bind the actual local validators to the API tree
         # evidence; a synthetic pin is explicit only within this fixture.
         self.commit_json = self.root / 'commit.json'
         self.source_tree_json = self.root / 'tree.json'
@@ -262,7 +262,7 @@ class FinalizerTest(unittest.TestCase):
         return hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
 
     def invoke(self, mode='', *, expect_success=False):
-        # Exercise the public CLI, including its secret-safe
+        # CodexAstraUlt-2: Exercise the public CLI, including its secret-safe
         # failure handling and atomic publication-directory boundary.
         result = subprocess.run([
             sys.executable, str(SCRIPT), '--handoff-dir', str(self.handoff),
@@ -396,7 +396,7 @@ class FinalizerTest(unittest.TestCase):
         self.output.mkdir()
         marker = self.output / 'keep.txt'
         marker.write_text('preserve owner data')
-        # Existing output is an intentional exception to the
+        # CodexAstraUlt-2: Existing output is an intentional exception to the
         # absent-output assertion; failure must preserve its exact content.
         result = subprocess.run([
             sys.executable, str(SCRIPT), '--handoff-dir', str(self.handoff),

@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Each scope owns its sparse Testing choices; title settings outrank globals. -->
+    <!-- CodexAstraLocal: Each scope owns its sparse Testing choices; title settings outrank globals. -->
     <string name="uberhar_testing">Testing</string>
-    <!-- Alpha experiments keep normal saved choices separate and require a launch. -->
-    <!-- Options edits working global defaults, with optional per-game Testing overrides. -->
+    <!-- CodexAstraLocal: Alpha experiments keep normal saved choices separate and require a launch. -->
+    <!-- CodexAstraLocal: Options edits working global defaults, with optional per-game Testing overrides. -->
     <string name="uberhar_testing_description">Testing choices for this settings scope. Options edits global defaults; Game Settings edits one game. Explicit game settings take precedence over globals. Turn Testing off to use normal saved settings.</string>
     <string name="uberhar_testing_restart_required">Close the game before changing Testing or its launch controls. Resolution can change during play.</string>
     <string name="uberhar_testing_native">Native</string>
     <string name="uberhar_testing_combo_cpu">Combo · CPU Vertices ON</string>
     <string name="uberhar_testing_combo_gpu">Combo · CPU Vertices OFF</string>
-    <!-- Sparse Testing can retain Custom mode or values outside the quick buttons. -->
+    <!-- CodexAstraLocal: Sparse Testing can retain Custom mode or values outside the quick buttons. -->
     <string name="uberhar_testing_custom">Custom</string>
     <string name="uberhar_testing_other_values">Current resolution: %1$d×; guest 3D slider: %2$d%%. Quick buttons change only the selected value.</string>
     <string name="uberhar_renderer_required">Required by the selected Native/Combo rendering mode. Choose a compatible mode to change this setting.</string>
@@ -46,7 +46,7 @@
     <string name="settings_description">Configure emulator settings</string>
     <string name="install_game_content">Install CIA file</string>
     <string name="install_game_content_description">Install applications, updates or DLC</string>
-    <!-- Explicit session selection, named downloads and sharing in one log picker. -->
+    <!-- AstraEH: Explicit session selection, named downloads and sharing in one log picker. -->
     <string name="share_log">Save or Share Log</string>
     <string name="share_log_description">Choose a session, then save or share its log</string>
     <string name="log_export_title">Save or share a log</string>
@@ -307,22 +307,22 @@
     <string name="renderer">Renderer</string>
     <string name="graphics_api">Graphics API</string>
     <string name="spirv_shader_gen">Enable SPIR-V shader generation</string>
-    <!-- Explain the effective comparison rather than claiming measured performance. -->
+    <!-- CodexAstraLocal: Explain the effective comparison rather than claiming measured performance. -->
     <string name="spirv_shader_gen_description">Use direct SPIR-V for compatible full fragment shaders. Turn off to compare GLSL with unused operations removed. Generic rendering remains available while full shaders prepare. Restart the game after changing.</string>
     <string name="disable_spirv_optimizer">Disable SPIR-V Optimizer</string>
     <string name="disable_spirv_optimizer_description">Disables the SPIR-V optimization pass, reducing stuttering considerably while barely affecting performance.</string>
     <string name="async_shaders">Enable Asynchronous Shader Compilation</string>
-    <!-- Uberhar controls and data-isolation messages; both rendering options are opt-in. -->
-    <!-- One-click experiments; descriptions state the actual initial coverage. -->
+    <!-- AstraEH: Uberhar controls and data-isolation messages; both rendering options are opt-in. -->
+    <!-- AstraEH: One-click experiments; descriptions state the actual initial coverage. -->
     <string name="uberhar_test_modes">Virtual PICA test modes — choose one</string>
     <string name="uberhar_test_native">Virtual PICA: native rasterization</string>
-    <!-- Native retains CPU vertices and can now select ready static texture-combiner shaders; pending work still renders through the complete generic path. -->
+    <!-- CodexAstraLocal: Native retains CPU vertices and can now select ready static texture-combiner shaders; pending work still renders through the complete generic path. -->
     <string name="uberhar_test_native_description">Prototype: uses CPU shader translation with generic or ready texture-combiner fragment shaders. First-use CPU and GPU compilation can still pause. Restart the game after changing.</string>
     <string name="uberhar_test_auto">Virtual PICA: automatic combination</string>
-    <!-- Combo now opts into ready-only GPU vertices; not full compute. -->
-    <!-- Describe the added CPU-vertex fragment tier without claiming Native remains generic-only or promising a measured speedup. -->
+    <!-- AstraPro: Combo now opts into ready-only GPU vertices; not full compute. -->
+    <!-- CodexAstraLocal: Describe the added CPU-vertex fragment tier without claiming Native remains generic-only or promising a measured speedup. -->
     <string name="uberhar_test_auto_description">Experimental Vulkan mode: combines CPU vertex preparation, ready GPU vertices and bounded fragment specialization. Complete generic rendering covers pending specialization. Restart the game after changing.</string>
-    <!-- Optional census costs are disclosed and remain independent of safety. -->
+    <!-- CodexAstraLocal: Optional census costs are disclosed and remain independent of safety. -->
     <string name="uberhar_cpu_execution_census">Collect detailed CPU worker counts</string>
     <string name="uberhar_cpu_execution_census_description">Collect executing and peak worker counts for diagnostics. Off avoids this extra bookkeeping; worker limits remain enforced. Fully restart the app after changing.</string>
     <string name="uberhar_test_locked">Turn off the active Virtual PICA test mode to edit custom graphics settings. Your saved custom values are preserved.</string>
@@ -332,11 +332,11 @@
     <string name="uberhar_separate_folder_description">Uberhar can use an existing Azahar or Uberhar data folder, including its saves and installed titles. If another emulator also uses this folder, do not run both at the same time, and note that settings and shader caches will be shared. Back up the folder first if the data matters to you.</string>
     <string name="uberhar_separate_folder_use">Use this folder</string>
     <string name="uberhar_hybrid_tev_description">Vulkan only. Draws through a texture-combiner fallback while specialized pipelines compile. New fallback families and vertex shaders can still pause. Overrides asynchronous draw skipping. Restart the game after changing.</string>
-    <!-- Independent control makes CPU bridge effects measurable on the device. -->
+    <!-- AstraEH: Independent control makes CPU bridge effects measurable on the device. -->
     <string name="uberhar_cpu_vertex_bridge">CPU vertex bridge (experimental)</string>
-    <!-- Describe real placement and restart scope without promising speed. -->
+    <!-- CodexAstraLocal: Describe real placement and restart scope without promising speed. -->
     <string name="uberhar_cpu_vertex_only">Use CPU vertices in Combo</string>
-    <!-- Explain controls in terms of what an owner can compare. -->
+    <!-- CodexAstraLocal: Explain controls in terms of what an owner can compare. -->
     <string name="uberhar_native_full_fragments">Native full fragment shaders</string>
     <string name="uberhar_native_full_fragments_description">Use specialized fragment shaders in Native. Turn off to compare intermittent graphics issues. CPU vertices stay enabled. Restart the game after changing.</string>
     <string name="uberhar_cpu_prefix_overlap">Overlap CPU vertex assembly</string>
@@ -550,7 +550,7 @@
     <string name="loader_error_applying_patches">Error applying patches</string>
     <string name="loader_error_applying_patches_description">A generic error occurred while applying a patch to the application. Please check the log for more details.</string>
     <string name="loader_error_patch_wrong_application">Failed to apply a patch because it is designed for a different application. Please make sure you are using the patches for the right application, region and version.</string>
-    <!-- Encrypted input now uses supplied keys; report missing material accurately. -->
+    <!-- CodexAstraLocal: Encrypted input now uses supplied keys; report missing material accurately. -->
     <string name="loader_error_encrypted">Unable to decrypt application</string>
     <string name="loader_error_encrypted_description">Check that the matching AES keys and, when required, title seed are present in your user folder. The application may also use unsupported encryption or be damaged. See the log for details.</string>
     <string name="loader_error_file_not_found">ROM file does not exist</string>
@@ -1200,37 +1200,37 @@
     <string name="update_check_channel_stable">Stable</string>
     <string name="update_check_channel_prerelease">Prerelease</string>
 
-    <!-- These are user-confirmed annotations, not automatic scene recognition. -->
+    <!-- AstraEH: These are user-confirmed annotations, not automatic scene recognition. -->
     <string name="uberhar_test_phase">Test phase</string>
     <string name="uberhar_phase_automatic">Automatic evidence (unconfirmed)</string>
     <string name="uberhar_phase_loading">Loading — waiting for the game</string>
     <string name="uberhar_phase_gameplay">Gameplay — playing or in menus</string>
-    <!-- Saved sessions survive rotation; incident exports include their available evidence. -->
+    <!-- AstraEH: Saved sessions survive rotation; incident exports include their available evidence. -->
     <string name="log_export_older">Older log</string>
     <string name="log_session_storage_warning">A log write or flush failed. Existing text logs may still be available. Export important logs before deleting files or clearing app data.</string>
     <string name="uberhar_renderer_stopped">Rendering stopped</string>
-    <!-- Shader recovery also carries Software framebuffer and Calculated resource errors; describe the shared failure without misidentifying its cause. -->
+    <!-- CodexAstraLocal: Shader recovery also carries Software framebuffer and Calculated resource errors; describe the shared failure without misidentifying its cause. -->
     <string name="uberhar_renderer_stopped_description">Uberhar encountered a rendering error and stopped this game. Export the current text log to help investigate the failure. Additional evidence may be saved in log/crashes after restarting Uberhar.</string>
-    <!-- Keep incident evidence off the ordinary current/previous/older log list. -->
-    <!-- One controlled driver comparison; no guaranteed performance claim. -->
+    <!-- AstraEH: Keep incident evidence off the ordinary current/previous/older log list. -->
+    <!-- CodexAstraLocal: One controlled driver comparison; no guaranteed performance claim. -->
     <string name="turnip_pass_end_flush">Turnip pass-end submission</string>
     <string name="turnip_pass_end_flush_description">Use the stock-driver asynchronous submission policy on Turnip. Compare per game; restart the game after changing.</string>
-    <!-- Testing title scope and driver inheritance remain distinct from normal settings. -->
+    <!-- CodexAstraLocal: Testing title scope and driver inheritance remain distinct from normal settings. -->
     <string name="uberhar_testing_global_choices">Testing defaults for all games</string>
     <string name="uberhar_testing_target">Testing game: %1$s</string>
     <string name="uberhar_testing_select_game">Choose Testing game</string>
     <string name="uberhar_testing_use_global">Use global Testing choices</string>
-    <!-- Reset clears the title experiment; live wording distinguishes its restart boundary. -->
-    <!-- Reset restores the title experiment baselines without inheriting global opt-ins. -->
-    <!-- Reset now resumes current global values for every Testing control. -->
+    <!-- CodexAstraLocal: Reset clears the title experiment; live wording distinguishes its restart boundary. -->
+    <!-- CodexAstraLocal: Reset restores the title experiment baselines without inheriting global opt-ins. -->
+    <!-- CodexAstraLocal: Reset now resumes current global values for every Testing control. -->
     <string name="uberhar_testing_reset_confirmation">Remove this game’s Testing choices, including its Testing switch? Its normal saved settings will still take precedence over global defaults.</string>
     <string name="uberhar_testing_live_description">Resolution changes apply now. Other controls show this launch’s values; exit the game to change them or the Testing switch.</string>
     <string name="uberhar_testing_resolution_override">Change the active resolution using the Testing controls on the main Settings page.</string>
-    <!-- Explain the heuristic in either global or title scope without a speed claim. -->
+    <!-- CodexAstraLocal: Explain the heuristic in either global or title scope without a speed claim. -->
     <string name="uberhar_testing_right_eye_description">Experimental heuristic skipping. May cause flickering or missing graphics. Default OFF; changes apply next launch.</string>
     <string name="uberhar_testing_right_eye_override">Change Disable Right Eye Render in this game’s Testing controls after exiting the game.</string>
-    <!-- Explain player-visible placement, scheduling and display comparisons. -->
-    <!-- Hardware admission is available in global Options as well as title overrides. -->
+    <!-- CodexAstraLocal: Explain player-visible placement, scheduling and display comparisons. -->
+    <!-- CodexAstraLocal: Hardware admission is available in global Options as well as title overrides. -->
     <string name="uberhar_testing_delay_description">Delay the game’s render-thread response by 0–16000 microseconds. Default 0; use 100 to compare the captured Azahar setting. Changes apply next launch.</string>
     <string name="uberhar_testing_delay_range">Enter a whole number from 0 to 16000.</string>
     <string name="uberhar_testing_delay_value">Render-thread delay: %1$d μs</string>
@@ -1244,10 +1244,10 @@
     <string name="uberhar_game_driver_inherit">Use global GPU driver</string>
     <string name="uberhar_game_driver_unavailable">Saved driver unavailable — using global GPU driver</string>
     <string name="uberhar_game_driver_failed">Could not prepare the selected GPU driver. Using the global or system driver.</string>
-    <!-- Generic optimizer is an explicit hardware experiment, not a silent default change. -->
+    <!-- CodexAstraLocal: Generic optimizer is an explicit hardware experiment, not a silent default change. -->
     <string name="uberhar_optimize_generic_shaders">Optimize generic shaders</string>
     <string name="uberhar_optimize_generic_shaders_description">Optimize generic GPU programs to compare execution cost. May increase first-use compilation time. Full shader generation stays independent. Restart the game after changing.</string>
-    <!-- Plain quick-control labels expose each .57 experiment independently. -->
+    <!-- CodexAstraLocal: Plain quick-control labels expose each .57 experiment independently. -->
     <string name="uberhar_changed_state_only">Reuse unchanged PICA state</string>
     <string name="uberhar_changed_state_only_description">Avoid repeated state preparation when register values are unchanged. Restart the game after changing.</string>
     <string name="uberhar_reuse_contained_pass">Reuse contained render passes</string>
@@ -1268,7 +1268,7 @@
     <string name="uberhar_early_right_eye_description">Test guarded early suppression separately from the original heuristic. Also requires Disable Right Eye Render ON. Restart the game after changing.</string>
     <string name="uberhar_fast_vertex_conversion">Fast CPU vertex conversion</string>
     <string name="uberhar_fast_vertex_conversion_description">Use exact prepared input and output recipes to reduce CPU conversion work. Default false; restart game.</string>
-    <!-- Independent default-off .58 transport and exact clip controls. -->
+    <!-- CodexAstraLocal: Independent default-off .58 transport and exact clip controls. -->
     <string name="uberhar_worker_cpu_upload">Worker CPU vertex upload</string>
     <string name="uberhar_worker_cpu_upload_description">Copy eligible owned CPU vertex output on the existing recorder worker. Default false; restart game.</string>
     <string name="uberhar_cpu_clip_reject">Reject proven invisible CPU triangles</string>
@@ -1279,7 +1279,7 @@
     <string name="uberhar_full_pipeline_bank_16_description">OFF retains 8 full specialized pipeline entries; ON allows 16. The partial bank remains 8. Restart game.</string>
     <string name="uberhar_prune_spirv">Prune unused specialized shader work</string>
     <string name="uberhar_prune_spirv_description">Remove proven dead TEV and lighting computations in specialized SPIR-V shaders. Default false; restart game.</string>
-    <!-- New experiments are explicit, per-title-capable launch controls. -->
+    <!-- CodexAstraLocal: New experiments are explicit, per-title-capable launch controls. -->
     <string name="uberhar_indexed_cpu_output">Indexed CPU output</string>
     <string name="uberhar_indexed_cpu_output_description">Reuse exact duplicate packed CPU vertices to reduce upload and GPU input work. Requires a new game launch.</string>
     <string name="uberhar_mono_guest_3d">Mono guest 1% path</string>

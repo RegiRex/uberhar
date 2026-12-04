@@ -38,7 +38,7 @@ namespace FileUtil {
 class IOFile;
 }
 
-// Keep the installer's private crypto dependency out of frontend headers.
+// CodexAstraLocal: Keep the installer's private crypto dependency out of frontend headers.
 namespace FileSys {
 class NCCHInstallVerifier;
 }
@@ -134,11 +134,11 @@ using ProgressCallback = void(std::size_t, std::size_t);
 class NCCHCryptoFile final {
 public:
     NCCHCryptoFile(const std::string& out_file, bool encrypted_content, u64 expected_size = 0);
-    // Destroy the incomplete verifier where its implementation is available.
+    // CodexAstraLocal: Destroy the incomplete verifier where its implementation is available.
     ~NCCHCryptoFile();
 
     void Write(const u8* buffer, std::size_t length);
-    // Propagate final compressor/crypto/host write errors before staged promotion.
+    // CodexAstraLocal: Propagate final compressor/crypto/host write errors before staged promotion.
     bool Finalize();
     bool IsError() {
         return is_error;
@@ -146,10 +146,10 @@ public:
 
 private:
     friend class CIAFile;
-    // Short writes must fail installation instead of advancing logical counters.
+    // CodexAstraLocal: Short writes must fail installation instead of advancing logical counters.
     void WriteExact(const void* buffer, std::size_t length);
     std::unique_ptr<FileUtil::IOFileBase> file;
-    // Original NCCH hashes verify transformed bytes before staged publication.
+    // CodexAstraLocal: Original NCCH hashes verify transformed bytes before staged publication.
     std::unique_ptr<FileSys::NCCHInstallVerifier> verifier;
     u64 expected_size = 0;
     bool is_error = false;
@@ -211,7 +211,7 @@ public:
         Result result{0};
     };
 
-    // Azahar PR2648 separates owned worker input from emulation-thread mutation.
+    // CodexAstraLocal: Azahar PR2648 separates owned worker input from emulation-thread mutation.
     /// The result of the host file system work needed before the contents of a title can be
     /// imported. It is produced by the static Prepare functions, which do not touch any CIAFile
     /// and can run on any thread, and is then applied to the CIAFile on the emulation thread.
@@ -278,7 +278,7 @@ public:
     }
 
     void AuthorizeDecryptionFromHLE();
-    // Only explicit frontend file installs enable staged supplied-key decryption.
+    // CodexAstraLocal: Only explicit frontend file installs enable staged supplied-key decryption.
     void EnableExternalInstall(bool ticket_fixup_required);
     // FableAi: Tells an external install, per content index, whether the content is an
     // NCCH with its own (inner) encryption. The installer reads each header from the
@@ -289,11 +289,11 @@ public:
 private:
     friend void AuthorizeCIAFileDecryption(CIAFile* cia_file, Kernel::HLERequestContext& ctx);
 
-    // Preserve the prepare/apply ownership boundary for all metadata imports.
+    // CodexAstraLocal: Preserve the prepare/apply ownership boundary for all metadata imports.
     static void PrepareContentPaths(Service::FS::MediaType media_type,
                                     PreparedTitleMetadata& prepared);
     Result ApplyContentPreparation(PreparedTitleMetadata&& prepared);
-    // Finalize each output before switching content or publishing an install.
+    // CodexAstraLocal: Finalize each output before switching content or publishing an install.
     bool FinishCurrentContent();
     std::unique_ptr<FileSys::CIAInstallTransaction> external_transaction;
     bool close_success = true;
@@ -310,7 +310,7 @@ private:
     bool is_closed = false;
     bool is_cancel = false;
     bool is_additional_content = false;
-    // Failed imports must not delete another installed title.
+    // CodexAstraLocal: Failed imports must not delete another installed title.
     // Whether a TMD was installed by this file, so its title has contents to clean up on abort.
     bool tmd_installed = false;
 
@@ -347,7 +347,7 @@ public:
     u64 title_id;
     Service::FS::MediaType media_type;
     bool tmd_provided;
-    // Exclude dependent content work until async metadata application finishes.
+    // CodexAstraLocal: Exclude dependent content work until async metadata application finishes.
     // Set while the TMD of this title is being prepared asynchronously.
     bool tmd_import_pending = false;
 };
@@ -366,7 +366,7 @@ public:
     bool Close() override;
     void Flush() const override;
 
-    // Worker commits own their bytes instead of mutable file-handle state.
+    // CodexAstraLocal: Worker commits own their bytes instead of mutable file-handle state.
     /// Returns a copy of the ticket data written so far.
     std::vector<u8> GetData() const {
         return data;
@@ -395,7 +395,7 @@ public:
     bool Close() override;
     void Flush() const override;
 
-    // Copy metadata and retain the intended import identity for async completion.
+    // CodexAstraLocal: Copy metadata and retain the intended import identity for async completion.
     /// Returns a copy of the TMD data written so far.
     std::vector<u8> GetData() const {
         return data;
@@ -414,7 +414,7 @@ private:
 // A file handled returned for contents to be written into and subsequently installed.
 class ContentFile final : public FileSys::FileBackend {
 public:
-    // Resolve removable contexts by identity through weak module ownership.
+    // CodexAstraLocal: Resolve removable contexts by identity through weak module ownership.
     explicit ContentFile(std::weak_ptr<Module> am_,
                          const std::shared_ptr<CurrentImportingTitle>& import_context, u16 index_)
         : am(std::move(am_)), importing_title(import_context), index(index_) {}
@@ -430,7 +430,7 @@ public:
 
     void Cancel(FS::MediaType media_type, u64 title_id);
 
-    // Surviving handles must tolerate context removal.
+    // CodexAstraLocal: Surviving handles must tolerate context removal.
     /// Returns the import context of this content, or nullptr if it no longer exists.
     ImportContentContext* GetImportContext();
 
@@ -439,7 +439,7 @@ public:
     }
 
 private:
-    // A retained reference would dangle after cancellation/removal.
+    // CodexAstraLocal: A retained reference would dangle after cancellation/removal.
     // The import context is looked up on every use, as it can be erased while this file is open.
     std::weak_ptr<Module> am;
 
@@ -1175,7 +1175,7 @@ public:
         std::shared_ptr<Network::ArticBase::Client> artic_client = nullptr;
     };
 
-    // Stable lookups and snapshots isolate async work from mutable import maps.
+    // CodexAstraLocal: Stable lookups and snapshots isolate async work from mutable import maps.
     /// Returns the first import content context of the title with the given index, or nullptr.
     ImportContentContext* FindImportContentContext(u64 title_id, u16 index);
 

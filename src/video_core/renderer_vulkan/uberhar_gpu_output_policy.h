@@ -13,22 +13,22 @@
 
 namespace Vulkan::ReadyVertexPolicy {
 
-// Only physical W has the reproduced never-written initial-value
+// CodexAstraUlt: Only physical W has the reproduced never-written initial-value
 // disagreement: CPU output registers start at zero, generated GPU outputs at
 // (0,0,0,1). Compose packed outputs and last-writer semantic mapping; unmapped
 // semantics and padding slots are not reads of a physical output register.
-// Audit the recovered guard against ShaderUnit::WriteOutput,
+// CodexAstraLocal: Audit the recovered guard against ShaderUnit::WriteOutput,
 // OutputVertex and GetSemanticMaps. All use ascending packed outputs followed by
 // component order, so only the final source of each consumed semantic matters.
 inline u16 ConsumedOutputW(const Pica::ShaderRegs& shader,
                           const Pica::RasterizerRegs& rasterizer) {
     const u32 count = rasterizer.vs_output_total;
-    // Value() extracts the 16 physical output bits; reserved
+    // CodexAstraLocal: Value() extracts the 16 physical output bits; reserved
     // bits in the backing register must not name nonexistent output registers.
     u32 mask = shader.output_mask.Value();
     if (count > std::size(rasterizer.vs_output_attributes) ||
         std::popcount(mask) < static_cast<int>(count))
-        return 0; // Incomplete transport remains outside this narrow guard.
+        return 0; // CodexAstraLocal: Incomplete transport remains outside this narrow guard.
 
     std::array<u8, 24> sources;
     sources.fill(64);
@@ -46,7 +46,7 @@ inline u16 ConsumedOutputW(const Pica::ShaderRegs& shader,
     u16 consumed = 0;
     for (u32 semantic = 0; semantic < sources.size(); ++semantic) {
         if (semantic == 17 || semantic == 21)
-            continue; // OutputVertex padding is not read by generated EmitVtx.
+            continue; // CodexAstraLocal: OutputVertex padding is not read by generated EmitVtx.
         const u32 source = sources[semantic];
         if (source < 64 && source % 4 == 3)
             consumed |= static_cast<u16>(1U << (source / 4));
@@ -54,11 +54,11 @@ inline u16 ConsumedOutputW(const Pica::ShaderRegs& shader,
     return consumed;
 }
 
-// This is a conservative union of POSSIBLE writes across ALL
+// CodexAstraUlt: This is a conservative union of POSSIBLE writes across ALL
 // words, including unreachable code and both sides of branches. Absence proves
 // the lane stays zero on CPU. Presence does not prove per-invocation writes or
 // general parity: conditional output/temp/address/condition carry remains open.
-// Match nihstro's separate common/MAD destination layouts and
+// CodexAstraLocal: Match nihstro's separate common/MAD destination layouts and
 // reversed destination-mask order. CMP/MOVA have no output destination. Unknown
 // words cancel this absence proof, including unknown words after END; no control
 // flow, entry-point, uniform or per-vertex reachability claim is made here.
@@ -78,9 +78,9 @@ inline u16 PossibleOutputWWrites(const Pica::ProgramCode& program,
             destination = instruction.mad.dest.Value();
             descriptor = instruction.mad.operand_desc_id;
         } else if (info.type == OpCode::Type::Unknown) {
-            return 0xffff; // Unknown words cannot establish absence of writes.
+            return 0xffff; // CodexAstraLocal: Unknown words cannot establish absence of writes.
         } else {
-            continue; // Includes CMP/MOVA, which do not write output registers.
+            continue; // CodexAstraLocal: Includes CMP/MOVA, which do not write output registers.
         }
         if (destination < 16 &&
             nihstro::SwizzlePattern{swizzles[descriptor]}.DestComponentEnabled(3))
@@ -89,12 +89,12 @@ inline u16 PossibleOutputWWrites(const Pica::ProgramCode& program,
     return written;
 }
 
-// Bound immutable memoization to the optional program budget.
+// CodexAstraUlt: Bound immutable memoization to the optional program budget.
 // Hashes are lookup hints only: every hit compares complete program/swizzle
 // words, so collisions and in-place ShaderSetup changes cannot reuse a verdict.
 // FIFO replacement never changes admission; it only causes another bounded scan.
 // Entries allocate lazily (32 KiB each), exclusively when Combo checks a shader.
-// Each hit still compares 32 KiB plus scans at most Capacity
+// CodexAstraLocal: Each hit still compares 32 KiB plus scans at most Capacity
 // hashes. This cost and CPU fallback coverage need device measurement; the memo
 // is bounded storage, not evidence of improved throughput or overall GPU memory.
 template <std::size_t Capacity = 128>
@@ -142,4 +142,4 @@ private:
     u64 hits{}, scans{};
 };
 
-} // namespace Vulkan::ReadyVertexPolicy
+} // CodexAstraLocal: namespace Vulkan::ReadyVertexPolicy

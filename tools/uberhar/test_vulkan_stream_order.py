@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Adapt the existing command-order gate to deferred coherent upload.
+"""CodexAstraLocal: Adapt the existing command-order gate to deferred coherent upload.
 
 Actual ring/lease, scheduler submit/dispatch, render-pass and rasterizer setup/draw
 seams execute with recording driver/packet/selection endpoints. All original ordinary cases remain; only non-sampled
 deferred draws are added because permanent compute rejection cannot reserve a query.
-Shared stream ownership remains covered after renderer retirement.
+CodexAstraLocal: Shared stream ownership remains covered after renderer retirement.
 No Vulkan execution, pixels, executor behavior, diagnostic packet behavior or full
 cached-UBO/LUT proof follows.
 """
@@ -31,7 +31,7 @@ def section(source,start,end):
 
 def main():
     global ROOT
-    # A source shadow supports finite defects/private review;
+    # CodexAstraLocal: A source shadow supports finite defects/private review;
     # normal CI extracts actual repository sources and writes a new proof folder.
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repo',type=Path,default=ROOT)
@@ -42,7 +42,7 @@ def main():
     source_root=args.source_root.resolve()
     args.output.mkdir(parents=True,exist_ok=True)
     output=Path(tempfile.mkdtemp(prefix='deferred-order-',dir=args.output.resolve()))
-    proof={'author':'Uberhar','scope':__doc__,'inputs':{},'seams':{},'variants':[]}
+    proof={'author':'CodexAstraLocal','scope':__doc__,'inputs':{},'seams':{},'variants':[]}
     def read(path):
         path=path.resolve();rel=str(path);data=path.read_bytes()
         proof['inputs'][rel]=hashlib.sha256(data).hexdigest()
@@ -56,17 +56,17 @@ def main():
     try:
         read(Path(__file__).resolve())
         read(source_root/'src/video_core/renderer_vulkan/uberhar_pass_union.h')
-        # Include real fixed counters in the observer-OFF fixture.
+        # CodexAstraUlt-2: Include real fixed counters in the observer-OFF fixture.
         read(source_root/'src/video_core/renderer_vulkan/uberhar_pass_counters.h')
         read(source_root/'src/video_core/uberhar_owned_vertex_upload.h')
         fixture=read(HERE/'test_vulkan_stream_order.cpp')
         stream=read(source_root/'src/video_core/renderer_vulkan/vk_stream_buffer.cpp')
         header=read(source_root/'src/video_core/renderer_vulkan/vk_stream_buffer.h')
-        # --repo supplies tooling/dependencies only; every
+        # CodexAstraLocal: --repo supplies tooling/dependencies only; every
         # extracted production body must come from the candidate source root.
         schedule=read(source_root/'src/video_core/renderer_vulkan/vk_scheduler.cpp')
         read(source_root/'src/video_core/renderer_vulkan/vk_scheduler.h')
-        # Shared scheduler extracts remain complete after packet observer retirement.
+        # CodexAstraLocal: Shared scheduler extracts remain complete after packet observer retirement.
         render=read(source_root/'src/video_core/renderer_vulkan/vk_render_manager.cpp')
         render_header=read(source_root/'src/video_core/renderer_vulkan/vk_render_manager.h')
         (output/'pass-counter-hooks.inc').write_text('\n'.join(function(render_header, sig) for sig in [
@@ -74,11 +74,11 @@ def main():
             '    void RecordPassDraw(', '    void RecordComputeDispatch(']))
         pipeline=read(source_root/'src/video_core/renderer_vulkan/vk_pipeline_cache.cpp')
         raster=read(source_root/'src/video_core/renderer_vulkan/vk_rasterizer.cpp')
-        # The unchanged Draw setup now checks actual storage
+        # CodexAstraLocal: The unchanged Draw setup now checks actual storage
         # texture kinds before pass reuse; adapt its enum, not its decision.
         texture_regs=read(source_root/'src/video_core/pica/regs_texturing.h')
         (output/'texture-types.inc').write_text(function(texture_regs,'enum TextureType : u32')+';\n')
-        # Keep complete production bodies; adapters only provide
+        # CodexAstraLocal: Keep complete production bodies; adapters only provide
         # Vulkan signatures, scheduler endpoints and controlled backing storage.
         parts=[function(stream,'class StreamBuffer::Allocation final')+';']
         for sig in ['bool StreamBuffer::DeferredUpload::Publish(',
@@ -101,13 +101,13 @@ def main():
             section(render_header,'enum class PassEndReason', ';')+';\n'+
             section(render_header,'struct RenderPass {','\n};')+'\n};\n')
         (output/'bind-commands.inc').write_text(section(pipeline,
-            '        if (is_dirty || bound_pipeline != selected) {','        // Invalidate even'))
+            '        if (is_dirty || bound_pipeline != selected) {','        // AstraEH: Invalidate even'))
         draw=function(raster,'bool RasterizerVulkan::Draw(')
-        prepare=section(draw,'    // Map may submit the current tick',
+        prepare=section(draw,'    // CodexAstraLocal: Map may submit the current tick',
                         '    const auto draw_rect = fb_helper.DrawRect();')
         setup=section(draw,'    PipelineCache::CpuFragmentToken cpu_fragment_use{};',
-                      '    // Sample synchronized state')
-        # Brace-balanced extraction includes both branches of
+                      '    // AstraPro: Sample synchronized state')
+        # CodexAstraLocal: Brace-balanced extraction includes both branches of
         # the actual CPU tail while excluding the surrounding accelerated branch.
         outer=function(draw,'    if (accelerate) {\n        succeeded = AccelerateDrawBatchInternal')
         i=draw.index(outer)+len(outer)
@@ -115,8 +115,8 @@ def main():
         cpu=extractor.function('void SelectedCpuTail() '+draw[i+len(' else '):],
                                'void SelectedCpuTail()')
         tail=cpu[cpu.index('{')+1:-1]
-        end_sample=section(draw,'    // This sample covers the native draw',
-                           '    // No draw occurred')
+        end_sample=section(draw,'    // AstraEH: This sample covers the native draw',
+                           '    // AstraPro: No draw occurred')
         for name,body in [('setup.inc',setup),('end-sample.inc',end_sample),
                           ('candidate-prepare.inc',prepare),('candidate-tail.inc',tail)]:
             (output/name).write_text(body+'\n')
@@ -130,16 +130,16 @@ def main():
              'Final bind/seal/record/token order changed')
         map_block=prepare[prepare.index('    if (deferred) {'):]
         late_prepare=replace(prepare,map_block,'')
-        late_tail=replace(tail,'        // A pass change',
-                          map_block+'\n        // A pass change')
-        early_prepare=prepare+'''\n    // Intentional defect stamps before final pass/bind.
+        late_tail=replace(tail,'        // CodexAstraLocal: A pass change',
+                          map_block+'\n        // CodexAstraLocal: A pass change')
+        early_prepare=prepare+'''\n    // CodexAstraLocal: Intentional defect stamps before final pass/bind.
     std::optional<StreamBuffer::DeferredUpload> early_upload;
     if(deferred) early_upload=stream_buffer.CommitDeferredUpload(*deferred_mapping);
     else { std::memcpy(vertex_data,vertex_batch.data(),vertex_size);stream_buffer.Commit(vertex_size); }
 '''
         early_tail=replace(tail,'auto upload = stream_buffer.CommitDeferredUpload(*deferred_mapping);',
                            'auto upload = std::move(early_upload);')
-        # Preserve both newly compiled upload branches while
+        # CodexAstraLocal: Preserve both newly compiled upload branches while
         # moving only the ordinary copy/commit to the intentionally wrong tick.
         early_tail=replace(early_tail,
             '                std::memcpy(vertex_data, vertex_batch.data(), vertex_size);\n','')
@@ -151,7 +151,7 @@ def main():
             ['    class DeferredMapping final {','    class DeferredUpload final {'])
         (output/'stream-deferred-types.inc').write_text(nested+'\n')
         (output/'fixture.cpp').write_text(fixture)
-        # Compile the real sparse timing helper used by the
+        # CodexAstraLocal: Compile the real sparse timing helper used by the
         # extracted scheduler, without substituting its synchronization bodies.
         argv=['c++','-std=c++20','-O2','-g0','-DNDEBUG','-pthread','-I',str(source_root/'src'),str(output/'fixture.cpp'),'-o',str(output/'test')]
         built=subprocess.run(argv,cwd=ROOT,capture_output=True,timeout=90)
@@ -167,7 +167,7 @@ def main():
             (output/(name+'.stdout')).write_bytes(result.stdout);(output/(name+'.stderr')).write_bytes(result.stderr)
             proof['variants'].append({'name':name,'returncode':result.returncode})
             if error:need(result.returncode==1 and result.stderr==error,'Unexpected defect result: '+name)
-            # Each actual CPU draw also checks the new final-tick
+            # CodexAstraLocal: Each actual CPU draw also checks the new final-tick
             # cached-buffer hook; all original geometry/order cases are retained.
             else:need(result.returncode==0 and re.fullmatch(rb'PASS cases=60 checks=[0-9]+ legacy_checks=1252',result.stdout.splitlines()[-1]),'Candidate population/result')
             print(name+': PASS',flush=True)

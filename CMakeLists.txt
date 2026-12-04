@@ -60,7 +60,7 @@ option(ENABLE_CUBEB "Enables the cubeb audio backend" ON)
 option(ENABLE_OPENAL "Enables the OpenAL audio backend" ON)
 
 
-# Android now presents completed CPU-rendered frames through
+# CodexAstraLocal: Android now presents completed CPU-rendered frames through
 # its existing EGL window; the guest rasterizer itself does not require a GPU.
 option(ENABLE_SOFTWARE_RENDERER "Enables the software renderer" ON)
 option(ENABLE_OPENGL "Enables the OpenGL renderer" ${DEFAULT_ENABLE_OPENGL})

@@ -5,8 +5,8 @@
 #pragma once
 
 #include <vector>
-#include <atomic> // Transfer presentation errors to the core thread.
-#include <mutex> // Optional Software surface lifecycle exclusion.
+#include <atomic> // CodexAstraLocal: Transfer presentation errors to the core thread.
+#include <mutex> // CodexAstraLocal: Optional Software surface lifecycle exclusion.
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -39,7 +39,7 @@ private:
 
 private:
     Core::System& system;
-    // Both Software windows borrow the same frontend lock;
+    // CodexAstraLocal: Both Software windows borrow the same frontend lock;
     // only the primary owns the shared presentation context and EGL display.
     std::recursive_mutex* lifecycle_mutex{};
     bool owns_context{true};

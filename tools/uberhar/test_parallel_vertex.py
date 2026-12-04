@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check actual shader independence and ordered CPU batch composition.
+"""CodexAstraLocal: Check actual shader independence and ordered CPU batch composition.
 
 Synthetic shaders run through the production interpreter and x64 JIT. Source
 mutants must corrupt actual serial/grain output or floating flags; rejected unsafe
@@ -50,10 +50,10 @@ def main():
     original = header.read_text()
     fixture_bytes = fixture.read_bytes()
     before = {str(path.relative_to(root)): digest(path) for path in inputs}
-    proof = {'author': 'Uberhar', 'scope': __doc__, 'sources_before': before,
+    proof = {'author': 'CodexAstraLocal', 'scope': __doc__, 'sources_before': before,
              'objects': [], 'variants': [], 'dependencies': {}}
 
-    # Compile real production bodies once, retaining dependency
+    # CodexAstraLocal: Compile real production bodies once, retaining dependency
     # files and binaries. Every variant includes its own exact certificate copy;
     # no shader engine, FIFO, worker or assembler is replaced by a model.
     flags = shlex.split(os.environ.get('CXX', 'c++')) + [
@@ -84,7 +84,7 @@ def main():
             proof['dependencies'].setdefault(str(path.resolve()), digest(path))
         save()
 
-    # Each defect must reach a behavioral mismatch, rather than
+    # CodexAstraLocal: Each defect must reach a behavioral mismatch, rather than
     # merely failing compilation or an expected-admission assertion. Masked-lane
     # removal specifically exposes SIMD exception flags with unchanged outputs.
     mutants = [

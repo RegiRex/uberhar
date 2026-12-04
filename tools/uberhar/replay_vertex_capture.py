@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay private packets on the production interpreter and Mesa.
+"""CodexAstraLocal: Replay private packets on the production interpreter and Mesa.
 
 The CPU interpreter retains draw-local register state and the production 64-entry
 FIFO. It does not execute either CPU JIT or measure the Thor's enabled JIT route.
@@ -38,13 +38,13 @@ SEMANTICS = [f"{name}.{component}" for name, components in
 
 
 def build(binary: Path, source: Path | None = None) -> None:
-    # Compile actual production math/transport without an emulator
+    # CodexAstraLocal: Compile actual production math/transport without an emulator
     # build tree. The one stub is an unused include in shader_gen.cpp, not behavior.
     binary.parent.mkdir(parents=True, exist_ok=True)
     stubs = binary.parent / "stubs"
     (stubs / "common").mkdir(parents=True, exist_ok=True)
     (stubs / "common/settings.h").write_text(
-        "// Generator does not use the settings interface.\n#pragma once\n")
+        "// CodexAstraLocal: Generator does not use the settings interface.\n#pragma once\n")
     subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-O2",
                     "-DMICROPROFILE_ENABLED=0", "-DFMT_HEADER_ONLY", "-DXXH_INLINE_ALL",
                     f"-I{stubs}", "-Isrc", "-Iexternals/fmt/include", "-Iexternals/boost",
@@ -53,7 +53,7 @@ def build(binary: Path, source: Path | None = None) -> None:
                     *SOURCES, "-o", str(binary)], cwd=ROOT, check=True)
 
 
-# VkFormat values are stable API enumerants, checked against the
+# CodexAstraLocal: VkFormat values are stable API enumerants, checked against the
 # captured scalar type/effective width. GL fetch uses the same signedness, bit
 # width, normalized=false and integer/scaled route; no CPU float preconversion.
 FORMAT_GROUPS = [
@@ -65,7 +65,7 @@ FORMATS = {number: (kind, fmt, cls, components + 1) for kind, fmt, cls, group in
            FORMAT_GROUPS for components, number in enumerate(group)}
 
 
-# Reject contradictory effective formats or load flags
+# CodexAstraLocal: Reject contradictory effective formats or load flags
 # before asking GL to fetch the captured bytes.
 def attribute_format(attribute: dict[str, Any], flag: int) -> tuple[str, str, int]:
     try:
@@ -85,7 +85,7 @@ def attribute_format(attribute: dict[str, Any], flag: int) -> tuple[str, str, in
 
 
 def intended_ubo(capture: vc.Capture, packet: dict[str, Any]) -> bytes:
-    # Counterfactual GPU uniforms are explicitly separate from
+    # CodexAstraLocal: Counterfactual GPU uniforms are explicitly separate from
     # actual bytes. They test a transport hypothesis and never replace evidence.
     result = bytearray(1616)
     bits = sum(value << bit for bit, value in enumerate(capture.section(packet, "uniform_b")))
@@ -96,7 +96,7 @@ def intended_ubo(capture: vc.Capture, packet: dict[str, Any]) -> bytes:
 
 
 def compare(left: bytes, right: bytes, names: list[str], limit: int = 16) -> dict[str, Any]:
-    # Count bit differences and finite tolerances independently.
+    # CodexAstraLocal: Count bit differences and finite tolerances independently.
     # Equal NaN classes remain marked nonfinite; no NaN/Inf is silently a pass.
     if len(left) != len(right) or len(left) % (len(names) * 4):
         raise vc.CaptureError("comparison dimensions disagree")
@@ -128,7 +128,7 @@ def compare(left: bytes, right: bytes, names: list[str], limit: int = 16) -> dic
             "tolerance": {"absolute": 1e-6, "relative": 1e-5}}
 
 
-# Execute actual uploaded fetch/UBO transport in the
+# CodexAstraLocal: Execute actual uploaded fetch/UBO transport in the
 # isolated Mesa worker; pre-primitive comparisons cannot prove pixels.
 def render(capture: vc.Capture, packet: dict[str, Any], directory: Path) -> dict[str, Any]:
     import moderngl
@@ -136,7 +136,7 @@ def render(capture: vc.Capture, packet: dict[str, Any], directory: Path) -> dict
     indices = vc.replay_packet(capture, packet)
     source = (directory / "vertex.vert").read_text()
     native_source = (directory / "native.vert").read_text()
-    # Only declarations from the actual production generator
+    # CodexAstraLocal: Only declarations from the actual production generator
     # determine active input registers; captured layout still decides their fetch.
     declarations = re.findall(r"layout\(location = (\d+)\) in ([iu]?vec4) vs_in_typed_reg\d+;", source)
     registers = [int(location) for location, _ in declarations]
@@ -151,7 +151,7 @@ def render(capture: vc.Capture, packet: dict[str, Any], directory: Path) -> dict
         target.use()
         draw = packet["draw"]
         count = draw["count"]
-        # Compact rows are expanded with zero padding only when
+        # CodexAstraLocal: Compact rows are expanded with zero padding only when
         # every active fetch is proven to stay in captured initialized row bytes.
         layout = {binding["binding"]: binding for binding in packet["layout"]["bindings"]}
         uploaded = {binding["binding"]: binding for binding in packet["bindings"]}
@@ -254,7 +254,7 @@ def render(capture: vc.Capture, packet: dict[str, Any], directory: Path) -> dict
         cpu_fresh = (directory / "cpu_fresh.bin").read_bytes()
         transported = execute(native_source, VARYINGS, 22, cpu_raw)
         fresh_transported = execute(native_source, VARYINGS, 22, cpu_fresh)
-        # Observe typed fetch and generator's declared W padding
+        # CodexAstraLocal: Observe typed fetch and generator's declared W padding
         # separately, without substituting those inputs in the production shader.
         input_source = ["#version 430"]
         input_body = []
@@ -303,7 +303,7 @@ def replay(path: Path, output: Path, binary: Path, gpu: bool = True,
     capture = vc.read(path)
     output.mkdir(parents=True, exist_ok=False)
     output.chmod(0o700)
-    # Workers read one frozen validated snapshot, so changes to
+    # CodexAstraLocal: Workers read one frozen validated snapshot, so changes to
     # the original file between CPU and Mesa cannot manufacture a mismatch.
     snapshot = output / "validated-snapshot.uvc"
     frozen = vc.encode(capture.manifest, capture.payload)
@@ -316,7 +316,7 @@ def replay(path: Path, output: Path, binary: Path, gpu: bool = True,
                             "source_revision": capture.manifest.get("revision"),
                             "capture_summary": capture.manifest.get("summary"),
                             "capture_intervals": vc.intervals(capture), "packets": []}
-    # Preserve actual worker identity and current source context.
+    # CodexAstraLocal: Preserve actual worker identity and current source context.
     # A reused binary is explicitly caller supplied; checkout identity alone does
     # not prove its build provenance or that it matches the captured APK.
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
@@ -352,7 +352,7 @@ def replay(path: Path, output: Path, binary: Path, gpu: bool = True,
                 raise vc.CaptureError(f"CPU replay exited {result.returncode}: {result.stderr.strip()}")
             record["cpu"] = json.loads((directory / "cpu.json").read_text())
             if gpu:
-                # Guest control flow and driver compilation run
+                # CodexAstraLocal: Guest control flow and driver compilation run
                 # in a separate bounded-time process, just like the CPU worker.
                 result = subprocess.run([sys.executable, str(Path(__file__).resolve()),
                     str(snapshot.resolve()), "--render-worker", str(index), "--output",
@@ -366,7 +366,7 @@ def replay(path: Path, output: Path, binary: Path, gpu: bool = True,
         except (vc.CaptureError, subprocess.TimeoutExpired, RuntimeError) as error:
             record.update(status="unsupported_or_invalid", reason=str(error))
         report["packets"].append(record)
-    # Engine identity is essential when JIT and interpreter dot
+    # CodexAstraLocal: Engine identity is essential when JIT and interpreter dot
     # reductions differ; a configured device JIT is not the host replay engine.
     report["cpu_engine"] = "production_interpreter"
     report["scope"] = "A replay mismatch is vertex evidence, not a demonstrated cause of moon " \
@@ -375,7 +375,7 @@ def replay(path: Path, output: Path, binary: Path, gpu: bool = True,
     return report
 
 
-# Worker reuse is explicit; bound replay subprocesses and
+# CodexAstraLocal: Worker reuse is explicit; bound replay subprocesses and
 # keep generated files separate from the unchanged original capture.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)

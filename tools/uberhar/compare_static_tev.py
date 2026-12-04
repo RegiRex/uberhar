@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare actual partial/generic/specialized TEV and independent fetch counts."""
+"""CodexAstraLocal: Compare actual partial/generic/specialized TEV and independent fetch counts."""
 import argparse
 import ast
 import hashlib
@@ -28,7 +28,7 @@ def main():
     root = Path(__file__).resolve().parents[2]
     original = root / "tools/uberhar/compare_tev.py"
     tree = ast.parse(original.read_text())
-    # Retain the existing independently raw-register-derived fetch
+    # CodexAstraLocal: Retain the existing independently raw-register-derived fetch
     # oracle and exact combiner extraction, without importing its executable driver.
     definitions = [node for node in tree.body if isinstance(node, ast.FunctionDef)
                    and node.name in ("tev_body", "expected_fetches")]
@@ -37,14 +37,14 @@ def main():
     namespace = {"struct": struct}
     exec(compile(ast.Module(body=definitions, type_ignores=[]), str(original), "exec"), namespace)
     tev_body, expected_fetches = namespace["tev_body"], namespace["expected_fetches"]
-    # Keep optional compiler disk cache local to this retained proof.
+    # CodexAstraLocal: Keep optional compiler disk cache local to this retained proof.
     os.environ['MESA_SHADER_CACHE_DIR'] = str(out / 'mesa-cache')
     ctx = moderngl.create_standalone_context(require=430, backend="egl")
     dynamic = (cases / "dynamic-0.frag").read_text()
     state_start = dynamic.index("layout(push_constant)")
     state_end = dynamic.index("} uber_tev;", state_start) + len("} uber_tev;")
     helpers = (dynamic[state_start:state_end] + "\n"
-               + dynamic[dynamic.index("// TEV interpreter helpers begin."):dynamic.index("void main()")])
+               + dynamic[dynamic.index("// AstraEH: TEV interpreter helpers begin."):dynamic.index("void main()")])
     helpers = helpers.replace("layout(push_constant) uniform UberTev",
                               "layout(std430, binding=1) readonly buffer UberTev")
     rounding = dynamic[dynamic.index("float byteround("):dynamic.index("float getLod(")]
@@ -55,7 +55,7 @@ layout(std430,binding=2) writeonly buffer Outputs { uvec4 outputs[]; };
 vec4 rounded_primary_color, primary_fragment_color, secondary_fragment_color;
 vec4 const_color[6];
 vec4 tev_combiner_buffer_color;
-// Counts expose lost lazy sampling separately from color parity.
+// CodexAstraLocal: Counts expose lost lazy sampling separately from color parity.
 uvec4 fetch_counts = uvec4(0u);
 vec4 sampleTexUnit0() { ++fetch_counts.x; return inputs[gl_GlobalInvocationID.x*14u+3u]; }
 vec4 sampleTexUnit1() { ++fetch_counts.y; return inputs[gl_GlobalInvocationID.x*14u+4u]; }
@@ -96,12 +96,12 @@ void main() {
     files = sorted(cases.glob("*.bin"), key=lambda p: int(p.stem))
     if [int(file.stem) for file in files] != list(range(816)):
         raise AssertionError("Expected all816 TEV cases exactly once")
-    report = {"author": "Uberhar", "renderer": ctx.info["GL_RENDERER"],
+    report = {"author": "CodexAstraLocal", "renderer": ctx.info["GL_RENDERER"],
               "scope": "host GL extracted TEV; production formulas with synthetic samples",
               "defect": args.defect, "cases": 0, "three_way_rgba_vectors": 0,
               "fetch_vectors_per_candidate": 0, "source_sha256": {str(original): digest(original),
               str(Path(__file__).resolve()): digest(Path(__file__).resolve())}, "case_artifacts": {}}
-    # Finite defects alter the actual emitted candidate body or
+    # CodexAstraLocal: Finite defects alter the actual emitted candidate body or
     # its selected plan; they must fail an output/count assertion, not compilation.
     for file in files:
         index = int(file.stem)

@@ -26,7 +26,7 @@ ResourcePool::ResourcePool(MasterSemaphore* master_semaphore_, std::size_t grow_
 
 std::size_t ResourcePool::CommitResource() {
     u64 gpu_tick = master_semaphore->KnownGpuTick();
-    // Replace the inherited copied tick: refresh must make completed
+    // CodexAstraUlt: Replace the inherited copied tick: refresh must make completed
     // slots reusable in this search instead of retaining an unnecessary pool batch.
     const auto search = [this, &gpu_tick](std::size_t begin,
                                          std::size_t end) -> std::optional<std::size_t> {
@@ -66,7 +66,7 @@ std::size_t ResourcePool::CommitResource() {
 
 std::size_t ResourcePool::ManageOverflow() {
     const std::size_t old_capacity = ticks.size();
-    // New fence slots are unpublished until their handles exist.
+    // CodexAstraLocal: New fence slots are unpublished until their handles exist.
     // A failed growth must leave the previous live ticks and search hint intact.
     if (grow_step == 0 || grow_step > ticks.max_size() - old_capacity) {
         throw VideoCore::ShaderRecoveryError{"Vulkan resource-pool capacity overflow"};
@@ -101,7 +101,7 @@ CommandPool::CommandPool(const Instance& instance, MasterSemaphore* master_semap
 }
 
 CommandPool::~CommandPool() {
-    // Retire the successful handle count after destroying its owner;
+    // CodexAstraUlt: Retire the successful handle count after destroying its owner;
     // these diagnostics describe retained capacity, not in-flight work or bytes.
     cmd_pool.reset();
     if (allocated_command_buffers != 0) {
@@ -122,7 +122,7 @@ void CommandPool::Allocate(std::size_t begin, std::size_t end) {
     const auto result =
         device.allocateCommandBuffers(&buffer_alloc_info, cmd_buffers.data() + begin);
     ASSERT(result == vk::Result::eSuccess);
-    // Publish once per successful batch, never per resource reuse.
+    // CodexAstraUlt: Publish once per successful batch, never per resource reuse.
     if (result == vk::Result::eSuccess) {
         allocated_command_buffers += COMMAND_BUFFER_POOL_SIZE;
         instance.RecordCommandBufferAllocation(COMMAND_BUFFER_POOL_SIZE);
@@ -148,7 +148,7 @@ DescriptorHeap::DescriptorHeap(const Instance& instance, MasterSemaphore* master
                                u32 descriptor_heap_count_)
     : ResourcePool{master_semaphore, DESCRIPTOR_SET_BATCH}, instance{instance},
       device{instance.GetDevice()}, descriptor_heap_count{} {
-    // Every pool must fit the actual 64-set allocation, including
+    // CodexAstraLocal: Every pool must fit the actual 64-set allocation, including
     // each binding's array length. Preserve larger caller hints and reject all
     // narrowing/overflow before creating any Vulkan object.
     const u64 capacity = std::max<u64>(DESCRIPTOR_SET_BATCH,
@@ -195,7 +195,7 @@ DescriptorHeap::DescriptorHeap(const Instance& instance, MasterSemaphore* master
 }
 
 DescriptorHeap::~DescriptorHeap() {
-    // Pool destruction frees its sets. Null entries from failed
+    // CodexAstraUlt: Pool destruction frees its sets. Null entries from failed
     // creation were never counted; release only successfully created owners.
     for (auto& pool : pools) {
         if (pool) {
@@ -222,7 +222,7 @@ void DescriptorHeap::Allocate(std::size_t begin, std::size_t end) {
         .pSetLayouts = layouts.data(),
     };
 
-    // Visit each retained pool once and at most one fresh pool.
+    // CodexAstraLocal: Visit each retained pool once and at most one fresh pool.
     // Only pool exhaustion/fragmentation permits recovery; other device failures
     // terminate before publishing handles or repeatedly consuming mappings.
     try {
@@ -235,7 +235,7 @@ void DescriptorHeap::Allocate(std::size_t begin, std::size_t end) {
             const auto result =
                 device.allocateDescriptorSets(&alloc_info, descriptor_sets.data() + begin);
             if (result == vk::Result::eSuccess) {
-                // Retained set capacity excludes unsuccessful resized slots.
+                // CodexAstraUlt: Retained set capacity excludes unsuccessful resized slots.
                 allocated_descriptor_sets += DESCRIPTOR_SET_BATCH;
                 instance.RecordDescriptorSetAllocation(DESCRIPTOR_SET_BATCH);
                 return;
@@ -247,7 +247,7 @@ void DescriptorHeap::Allocate(std::size_t begin, std::size_t end) {
             }
         }
     } catch (...) {
-        // Only this unpublished attempt's slots/new empty pool
+        // CodexAstraLocal: Only this unpublished attempt's slots/new empty pool
         // may be rolled back. Earlier pools and in-flight descriptor sets survive.
         descriptor_sets.resize(old_size);
         if (pools.size() > retained_pools) {
@@ -271,7 +271,7 @@ void DescriptorHeap::AppendDescriptorPool(std::size_t retained_attempts, bool fr
         .poolSizeCount = static_cast<u32>(pool_sizes.size()),
         .pPoolSizes = pool_sizes.data(),
     };
-    // Reserve bookkeeping first, then publish a successfully
+    // CodexAstraLocal: Reserve bookkeeping first, then publish a successfully
     // created unique owner. Failed creation never appends a null pool entry.
     try {
         pools.reserve(pools.size() + 1);
@@ -286,13 +286,13 @@ void DescriptorHeap::AppendDescriptorPool(std::size_t retained_attempts, bool fr
                          retained_attempts, fresh_pool);
     }
     pools.emplace_back(std::move(pool));
-    // Publish only after Vulkan returns an owned pool successfully.
+    // CodexAstraUlt: Publish only after Vulkan returns an owned pool successfully.
     instance.RecordDescriptorPoolAllocation();
 }
 
 void DescriptorHeap::AllocationFailed(const char* operation, vk::Result result,
                                       std::size_t retained_attempts, bool fresh_pool) const {
-    // One bounded permanent terminal reason includes the actual
+    // CodexAstraLocal: One bounded permanent terminal reason includes the actual
     // driver result and capacity contract. The renderer recovery owner logs it;
     // there is no per-attempt log or success-path formatting/allocation here.
     std::array<char, 1024> message{};

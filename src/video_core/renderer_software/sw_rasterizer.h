@@ -5,7 +5,7 @@
 #pragma once
 
 #include <span>
-#include "common/uberhar_parallel_work.h" // Bounded owner-participating CPU rows.
+#include "common/uberhar_parallel_work.h" // CodexAstraLocal: Bounded owner-participating CPU rows.
 #include "video_core/pica/regs_texturing.h"
 #include "video_core/rasterizer_interface.h"
 #include "video_core/renderer_software/sw_clipper.h"
@@ -20,13 +20,13 @@ class PicaCore;
 namespace SwRenderer {
 
 struct Vertex;
-// Immutable triangle-local TEV preparation is shared by joined rows.
+// CodexAstraLocal: Immutable triangle-local TEV preparation is shared by joined rows.
 struct PreparedTevConfig;
 
 class RasterizerSoftware : public VideoCore::RasterizerInterface {
 public:
     explicit RasterizerSoftware(Memory::MemorySystem& memory, Pica::PicaCore& pica);
-    // TEST-ONLY LOG: Final adaptive-worker evidence on ordinary
+    // CodexAstraLocal TEST-ONLY LOG: Final adaptive-worker evidence on ordinary
     // renderer teardown; remove the report after Software tuning is qualified.
     ~RasterizerSoftware() override;
 
@@ -40,10 +40,10 @@ public:
     void ClearAll(bool flush) override {}
 
 private:
-    // Regression inspects actual admission/pool ownership
+    // CodexAstraLocal: Regression inspects actual admission/pool ownership
     // without adding renderer counters or a public runtime diagnostics API.
     friend struct SoftwareRendererTestAccess;
-    // Texture descriptors retain checked guest ranges only
+    // CodexAstraLocal: Texture descriptors retain checked guest ranges only
     // until the synchronous triangle join. No framebuffer snapshot changes
     // feedback semantics; aliases are traversed on the owner in original order.
     struct PreparedTexture {
@@ -96,11 +96,11 @@ private:
     Memory::MemorySystem& memory;
     Pica::PicaCore& pica;
     Pica::RegsInternal& regs;
-    // One/two/Auto counts the calling owner, not extra workers.
+    // CodexAstraLocal: One/two/Auto counts the calling owner, not extra workers.
     // Persistent workers borrow only this triangle and join before it returns.
     Common::Uberhar::ParallelWork sw_workers;
     Framebuffer fb;
-    // TEST-ONLY LOG: One owner-side first-fault payload per
+    // CodexAstraLocal TEST-ONLY LOG: One owner-side first-fault payload per
     // renderer, after join. Remove when the sampled numeric failures have
     // captured reproductions and regressions; no successful-pixel logging.
     bool sampling_failure_logged = false;

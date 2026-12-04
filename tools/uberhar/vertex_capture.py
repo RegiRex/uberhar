@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded reader for private, opt-in vertex evidence packets.
+"""CodexAstraLocal: Bounded reader for private, opt-in vertex evidence packets.
 
 This format contains guest data. Inspect locally; do not attach raw captures to
 public issues or release artifacts. A submitted draw is not proof of completed
@@ -19,7 +19,7 @@ import struct
 from typing import Any
 
 
-# All sizes are protocol limits, not allocation hints from an
+# CodexAstraLocal: All sizes are protocol limits, not allocation hints from an
 # untrusted manifest. There is no pickle, host-ABI struct, or external section path.
 MAGIC = b"UBVCAP01"
 HEADER = struct.Struct("<8sII")
@@ -35,10 +35,10 @@ HEX64 = re.compile(r"[0-9a-fA-F]{16}\Z")
 
 
 class CaptureError(ValueError):
-    """Invalid or unsupported evidence, never guessed state."""
+    """CodexAstraLocal: Invalid or unsupported evidence, never guessed state."""
 
 
-# Shared scalar/shape checks reject coercion, duplicate
+# CodexAstraLocal: Shared scalar/shape checks reject coercion, duplicate
 # keys and excessive nesting before section or replay interpretation.
 def integer(value: Any, name: str, low: int = 0, high: int = 0xFFFFFFFF) -> int:
     if type(value) is not int or not low <= value <= high:
@@ -85,7 +85,7 @@ def _shape(value: Any, depth: int = 0) -> None:
 
 
 def decode(data: bytes) -> tuple[dict[str, Any], bytes]:
-    """Validate lengths before decoding any nested metadata."""
+    """CodexAstraLocal: Validate lengths before decoding any nested metadata."""
     if not HEADER.size <= len(data) <= MAX_CAPTURE:
         raise CaptureError("capture must be 16 bytes through 4 MiB")
     magic, manifest_length, payload_length = HEADER.unpack_from(data)
@@ -118,7 +118,7 @@ class Capture:
 
     def section(self, packet: dict[str, Any], name: str,
                 expected: int | None = None) -> bytes:
-        """Sections are immutable slices of this file only."""
+        """CodexAstraLocal: Sections are immutable slices of this file only."""
         try:
             descriptor = packet["sections"][name]
         except (KeyError, TypeError) as error:
@@ -135,7 +135,7 @@ class Capture:
 
 
 def read(path: Path) -> Capture:
-    # Bound the actual read even when a file changes after stat.
+    # CodexAstraLocal: Bound the actual read even when a file changes after stat.
     with path.open("rb") as stream:
         data = stream.read(MAX_CAPTURE + 1)
     manifest, payload = decode(data)
@@ -148,14 +148,14 @@ def read(path: Path) -> Capture:
 
 
 def encode(manifest: dict[str, Any], payload: bytes) -> bytes:
-    """Shared synthetic-fixture encoder, also size checked."""
+    """CodexAstraLocal: Shared synthetic-fixture encoder, also size checked."""
     raw = json.dumps(manifest, separators=(",", ":"), allow_nan=False).encode("utf-8")
     result = HEADER.pack(MAGIC, len(raw), len(payload)) + raw + payload
     decode(result)
     return result
 
 
-# Structural validation applies even to incomplete packets.
+# CodexAstraLocal: Structural validation applies even to incomplete packets.
 # Playback imposes additional identity, submission and reconstruction checks below.
 SECTION_SIZES = {"regs": 3072, "program": 16384, "swizzle": 16384,
                  "defaults": 256, "uniform_f": 1536, "uniform_b": 16,
@@ -191,7 +191,7 @@ def validate(capture: Capture) -> None:
     per_interval = [0] * window
 
     def temporal(record: dict[str, Any], kind: str) -> None:
-        # Interval claims must match the producer's swap clock;
+        # CodexAstraLocal: Interval claims must match the producer's swap clock;
         # malformed metadata cannot masquerade as consecutive temporal evidence.
         interval = integer(record.get("interval"), f"{kind}.interval", 0, window - 1)
         swap = integer(record.get("swap"), f"{kind}.swap", 1, (1 << 64) - 1)
@@ -264,7 +264,7 @@ def validate(capture: Capture) -> None:
         validate_key(row.get("key"))
 
 
-# Discovery and payload keys share exact scalar bounds;
+# CodexAstraLocal: Discovery and payload keys share exact scalar bounds;
 # a selector must not silently broaden malformed program/draw identities.
 def validate_key(key: Any) -> None:
     if not isinstance(key, dict):
@@ -278,7 +278,7 @@ def validate_key(key: Any) -> None:
 
 
 def replay_packet(capture: Capture, packet: dict[str, Any]) -> list[int]:
-    """Refuse unsupported reconstruction before invoking C++."""
+    """CodexAstraLocal: Refuse unsupported reconstruction before invoking C++."""
     if not packet["recorded"] or not packet["accepted"]:
         raise CaptureError("packet does not prove a successfully submitted draw")
     if int(packet["tick"], 16) == 0:
@@ -307,7 +307,7 @@ def replay_packet(capture: Capture, packet: dict[str, Any]) -> list[int]:
             raise CaptureError("unsupported index format")
         raw = capture.section(packet, "indices", count * uploaded)
         indices = list(struct.unpack(f"<{count}{'B' if uploaded == 1 else 'H'}", raw))
-        # Live indices may change after the earlier range scan.
+        # CodexAstraLocal: Live indices may change after the earlier range scan.
         # A narrower actual set is still reproducible from the frozen uploaded span.
         if min(indices) < minimum or max(indices) > maximum:
             raise CaptureError("uploaded indices exceed frozen upload span")
@@ -352,7 +352,7 @@ def replay_packet(capture: Capture, packet: dict[str, Any]) -> list[int]:
     extra = packet.get("extra", {})
     for field in ("use_clip_planes", "use_geometry_shader", "sanitize_mul", "separable_shader"):
         boolean(extra.get(field), f"extra.{field}")
-    # Version 0.1.25 predates this policy. Missing means the
+    # CodexAstraLocal: Version 0.1.25 predates this policy. Missing means the
     # legacy generator; a present value must remain a JSON boolean, never truthy text.
     boolean(extra.get("precise_jit_dot", False), "extra.precise_jit_dot")
     if extra["use_geometry_shader"]:
@@ -425,7 +425,7 @@ def replay_packet(capture: Capture, packet: dict[str, Any]) -> list[int]:
 
 def select(capture: Capture, row_number: int, capture_id: str, delay: int = 0,
            window: int = 4, per_swap: int = 2) -> dict[str, Any]:
-    # Preserve the GLOBAL ordinal. Filtering must not renumber it.
+    # CodexAstraLocal: Preserve the GLOBAL ordinal. Filtering must not renumber it.
     rows = capture.manifest["discovery"]
     integer(row_number, "row", 0, len(rows) - 1)
     row = rows[row_number]
@@ -439,7 +439,7 @@ def select(capture: Capture, row_number: int, capture_id: str, delay: int = 0,
     if window * per_swap > MAX_PACKETS:
         raise CaptureError("window * packets_per_swap exceeds eight")
     key = row["key"]
-    # Discovery can observe larger eligible GPU draws than the
+    # CodexAstraLocal: Discovery can observe larger eligible GPU draws than the
     # payload budget supports. Never emit a sidecar the device will silently reject.
     integer(key["vertex_count"], "selected vertex_count", 1, MAX_VERTICES)
     return {"schema": 1, "enabled": True, "mode": "capture",
@@ -455,7 +455,7 @@ def select(capture: Capture, row_number: int, capture_id: str, delay: int = 0,
 
 def discovery_config(title: str, capture_id: str, delay: int = 1,
                      window: int = 4, per_swap: int = 2) -> dict[str, Any]:
-    # Emit the actual strict production parser contract. This
+    # CodexAstraLocal: Emit the actual strict production parser contract. This
     # prepares a local sidecar only; installing/arming it remains the device owner.
     title = hex64(title, "title_id")
     if int(title, 16) == 0 or not SAFE_ID.fullmatch(capture_id):
@@ -472,7 +472,7 @@ def discovery_config(title: str, capture_id: str, delay: int = 1,
 
 
 def inspect(capture: Capture) -> dict[str, Any]:
-    # Print bounded identities/status, never raw guest words.
+    # CodexAstraLocal: Print bounded identities/status, never raw guest words.
     manifest = capture.manifest
     result = {key: manifest.get(key) for key in
               ("schema", "capture_id", "mode", "title_id", "run", "version", "revision",
@@ -498,7 +498,7 @@ def inspect(capture: Capture) -> dict[str, Any]:
 
 
 def intervals(capture: Capture) -> list[dict[str, Any]]:
-    # Global caps/failures cannot explain a particular missing
+    # CodexAstraLocal: Global caps/failures cannot explain a particular missing
     # swap. Absence is censored/unknown evidence, never a clean frame or zero draws.
     manifest = capture.manifest
     result = []
@@ -512,7 +512,7 @@ def intervals(capture: Capture) -> list[dict[str, Any]]:
     return result
 
 
-# Inspect retained evidence or emit a bounded request;
+# CodexAstraLocal: Inspect retained evidence or emit a bounded request;
 # this host CLI performs no device action and does not arm a session.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)

@@ -16,12 +16,12 @@
 
 namespace VideoCore {
 
-// A cache owner borrows pinned guest input and mapped staging only
+// CodexAstraLocal: A cache owner borrows pinned guest input and mapped staging only
 // until this synchronous join. Workers perform codec arithmetic on disjoint tiles;
 // they never map memory, submit GPU commands, invalidate surfaces or publish state.
 class ParallelTextureDecoder {
 public:
-    // Leave headroom in this pool's allowance. Other emulator
+    // CodexAstraLocal: Leave headroom in this pool's allowance. Other emulator
     // pools may overlap; this does not reserve physical cores or cap all threads.
     explicit ParallelTextureDecoder(bool enabled_, unsigned processors =
                                         Common::Uberhar::AvailableProcessors(),
@@ -38,7 +38,7 @@ public:
         ++calls;
         input_bytes += source.size();
         const u64 pixels = static_cast<u64>(info.width) * info.height;
-        // TEST-ONLY LOG: Sample small uploads and measure all large
+        // CodexAstraLocal TEST-ONLY LOG: Sample small uploads and measure all large
         // ones, retaining counts beside wall times. Remove these clocks/counters
         // after the serial/parallel Thor comparison fixes the admission threshold.
         // FableAi: Only time uploads when parallel decoding is on. With it off (the
@@ -47,7 +47,7 @@ public:
         const auto start = measure ? Clock::now() : Clock::time_point{};
         Common::Uberhar::ParallelWork::Result work{};
         bool admitted = false;
-        // Query DSP/RPC ownership only after the cheap admission
+        // CodexAstraLocal: Query DSP/RPC ownership only after the cheap admission
         // checks, never for disabled, small or otherwise serial uploads.
         if (enabled && Eligible(info, source, dest, convert) && can_read_concurrently()) {
             const auto format = static_cast<std::size_t>(info.pixel_format);
@@ -58,7 +58,7 @@ public:
                 work = pool.Run(count, Grain, [&](u32 first, u32 last) {
                     decode(info.width, info.height, source, dest, first, last);
                 }, measure, {
-                    // Reuse codec metadata, not texture bytes
+                    // CodexAstraLocal: Reuse codec metadata, not texture bytes
                     // or addresses. Different format/dimensions keep separate
                     // recurring histories without hashing guest contents.
                     1 + format, (std::uint64_t{info.width} << 32) | info.height,
@@ -66,7 +66,7 @@ public:
             }
         }
         if (!admitted) {
-            // Small/partial/linear/depth inputs retain the exact
+            // CodexAstraLocal: Small/partial/linear/depth inputs retain the exact
             // existing codec. This is serial CPU work, never a graphics fallback.
             DecodeTexture(info, info.addr, info.end, source, dest, convert);
         }
@@ -98,7 +98,7 @@ public:
         const auto now = Clock::now();
         if (!final && now - last_report < std::chrono::seconds{5}) return;
         last_report = now;
-        // TEST-ONLY LOG: Cumulative owner-only counters qualify
+        // CodexAstraLocal TEST-ONLY LOG: Cumulative owner-only counters qualify
         // real decode work and sampled costs; remove after texture placement is
         // qualified on Thor. These durations are wall time, not worker CPU time.
         const auto scheduling = pool.Scheduling();
@@ -141,7 +141,7 @@ private:
         const u64 output_size = pixels * (convert ? 4 : GetFormatBytesPerPixel(info.pixel_format));
         if (input_size != static_cast<u64>(info.end) - info.addr ||
             input_size > source.size() || output_size > dest.size()) return false;
-        // Reject aliases before workers start. Subtract pointers
+        // CodexAstraLocal: Reject aliases before workers start. Subtract pointers
         // as integers to avoid unrelated-pointer ordering or end-address overflow.
         const auto src = reinterpret_cast<std::uintptr_t>(source.data());
         const auto dst = reinterpret_cast<std::uintptr_t>(dest.data());
@@ -156,7 +156,7 @@ private:
         const u32 columns = width / 8;
         const std::size_t stride = (static_cast<std::size_t>(7) * width + 8) * pixel_bytes;
         for (u32 tile = first; tile < last; ++tile) {
-            // Preserve MortonCopy's full-rectangle bottom-up
+            // CodexAstraLocal: Preserve MortonCopy's full-rectangle bottom-up
             // convention. Each tile writes its own 8x8 pixels despite overlapping
             // span envelopes; ETC/4-bit input bytes are read-only across workers.
             const u32 x = tile % columns * 8;
@@ -169,7 +169,7 @@ private:
         }
     }
 
-    // Match existing codec dispatch exactly. Implicit RGBA
+    // CodexAstraLocal: Match existing codec dispatch exactly. Implicit RGBA
     // formats have no converted-table entry; no unsupported format is invented.
     static constexpr std::array<TileFunction, 14> Tiles{
         DecodeTiles<PixelFormat::RGBA8>, DecodeTiles<PixelFormat::RGB8>,

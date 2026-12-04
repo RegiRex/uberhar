@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Emit complete specialized/generic fragment shaders and the
+// AstraEH: Emit complete specialized/generic fragment shaders and the
 // production uniform/128-byte transport for offscreen state, texture, color and
 // depth tests.
 #include <filesystem>
@@ -44,7 +44,7 @@ int main(int argc, char** argv) {
     constexpr std::array scissor{Raster::ScissorMode::Disabled, Raster::ScissorMode::Include,
                                  Raster::ScissorMode::Exclude};
     constexpr std::array types{Texture::Texture2D, Texture::Projection2D, Texture::Disabled};
-    // Keep the original corpus, then cross remapped/duplicate light
+    // AstraEH: Keep the original corpus, then cross remapped/duplicate light
     // slots, LUT controls, all eight lighting configurations and one through
     // eight lights.
     constexpr u32 Cases = 1056;
@@ -67,7 +67,7 @@ int main(int argc, char** argv) {
             (axis & 1 ? wrap.t : wrap.s) =
                 (i >> axis) & 1 ? Texture::ClampToBorder : Texture::Repeat;
         }
-        // Select each real texture unit; final cases also exercise
+        // AstraEH: Select each real texture unit; final cases also exercise
         // lighting outputs through a modulate stage without altering the lighting
         // algorithm.
         config.texture.tev_stages[0].sources_raw = (3 + i % 3) * 0x10001U;
@@ -99,7 +99,7 @@ int main(int argc, char** argv) {
             lighting.shadow_selector.Assign(n % 3);
             for (u32 slot = 0; slot < 8; ++slot) {
                 auto& light = lighting.lights[slot];
-                // Include duplicate, reversed and cyclic physical source maps.
+                // AstraEH: Include duplicate, reversed and cyclic physical source maps.
                 light.num.Assign(n % 3 == 0 ? n % 8 : n % 3 == 1 ? 7 - slot : (slot + n) % 8);
                 light.directional.Assign((n + slot) % 2);
                 light.two_sided_diffuse.Assign((n >> (slot % 3)) & 1);
@@ -119,7 +119,7 @@ int main(int argc, char** argv) {
                 lut.abs_input.Assign((n / 6 + slot) % 2);
                 lut.SetScale(scales[(n / 8 + slot) % scales.size()]);
             }
-            // Isolate primary/secondary lighting without alpha rejection
+            // AstraEH: Isolate primary/secondary lighting without alpha rejection
             // or fog hiding numerical differences. The earlier corpus covers their
             // interaction.
             config.framebuffer.alpha_test_func.Assign(Pica::FramebufferRegs::CompareFunc::Always);
@@ -130,7 +130,7 @@ int main(int argc, char** argv) {
             config.texture.tev_stages[1] = {0x000f000f, 0, 0, 0};
         }
         if (i >= 416) {
-            // All 64 real global-enable masks crossed with all eight
+            // AstraEH: All 64 real global-enable masks crossed with all eight
             // configurations. Keep two lights to expose last-slot Fresnel, and
             // isolate reflection RGB plus Fresnel alpha rather than hiding them
             // behind texture modulation. Includes disabled/unsupported RG/RB,
@@ -162,14 +162,14 @@ int main(int argc, char** argv) {
                 lut.abs_input.Assign((mask + slot / 2) % 2);
                 lut.SetScale(1.0f);
             }
-            lighting.lut_sp.enable.Assign(mask & 1); // Must be ignored, as upstream does.
+            lighting.lut_sp.enable.Assign(mask & 1); // AstraEH: Must be ignored, as upstream does.
             lighting.lut_sp.type.Assign(Lighting::LightingLutInput::CP);
             lighting.lut_sp.abs_input.Assign(mask & 1);
             lighting.lut_sp.SetScale(1.0f);
             config.texture.tev_stages[0].sources_raw = 2U | ((1 + (mask & 1)) << 16);
         }
         if (i >= 928) {
-            // Exercise every seven-bit operation pattern across ordered,
+            // AstraEH: Exercise every seven-bit operation pattern across ordered,
             // remapped/duplicate slots and zero through eight active lights. The
             // full reference renderer is still unrolled, independent of the new loop.
             using Lighting = Pica::LightingRegs;
@@ -203,7 +203,7 @@ int main(int argc, char** argv) {
             << GLSL::FragmentModule{family, user, profile, true}.Generate();
 
 #ifdef UBERHAR_STATIC_TEV_TEST
-        // Preserve the full original state/uniform corpus while
+        // CodexAstraLocal: Preserve the full original state/uniform corpus while
         // adding only the new fragment route for the real CPU-vertex ABI gate.
         std::ofstream(prefix.string() + "-partial.frag")
             << "#version 450\n"
@@ -233,7 +233,7 @@ int main(int argc, char** argv) {
         uniforms.light_src[0].spot_direction = {0.f, 0.f, -1.f};
         uniforms.light_src[0].dist_atten_scale = 1.f;
         if (i >= 192) {
-            // Distinct per-source uniforms and 24 separate nonconstant LUTs
+            // AstraEH: Distinct per-source uniforms and 24 separate nonconstant LUTs
             // make an incorrect source/table index observable, instead of aliasing
             // table zero.
             for (u32 table = 0; table < 24; ++table) {
@@ -254,7 +254,7 @@ int main(int argc, char** argv) {
             }
         }
         if (i >= 416) {
-            // Strong, unsaturated reflection terms keep wrong disabled
+            // AstraEH: Strong, unsaturated reflection terms keep wrong disabled
             // defaults visible at RGBA8 precision instead of quantizing them away.
             for (auto& light : uniforms.light_src) {
                 light.specular_0 = {0.09f, 0.05f, 0.12f};

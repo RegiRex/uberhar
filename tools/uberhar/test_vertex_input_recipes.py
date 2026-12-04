@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check complete input recipes with production software components.
+"""CodexAstraLocal: Check complete input recipes with production software components.
 
 Synthetic bytes only. Memory mapping and settings endpoints are modeled; this
 does not execute a complete PicaCore, Vulkan, Android or target performance test.
@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 
 
-# Fail closed if an expected source seam changes. Extracted
+# CodexAstraLocal: Fail closed if an expected source seam changes. Extracted
 # bodies remain actual production statements, with only owner/type names adapted.
 def need(condition, reason):
     if not condition:
@@ -44,7 +44,7 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-# These endpoints retain real VertexLoader/JIT calls but do not
+# CodexAstraLocal: These endpoints retain real VertexLoader/JIT calls but do not
 # reproduce guest page tables, pinned MemoryRef ownership or frontend settings.
 MEMORY = r'''
 #pragma once
@@ -71,7 +71,7 @@ inline struct { Setting uberhar_test_mode; } values;
 }
 '''
 INSPECTOR = r'''
-// A test-only friend observes recipe selection and injects
+// CodexAstraLocal: A test-only friend observes recipe selection and injects
 // semantic defects without changing the actual candidate production statements.
 #pragma once
 #include "reference_plan.h"
@@ -130,7 +130,7 @@ def main():
     runner = run / "fixture-source" / runner.name
     accounting = run / "fixture-source" / accounting.name
 
-    # Bind the real per-draw preparation and once-per-finished-FIFO
+    # CodexAstraLocal: Bind the real per-draw preparation and once-per-finished-FIFO
     # accounting/report consumers. No new bucket operation belongs in the shade loop.
     prepare = block(core, "            const auto prepare_input =")
     need("pipeline.num_vertices != 0" in prepare, "empty-draw recipe selection gate missing")
@@ -139,11 +139,11 @@ def main():
     load = block(core, "void PicaCore::LoadVertices(")
     need(load.count("native_input_recipe_invocations[") == 1, "accounting is not once per draw")
     hot = load[load.index("            u64 escaped_input_vertices = 0;"):
-               load.index("            // Separate recovered invocation coverage")]
+               load.index("            // AstraPro: Separate recovered invocation coverage")]
     need("native_input_recipe_invocations" not in hot and "RecipeSlot" not in hot,
          "recipe accounting entered per-input shader/FIFO work")
     start = core.index("            if (input_plan.Ready()) {",
-                       core.index("// Count actual misses using each transport"))
+                       core.index("// AstraEH: Count actual misses using each transport"))
     end = core.index("            ++native_vertex_batches;", start)
     aggregate = core[start:end]
     at = core.index('"Uberhar vertex input {}:')
@@ -152,7 +152,7 @@ def main():
     report = core[start:end]
     need(report.count("native_input_recipe_invocations[") == 5, "missing report consumer")
 
-    # Derive the forced-generic reference from this exact header.
+    # CodexAstraLocal: Derive the forced-generic reference from this exact header.
     # Existing public default-false Prepare is used by reference callsites; no
     # prior checkout, retained game payload or private historical header is needed.
     candidate = replace_once(header, "private:\n", "private:\n    friend class InputPlanInspector;\n")
@@ -198,7 +198,7 @@ def main():
         read(root / "src/video_core/pica" / name)
     rows = []
 
-    # A mutant must compile and then fail its named runtime
+    # CodexAstraLocal: A mutant must compile and then fail its named runtime
     # contract. Every build/run has a finite deadline and create-only artifact dir.
     def execute(name, command, arguments, expected=None):
         folder = run / name
@@ -216,7 +216,7 @@ def main():
                          required_failure=expected, passed=passed, output=text,
                          binary_sha256=digest(arguments[0])))
         (run / "progress.json").write_text(json.dumps(
-            dict(author="Uberhar", source_sha256=sources, rows=rows), indent=2) + "\n")
+            dict(author="CodexAstraLocal", source_sha256=sources, rows=rows), indent=2) + "\n")
         print(text.strip(), flush=True)
         need(passed, "runtime gate failed: " + name)
 
@@ -273,7 +273,7 @@ def main():
 
     for path, expected in sources.items():
         need(digest(path) == expected, "input changed during gate: " + path)
-    proof = dict(author="Uberhar", source_sha256=sources, rows=rows,
+    proof = dict(author="CodexAstraLocal", source_sha256=sources, rows=rows,
                  compiler=subprocess.check_output([compiler, "--version"], text=True).splitlines()[0],
                  generated_sha256={str(p.relative_to(run)): digest(p) for p in run.rglob("*") if p.is_file()},
                  scope="synthetic software correctness; same-source generic and actual legacy-input references; no target timing")

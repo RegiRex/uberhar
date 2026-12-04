@@ -14,13 +14,13 @@ class Scheduler;
 class DescriptorUpdateQueue;
 class Surface;
 
-// Keep the exact bounded image command sequence available to
+// CodexAstraLocal: Keep the exact bounded image command sequence available to
 // the rectangle pixel fixture; this helper has no guest or selector counters.
 void RecordComputeRectCommands(vk::CommandBuffer cmdbuf, vk::Image image,
                                vk::PipelineLayout view_layout, vk::Pipeline target,
                                vk::DescriptorSet set, const ComputeRectPacket& packet);
 
-// Own a startup-compiled compute rasterization subset and nonblocking
+// AstraEH: Own a startup-compiled compute rasterization subset and nonblocking
 // GPU measurements. All methods run on the renderer thread; scheduler lambdas
 // only record commands. Destruction requires draining the scheduler/GPU first.
 class ComputeRectRenderer {
@@ -31,7 +31,7 @@ public:
     bool Ready() const {
         return bool(pipeline);
     }
-    // Immutable mode policy keeps new proof work off Native;
+    // CodexAstraLocal: Immutable mode policy keeps new proof work off Native;
     // this does not bypass startup readiness or the existing measured chooser.
     bool AllowsExpandedRectangles() const;
     bool Choose(const ComputeRectPacket& packet);
@@ -41,21 +41,21 @@ public:
     void EndSample(int slot);
     void Poll();
     void Report();
-    // Count all blocking state components, not just the first one.
-    // Replace the per-draw marginal loop with the full joint
+    // AstraEH: Count all blocking state components, not just the first one.
+    // CodexAstraLocal: Replace the per-draw marginal loop with the full joint
     // interval bank. Observe the already-computed state mask exactly once,
     // including mask 0; geometry and fragment qualification remain unchanged.
     void ObserveState(u32 reasons, std::size_t vertices) noexcept {
         state_census.Record(reasons, vertices);
-        // Raw state blockers remain comparable across admission
+        // CodexAstraLocal: Raw state blockers remain comparable across admission
         // changes; they must not be confused with effective fallback decisions.
         if (reasons != 0)
             ComputeStateCensus::Add(raw_unsupported, 1, census_overflow);
     }
-    // Reuse the caller's existing 30s clock/cadence. A final
+    // CodexAstraLocal: Reuse the caller's existing 30s clock/cadence. A final
     // partial interval is distinct from cumulative lifetime blocker totals.
     void ReportCensus(std::chrono::steady_clock::time_point now, bool final = false) noexcept;
-    // Counters describe actual route coverage, including rejected states.
+    // AstraEH: Counters describe actual route coverage, including rejected states.
     u64 considered{}, unsupported{}, geometry_rejected{}, format_rejected{}, eligible{},
         native_draws{}, compute_draws{}, compute_pixels{};
 
@@ -78,12 +78,12 @@ private:
     std::array<Sample, 32> samples{};
     ComputeRectSelector selector;
     std::array<u64, static_cast<unsigned>(ComputeRectReject::Count)> rejected_state{};
-    // One 32 KiB interval bank; lifetime marginals are accumulated
+    // CodexAstraLocal: One 32 KiB interval bank; lifetime marginals are accumulated
     // only on reports. This adds no per-draw clock, allocation or guest read.
     ComputeStateCensus state_census;
     std::chrono::steady_clock::time_point census_start{std::chrono::steady_clock::now()};
     u64 census_sequence{}, census_considered{}, census_unsupported{}, census_log_failures{};
-    // Two scalar totals join unchanged raw-mask intervals to
+    // CodexAstraLocal: Two scalar totals join unchanged raw-mask intervals to
     // effective route counts without another histogram or per-draw state scan.
     u64 raw_unsupported{}, census_raw_unsupported{};
     bool census_overflow{};

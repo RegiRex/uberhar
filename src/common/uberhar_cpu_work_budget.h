@@ -3,7 +3,7 @@
 #pragma once
 
 #include <algorithm>
-#include <array> // Fixed owner-only cohort storage, never a hot-path allocation.
+#include <array> // CodexAstraLocal: Fixed owner-only cohort storage, never a hot-path allocation.
 #include <atomic>
 #include <cstdint>
 #include <thread>
@@ -14,7 +14,7 @@
 
 namespace Common::Uberhar {
 
-// Discover the process allowance once per pool/budget lifetime;
+// CodexAstraLocal: Discover the process allowance once per pool/budget lifetime;
 // this is a capacity bound, not a claim that these logical CPUs are idle or equal.
 inline unsigned AvailableProcessors() {
 #if defined(__linux__)
@@ -28,7 +28,7 @@ inline unsigned AvailableProcessors() {
     return std::max(1U, std::thread::hardware_concurrency());
 }
 
-// Bound executing auxiliaries across participating pools while
+// CodexAstraLocal: Bound executing auxiliaries across participating pools while
 // leaving the emulation owner unblocked. Sleeping threads and queued work hold
 // no execution token. Other emulator/compiler/driver threads are outside this
 // budget; it neither pins CPUs nor purports to control total process occupancy.
@@ -52,7 +52,7 @@ public:
         friend class AuxiliaryBudget;
         Permit(AuxiliaryBudget* owner, bool is_progress) : budget{owner}, progress{is_progress} {
             ++held_tokens;
-            // Admission/nesting retain their real state contract.
+            // CodexAstraLocal: Admission/nesting retain their real state contract.
             // The optional qualification census alone pays shared peak atomics.
             if (budget->execution_census) {
                 const auto active = budget->executing.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -65,7 +65,7 @@ public:
         bool progress{};
     };
 
-    // An asynchronous coordinator reserves capacity, not an
+    // CodexAstraLocal: An asynchronous coordinator reserves capacity, not an
     // active token, so it can always drain already published packets. Its sole
     // owner enters only around CPU processing, never queue sleep or pool join.
     // If no lane can be reserved, callers must keep their synchronous path.
@@ -89,13 +89,13 @@ public:
         AuxiliaryBudget* budget{};
     };
 
-    // Default production work avoids diagnostic-only shared
+    // CodexAstraLocal: Default production work avoids diagnostic-only shared
     // atomics; explicit host qualification can retain the exact execution census.
     explicit AuxiliaryBudget(unsigned processors, bool census = false)
         : capacity{processors > 1 ? processors - 1 : 0}, execution_census{census} {}
     AuxiliaryBudget(const AuxiliaryBudget&) = delete;
     AuxiliaryBudget& operator=(const AuxiliaryBudget&) = delete;
-    // First acquisition freezes optional census for the process.
+    // CodexAstraLocal: First acquisition freezes optional census for the process.
     // System initialization supplies the requested value before pools exist;
     // later titles report requested/effective rather than racing live permits.
     static AuxiliaryBudget& Global(bool requested_census = false) {
@@ -103,7 +103,7 @@ public:
         return budget;
     }
     static bool HasPermit() { return held_tokens != 0; }
-    // The existing owner report cadence can distinguish actual
+    // CodexAstraLocal: The existing owner report cadence can distinguish actual
     // permit use from capacity and sleeping reservations. These independently
     // atomic gauges are diagnostic snapshots, not one transactional census.
     struct Statistics {
@@ -119,13 +119,13 @@ public:
     unsigned HelperCapacity() const {
         return capacity - static_cast<unsigned>(state.load(std::memory_order_acquire) >> 32);
     }
-    // With census disabled this gauge is unavailable, not zero
+    // CodexAstraLocal: With census disabled this gauge is unavailable, not zero
     // execution. Admission relies solely on state, never this diagnostic value.
     unsigned Active() const {
         return executing.load(std::memory_order_relaxed);
     }
     Permit TryAcquire() {
-        // Nested work executes within its existing token. No
+        // CodexAstraLocal: Nested work executes within its existing token. No
         // thread waits for a permit or keeps one while joining a nested pool.
         if (HasPermit()) return {};
         auto observed = state.load(std::memory_order_relaxed);
@@ -150,7 +150,7 @@ private:
     static constexpr std::uint64_t Reservation = std::uint64_t{1} << 32;
     const unsigned capacity;
     const bool execution_census;
-    // One CAS covers helper admission and coordinator capacity
+    // CodexAstraLocal: One CAS covers helper admission and coordinator capacity
     // registration, closing the registration/admission oversubscription race.
     std::atomic<std::uint64_t> state{};
     std::atomic<unsigned> executing{}, peak{};
@@ -158,7 +158,7 @@ private:
     inline static thread_local unsigned held_tokens{};
 };
 
-// Adapt each pool's useful participation, independently of the
+// CodexAstraLocal: Adapt each pool's useful participation, independently of the
 // global hard capacity bound. Only sampled complete CPU-work envelopes enter
 // this integer-only controller; pacing and GPU/dependency waits are not inputs.
 // Comparable shape, owner cost and hook work gate each stable window. This is a
@@ -174,21 +174,21 @@ public:
     AdaptiveWorkWindow() = default;
     explicit AdaptiveWorkWindow(unsigned maximum) : maximum{maximum}, desired{maximum} {}
     unsigned Desired() const { return desired; }
-    // Snapshot only from the pool owner at its existing report
+    // CodexAstraLocal: Snapshot only from the pool owner at its existing report
     // cadence. The counters make conservative non-admission distinguishable
     // from an actual trial/accepted change; no hot-path formatting is added.
     struct Statistics {
         unsigned desired{};
         std::uint64_t samples{}, rejected{}, trials{}, accepted{}, reverted{};
-        // TEST-ONLY LOG: Count unstable eligible task calls
+        // CodexAstraLocal TEST-ONLY LOG: Count unstable eligible task calls
         // excluded from sampling, not the number of clock readings avoided;
         // remove after stable-shape admission is qualified on gameplay.
         std::uint64_t unstable_skipped{};
-        // TEST-ONLY LOG: Infrequent sampled refusals are split
+        // CodexAstraLocal TEST-ONLY LOG: Infrequent sampled refusals are split
         // into contention/failure/shape/size/owner/helper/cost causes; remove
         // after cohort admission and rollback are qualified on gameplay.
         std::array<std::uint64_t, 7> reject_reasons{};
-        // TEST-ONLY LOG: Qualification and bounded backoff are
+        // CodexAstraLocal TEST-ONLY LOG: Qualification and bounded backoff are
         // distinct from accepted scheduling changes; remove after qualification.
         std::uint64_t qualification_samples{}, cooldown_skipped{}, trial_expired{}, backoffs{};
     };
@@ -196,17 +196,17 @@ public:
         return {desired, samples, rejected, trials, accepted, reverted, unstable_skipped,
                 reject_reasons, qualification_samples, cooldown_skipped, trial_expired, backoffs};
     }
-    // Check shape at every task boundary, without a clock. A
+    // CodexAstraLocal: Check shape at every task boundary, without a clock. A
     // trial for one workload must not cap intervening unrelated jobs or survive
     // a different shape merely because that job missed the sampling cadence.
     void Prepare(std::uint32_t count, std::uint32_t grain, bool hook = false) {
         grain = std::max(1U, grain);
-        // A window is discarded on every shape change. Avoid
+        // CodexAstraLocal: A window is discarded on every shape change. Avoid
         // clocks and worker sample bookkeeping until repeated comparable work
         // exists; this gates measurement only, never workers or explicit timing.
         if (shape_count == count && shape_grain == grain && shape_hook == hook) {
             stable_shapes = std::min(StableShapeThreshold, stable_shapes + 1);
-            // Never leave an unfinished sampled trial limiting
+            // CodexAstraLocal: Never leave an unfinished sampled trial limiting
             // unrelated future progress indefinitely. No clock is required.
             if (trial && ++trial_visits >= TrialVisitLimit) {
                 ++trial_expired;
@@ -219,7 +219,7 @@ public:
         desired = std::min(maximum, count / grain > 0 ? count / grain - 1 : 0);
     }
     bool SelectSample(std::uint32_t count, std::uint32_t grain) {
-        // Tiny/serial-by-shape calls read no clocks and do not
+        // CodexAstraLocal: Tiny/serial-by-shape calls read no clocks and do not
         // advance the sampling cadence. Initial same-work qualification gets
         // one sample per 16 visits; settled/rejected cohorts retain 1/64.
         if (!maximum || count / std::max(1U, grain) < 2) return false;
@@ -269,7 +269,7 @@ public:
             const bool comparable = Near(completed.cost, baseline.cost) &&
                 completed.hook == baseline.hook &&
                 (!completed.hook || Near(completed.hook_ns, baseline.hook_ns));
-            // A lower cap may keep essentially equal latency;
+            // CodexAstraLocal: A lower cap may keep essentially equal latency;
             // an increase must improve complete useful work by at least 5%.
             // A worsening join without that gain also rolls back the trial.
             const bool improved = completed.total_ns * 100 <= baseline.total_ns * 95;
@@ -315,7 +315,7 @@ private:
         if (trial) { desired = prior; trial = false; baseline = {}; cooldown = 2; ++reverted; }
         qualifying = false;
         trial_visits = 0;
-        // Repeatedly ineligible work should not spend its next
+        // CodexAstraLocal: Repeatedly ineligible work should not spend its next
         // eight attempts on the same failed training window. Static execution
         // continues during this finite cooldown; it is not a task retry loop.
         if (++consecutive_rejected >= 8) StaticBackoff();
@@ -337,10 +337,10 @@ private:
         backoff_visits = 0; cadence = 0;
     }
     unsigned maximum{};
-    // Eight recurring visits qualify this exact-key window;
+    // CodexAstraLocal: Eight recurring visits qualify this exact-key window;
     // other cohorts no longer discard these visits. Timing stays sparse (1/64).
     static constexpr unsigned StableShapeThreshold = 8;
-    // Settled trials need 8*64 visits; expiry must leave a
+    // CodexAstraLocal: Settled trials need 8*64 visits; expiry must leave a
     // complete sampled window possible, including any cadence alignment.
     static constexpr unsigned TrialVisitLimit = 1024;
     unsigned stable_shapes{};
@@ -357,7 +357,7 @@ private:
     Window window{}, baseline{};
 };
 
-// Callers supply an already available immutable work identity,
+// CodexAstraLocal: Callers supply an already available immutable work identity,
 // not a guest pointer or a newly calculated shader hash. Unknown/mixed work stays
 // on static admission. Equal-sized draws from different programs cannot share a
 // trial merely because their vertex counts happen to match.
@@ -367,14 +367,14 @@ struct AdaptiveWorkIdentity {
     explicit operator bool() const { return program || operands || contract; }
 };
 
-// A small two-way table preserves independent exact-shape
+// CodexAstraLocal: A small two-way table preserves independent exact-shape
 // histories across interleaved draws. Only the joined owner touches it. Workers,
 // memory ownership, admission permits and the cheap serial path are unchanged.
 class AdaptiveParticipation {
 public:
     using Sample = AdaptiveWorkWindow::Sample;
     struct Statistics : AdaptiveWorkWindow::Statistics {
-        // TEST-ONLY LOG: Owner-cadence admission attribution;
+        // CodexAstraLocal TEST-ONLY LOG: Owner-cadence admission attribution;
         // remove after recurring gameplay cohorts justify retaining adaptation.
         std::uint64_t cohort_hits{}, cohort_misses{}, cohort_evictions{}, cohort_expired{};
         std::uint64_t unknown_identity{}, capacity_resets{};
@@ -396,7 +396,7 @@ public:
         grain = std::max(1U, grain);
         if (!maximum || count / grain < 2) return;
         const Key key{identity, count, grain, hook};
-        // Two probes and integer mixing only. Full keys are
+        // CodexAstraLocal: Two probes and integer mixing only. Full keys are
         // compared after hashing, so a collision cannot mix execution histories.
         const auto hash = identity.program ^ (identity.operands >> 17) ^
             (identity.contract * 0x9e3779b97f4a7c15ULL) ^
@@ -408,7 +408,7 @@ public:
             auto& entry = entries[set + way];
             if (entry.valid && entry.key == key) {
                 ++cohort_hits;
-                // Periodic static requalification bounds a
+                // CodexAstraLocal: Periodic static requalification bounds a
                 // stale accepted cap under changed thermal/OS conditions. An
                 // inactive cohort also expires rather than reviving old trials.
                 if (stamp - entry.last > MaxAge || entry.visits >= RecheckVisits) {
@@ -485,7 +485,7 @@ private:
     void Retire(Entry& entry) {
         if (!entry.valid) return;
         Add(retired, entry.policy.GetStatistics());
-        // Evicting a pending experiment restores static policy
+        // CodexAstraLocal: Evicting a pending experiment restores static policy
         // on the next lookup and is reported as a canceled trial, not a success.
         const auto status = entry.policy.GetStatistics();
         if (status.trials > status.accepted + status.reverted) ++retired.reverted;

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One RecyclerView header shares scrolling and system-bar padding with
+<!-- CodexAstraLocal: One RecyclerView header shares scrolling and system-bar padding with
      settings rows; no nested scrolling area competes on phones or Thor landscape. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"

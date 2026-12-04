@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Exercise the actual finite owner, serializer and full-draw
+// CodexAstraLocal: Exercise the actual finite owner, serializer and full-draw
 // runner. Clock/provider injection cannot stand in for Thor timing validation.
 #include <algorithm>
 #include <array>
@@ -38,7 +38,7 @@ void Check(bool ok, const char* why) {
     if (!ok) throw std::runtime_error(why);
 }
 
-// Deterministic clocks expose count, failure and ordering bugs;
+// CodexAstraLocal: Deterministic clocks expose count, failure and ordering bugs;
 // simulated work advances separately from the timer's deliberately nonzero cost.
 struct FakeClock {
     u64 wall{1'000'000'000}, cpu{123456}, wall_calls{}, cpu_calls{}, fail_wall{}, fail_cpu{};
@@ -121,7 +121,7 @@ void Parser() {
     Check(!ParseConfig(Request().dump(), 0), "Unknown title accepted");
 }
 
-// Actual partial output writes and temporary/condition carry
+// CodexAstraLocal: Actual partial output writes and temporary/condition carry
 // make an accidental prefix/chunk/suffix shader reset observably wrong.
 struct Workload {
     ShaderUnit unit;
@@ -367,7 +367,7 @@ void Policy() {
 }
 
 void Failures() {
-    // Fail before calibration, at chunk start, inside detail
+    // CodexAstraLocal: Fail before calibration, at chunk start, inside detail
     // and at the final CPU endpoint. Every shader and submit still executes.
     for (u64 fail_cpu : {1ULL,17ULL,18ULL}) {
         FakeClock c; c.fail_cpu=fail_cpu; Session s{Make(),c.Source(),"failure"}; Arm(s,c);
@@ -442,7 +442,7 @@ void SerializationAndIo(const std::filesystem::path& root) {
     { auto off=Request("off"); off["enabled"]=false; std::ofstream file{config_path};file<<off.dump(); }
     const auto writes=FileUtil::writes;
     Check(!Session::Load(Title,"host-test") && FileUtil::writes==writes,"Off path retained artifact");
-    // Provider exceptions, short writes and late competing files
+    // CodexAstraLocal: Provider exceptions, short writes and late competing files
     // must not throw through owner destruction, retry, or replace old evidence.
     for(const auto id : {"directory-fails","short-write","flush-fails","late-file"}) {
         {std::ofstream file{config_path};file<<Request(id).dump();}

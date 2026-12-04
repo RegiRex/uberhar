@@ -12,7 +12,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.longOrNull
 
-// Only completed releases carrying this app's main ARM64 APK
+// CodexAstraUlt-2: Only completed releases carrying this app's main ARM64 APK
 // can notify its users; the repository also publishes incompatible experiments.
 object UberharReleasePolicy {
     data class Update(val version: String, val pageUrl: String)
@@ -20,7 +20,7 @@ object UberharReleasePolicy {
     private const val REPOSITORY_URL = "https://github.com/RegiRex/uberhar"
     private val versionPattern = Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)")
 
-    // Compare release/beta/alpha numerically, without subtraction
+    // CodexAstraUlt-2: Compare release/beta/alpha numerically, without subtraction
     // overflow or treating 0.1.9 as newer than 0.1.10. Unknown builds fail closed.
     private data class Version(val release: Int, val beta: Int, val alpha: Int) :
         Comparable<Version> {
@@ -40,7 +40,7 @@ object UberharReleasePolicy {
         )
     }
 
-    // Treat JSON types strictly; malformed individual releases
+    // CodexAstraUlt-2: Treat JSON types strictly; malformed individual releases
     // are skipped while malformed documents cannot produce an update prompt.
     private fun JsonObject.string(name: String): String? {
         val value = this[name] as? JsonPrimitive ?: return null
@@ -76,7 +76,7 @@ object UberharReleasePolicy {
                 continue
             }
 
-            // Prereleases include Uberhar alphas. Require the
+            // CodexAstraUlt-2: Prereleases include Uberhar alphas. Require the
             // exact published main APK and use only the canonical release page.
             val pageUrl = "$REPOSITORY_URL/releases/tag/$tag"
             if (release.string("html_url") != pageUrl) {

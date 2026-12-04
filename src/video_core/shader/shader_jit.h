@@ -22,7 +22,7 @@ public:
     JitEngine();
     ~JitEngine() override;
 
-    // Diagnostics must distinguish CPU translation from a GPU interpreter.
+    // AstraEH: Diagnostics must distinguish CPU translation from a GPU interpreter.
     const char* EngineName() const override {
         return "cpu_jit";
     }
@@ -30,14 +30,14 @@ public:
     void SetupBatch(ShaderSetup& setup, u32 entry_point) override;
     void Run(const ShaderSetup& setup, ShaderUnit& state) const override;
 
-    // Bind after unchanged SetupBatch; no generated instructions change.
+    // CodexAstraLocal: Bind after unchanged SetupBatch; no generated instructions change.
     ShaderRunContext BindForDraw(const ShaderSetup& setup) const override;
 
-    // Lease only a currently validated prepared binding. An
+    // CodexAstraLocal: Lease only a currently validated prepared binding. An
     // evicted or stale setup must pass SetupBatch again before deferred use.
     ShaderRunLease LeaseForDraw(const ShaderSetup& setup) const override;
 
-    // The A64 emitter's unchanged result dependencies and lack
+    // CodexAstraLocal: The A64 emitter's unchanged result dependencies and lack
     // of external calls in the certified opcode domain have an executed proof.
     // x64/interpreter semantics retain the previous arithmetic-read contract.
     bool SupportsObservableVertexContract() const override {
@@ -49,7 +49,7 @@ public:
     }
 
 private:
-    // Hashes only select a bucket. Each compiled owner retains
+    // CodexAstraLocal: Hashes only select a bucket. Each compiled owner retains
     // exact source bytes, so a colliding key cannot bind different arithmetic
     // than the caller's independence certificate. Two live setup bindings avoid
     // repeating full-array comparisons on unchanged VS/GS draws.
@@ -59,12 +59,12 @@ private:
         u64 revision{};
         std::shared_ptr<const CacheEntry> entry;
     };
-    // Executable code survives cache/engine destruction until
+    // CodexAstraLocal: Executable code survives cache/engine destruction until
     // the final queued lease releases it; unchanged synchronous draws add no copy.
     std::unordered_multimap<u64, std::shared_ptr<const CacheEntry>> cache;
     std::array<Binding, 2> bindings{};
     u32 binding_cursor{};
-    // Count only actual compilation; cached SetupBatch calls do not read clocks.
+    // AstraEH: Count only actual compilation; cached SetupBatch calls do not read clocks.
     bool report_virtual{};
     u64 compiled{}, compile_ns{}, compile_max_ns{};
 };

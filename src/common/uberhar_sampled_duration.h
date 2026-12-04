@@ -7,7 +7,7 @@
 
 namespace Common::Uberhar {
 
-// TEST-ONLY LOG: Owner-thread wait evidence reads clocks for one
+// CodexAstraLocal TEST-ONLY LOG: Owner-thread wait evidence reads clocks for one
 // call in 64, never waits itself, and includes exceptional exits. Remove after
 // command/resource wait attribution is qualified; sums are sampled, not totals.
 struct SampledDuration {

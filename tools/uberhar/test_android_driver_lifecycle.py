@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the production driver replacement gate and fallback with owned library users."""
+"""CodexAstraLocal: Exercise the production driver replacement gate and fallback with owned library users."""
 from pathlib import Path
 import argparse
 import hashlib
@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
-# CI uses its checked-out dependency; local qualification may
+# CodexAstraLocal: CI uses its checked-out dependency; local qualification may
 # point at an already present pinned header tree without changing source inputs.
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--fmt-include', type=Path, default=root / 'externals/fmt/include')
@@ -55,7 +55,7 @@ void* adrenotools_open_libvulkan(int, int flag, void*, const char*, const char*,
 }
 '''
 main = r'''
-// Observe the real tuning endpoint through its public snapshot,
+// CodexAstraLocal: Observe the real tuning endpoint through its public snapshot,
 // retaining actual library fallback identity rather than a permissive no-op stub.
 std::string LibraryContext() {
     auto& sample = Common::UberharTuningSample::Instance();
@@ -100,7 +100,7 @@ int main(int argc, char** argv) {
     assert(InitializeGpuDriver("hook", "", "", "redirect"));
     assert(flags.size() == 1 && !(flags[0] & ADRENOTOOLS_DRIVER_CUSTOM));
     assert(LibraryContext().ends_with(";library=System"));
-    // Also execute the successful real stat/format path. The
+    // CodexAstraLocal: Also execute the successful real stat/format path. The
     // fixture file is host-owned synthetic bytes, never a driver/device library.
     flags.clear(); replies = {custom_handle};
     assert(InitializeGpuDriver("hook", argv[1], "driver.so", "redirect") == 2);
@@ -115,7 +115,7 @@ def check(path):
     (path / 'driver.so').write_bytes(b'fixtureonly')
     inputs = [Path(__file__), root / 'src/android/app/src/main/jni/native.cpp',
               root / 'src/common/uberhar_tuning_sample.h', args.fmt_include / 'fmt/format.h']
-    proof = {'author': 'Uberhar', 'source_sha256': {
+    proof = {'author': 'CodexAstraLocal', 'source_sha256': {
         str(p.resolve()): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs},
         'production_sha256': hashlib.sha256(production.encode()).hexdigest(), 'passed': False}
     command = ['c++', '-std=c++20', '-pthread', '-DFMT_HEADER_ONLY',
@@ -125,7 +125,7 @@ def check(path):
         compiled = subprocess.run(command, capture_output=True, timeout=90)
         (path / 'compile.log').write_bytes(compiled.stdout + compiled.stderr)
         proof.update(compile_command=command, compile_exit=compiled.returncode)
-        # A failed CI gate must expose the real compiler error
+        # CodexAstraLocal: A failed CI gate must expose the real compiler error
         # in its console even if artifact upload is unavailable.
         if compiled.returncode:
             print((compiled.stdout + compiled.stderr).decode(errors='replace'), flush=True)

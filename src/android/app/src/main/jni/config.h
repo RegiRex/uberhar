@@ -13,9 +13,9 @@ class INIReader;
 class Config {
 private:
     std::unique_ptr<INIReader> android_config;
-    // Sparse title values are read-only and never merged into the global file.
+    // CodexAstraLocal: Sparse title values are read-only and never merged into the global file.
     std::unique_ptr<INIReader> title_config;
-    // Parse Testing once, then compose each setting in scope order.
+    // CodexAstraLocal: Parse Testing once, then compose each setting in scope order.
     std::unique_ptr<INIReader> testing_config;
     std::string testing_section;
     u64 title_id{};

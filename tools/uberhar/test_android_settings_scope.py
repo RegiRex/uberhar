@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise production Android settings with file-backed host boundaries.
+"""CodexAstraLocal: Exercise production Android settings with file-backed host boundaries.
 
 Requires kotlinc, a compatible JAVA_HOME, and the actual ini4j dependency. No Android
 device, emulator, SDK, network, or user configuration is accessed by this fixture.
@@ -32,13 +32,13 @@ def main():
         "TestingSettings.kt", "DriverSettings.kt", "UberharTestMode.kt",
     )]
     files += [source / "features/settings/utils/SettingsFile.kt", source / "utils/BiMap.kt"]
-    # Execute the real panel handlers as well as persistence for both editor scopes.
+    # CodexAstraLocal: Execute the real panel handlers as well as persistence for both editor scopes.
     files += [source / "features/settings/ui/TestingPanelController.kt"]
     combined = "\n".join(path.read_text() for path in files)
     resources = sorted(set(re.findall(r"R\.string\.(\w+)", combined)))
     ids = sorted(set(re.findall(r"R\.id\.(\w+)", combined)))
     keys = sorted(set(re.findall(r"SettingKeys\.(\w+)\(\)", combined)))
-    # Only platform/JNI boundaries are substituted; all value and INI logic is real.
+    # CodexAstraLocal: Only platform/JNI boundaries are substituted; all value and INI logic is real.
     stubs = {
         "TextUtils.kt": '''package android.text
 object TextUtils { fun isEmpty(value: CharSequence?) = value.isNullOrEmpty() }
@@ -78,7 +78,7 @@ class DocumentFile(private val file: File) {
 ''',
         "Application.kt": '''package org.citra.citra_emu
 object CitraApplication { val appContext = android.content.Context() }
-// Native launch state is a boundary; all Testing persistence remains production code.
+// CodexAstraLocal: Native launch state is a boundary; all Testing persistence remains production code.
 object NativeLibrary {
     var running = false
     var requestedRightEye = false
@@ -125,7 +125,7 @@ import org.citra.citra_emu.features.settings.utils.SettingsFile
 import org.citra.citra_emu.features.settings.ui.SettingsActivityView
 import org.citra.citra_emu.utils.DirectoryInitialization
 
-// Assert observable persistence and cross-title outcomes, not implementation text.
+// CodexAstraLocal: Assert observable persistence and cross-title outcomes, not implementation text.
 object View : SettingsActivityView {
     override fun showToastMessage(message: String, long: Boolean) { check(!message.contains("Error")) }
     override fun onSettingsFileNotFound() = error("Unexpected missing configuration")
@@ -204,7 +204,7 @@ fun main(args: Array<String>) {
     check(read(title).get("Layout", "layouts_to_cycle") == "1, 4")
     check(config.readBytes().contentEquals(originalGlobal))
 
-    // Exercise every real .57 key through all four sparse layers.
+    // CodexAstraLocal: Exercise every real .57 key through all four sparse layers.
     val beforeTesting = title.readBytes()
     val testingFile = File(folder, "config/testing.ini")
     val titleSection = "Testing.000400000F700100"
@@ -297,7 +297,7 @@ fun main(args: Array<String>) {
     check(DriverSettings.load("000400000F700100")?.driver == "content://driver=v27")
     check(DriverSettings.save("000400000F700100", null))
     NativeLibrary.alphaTestingAvailable = true
-    // Test-only contradictions are restored before continuing ordinary model checks.
+    // CodexAstraLocal: Test-only contradictions are restored before continuing ordinary model checks.
     title.writeBytes(beforeTesting)
     check(config.readBytes().contentEquals(originalGlobal))
     a.loadSettings("000400000F700100")
@@ -336,7 +336,7 @@ fun main(args: Array<String>) {
     config.writeText("[Renderer]\nturbo_limit=400\n")
     Settings().loadSettings("")
     check(IntSetting.TURBO_LIMIT.int == 400) { "Legacy turbo cap was lost by section matching" }
-    // Retired keys preserve data and active filtering without hiding an override.
+    // CodexAstraLocal: Retired keys preserve data and active filtering without hiding an override.
     val migrationDirectory = File(folder, "retired-controls").apply { mkdirs() }
     DirectoryInitialization.userDirectory = migrationDirectory.path
     val migrationGlobal = File(migrationDirectory, "config/config.ini").apply {
@@ -374,7 +374,7 @@ fun main(args: Array<String>) {
 }
 ''',
     }
-    # Substitute Android widgets, dialogs and lifecycle only; controller/model are real.
+    # CodexAstraLocal: Substitute Android widgets, dialogs and lifecycle only; controller/model are real.
     stubs.update(panel_stubs())
     for name, contents in stubs.items():
         path = output / name

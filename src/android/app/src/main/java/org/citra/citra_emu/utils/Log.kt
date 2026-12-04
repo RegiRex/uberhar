@@ -5,11 +5,11 @@
 package org.citra.citra_emu.utils
 
 object Log {
-    // Export selection is explicit; remove the never-updated old/current flag.
+    // AstraEH: Export selection is explicit; remove the never-updated old/current flag.
     // Flush on an IO worker before reading the current log, including shutdown totals.
     external fun flush(): Boolean
 
-    // Check the sole text writer without doing file IO.
+    // AstraEH: Check the sole text writer without doing file IO.
     external fun fileHealthy(): Boolean
 
     external fun debug(message: String)

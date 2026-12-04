@@ -159,7 +159,7 @@ void GPU::Execute(const Service::GSP::Command& command) {
         const auto process = impl->system.Kernel().GetCurrentProcess();
         impl->memory.CopyBlock(*process, command.dma_request.dest_address,
                                command.dma_request.source_address, command.dma_request.size);
-        // TEST-ONLY LOG: Record executed guest DMA separately
+        // CodexAstraLocal TEST-ONLY LOG: Record executed guest DMA separately
         // from GPU upload/DRAM traffic; remove after transfer-work attribution.
         if (impl->pica.frame_census && impl->pica.frame_census->Enabled()) {
             FrameWorkloadCensus::Transfer transfer{};
@@ -342,7 +342,7 @@ void GPU::WriteReg(VAddr addr, u32 data) {
 
         ASSERT(addr % sizeof(u32) == 0);
         ASSERT(index < Pica::PicaCore::Regs::NUM_REGS);
-        // GSP direct/masked MMIO writes bypass the PICA parser.
+        // CodexAstraLocal: GSP direct/masked MMIO writes bypass the PICA parser.
         // Invalidate pure fragment preparation here too, before any trigger can draw.
         const u32 old = impl->pica.regs.reg_array[index];
         impl->pica.regs.reg_array[index] = data;
@@ -442,7 +442,7 @@ void GPU::MemoryFill(u32 index, u32 intr_index) {
     if (!impl->rasterizer->AccelerateFill(config)) {
         impl->sw_blitter->MemoryFill(config);
     }
-    // TEST-ONLY LOG: Fill bytes describe the guest range, not
+    // CodexAstraLocal TEST-ONLY LOG: Fill bytes describe the guest range, not
     // physical memory bandwidth or driver traffic. No extra guest reads.
     // Remove this hook with the census after workload attribution is qualified.
     if (impl->pica.frame_census && impl->pica.frame_census->Enabled()) {
@@ -492,7 +492,7 @@ void GPU::MemoryTransfer() {
     }
 
     u64 delay{};
-    bool transfer_executed = true; // Census counts actual executed operations.
+    bool transfer_executed = true; // CodexAstraLocal: Census counts actual executed operations.
     // Perform memory transfer
     if (config.is_texture_copy) {
         if (!impl->rasterizer->AccelerateTextureCopy(config)) {
@@ -515,7 +515,7 @@ void GPU::MemoryTransfer() {
             config.input_width * config.input_height * BytesPerPixel(config.input_format));
     }
 
-    // TEST-ONLY LOG: Capture exact display-transfer lineage and
+    // CodexAstraLocal TEST-ONLY LOG: Capture exact display-transfer lineage and
     // scaling at execution, including software fallback, without a second operation.
     // Remove this hook with the census after workload attribution is qualified.
     if (transfer_executed && impl->pica.frame_census && impl->pica.frame_census->Enabled()) {

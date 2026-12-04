@@ -14,7 +14,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// Fault tests use production storage/identity policy, without Android services.
+// AstraEH: Fault tests use production storage/identity policy, without Android services.
 class AndroidCrashReportStoreTest {
     private fun withRoot(test: (File) -> Unit) {
         val root = Files.createTempDirectory("uberhar-android-crash").toFile()

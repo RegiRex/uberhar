@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version. Refer to license.txt.
-// Execute real census/report/admission bodies with synthetic
+// CodexAstraLocal: Execute real census/report/admission bodies with synthetic
 // registers and recording resource/log endpoints; this is not GPU execution.
 #include <algorithm>
 #include <chrono>
@@ -18,9 +18,9 @@
 #include "common/vector_math.h"
 #include "video_core/renderer_vulkan/uberhar_compute_rect.h"
 #include "video_core/renderer_vulkan/uberhar_compute_census.h"
-#include "video_core/renderer_vulkan/uberhar_pass_counters.h" // Actual dispatch-kind identity.
-#include "video_core/uberhar_cpu_clip_reject.h" // Real default-OFF adjacent Draw policy.
-#include "video_core/uberhar_frame_workload_census.h" // Actual route enum at the new recording endpoint.
+#include "video_core/renderer_vulkan/uberhar_pass_counters.h" // CodexAstraUlt-2: Actual dispatch-kind identity.
+#include "video_core/uberhar_cpu_clip_reject.h" // CodexAstraLocal: Real default-OFF adjacent Draw policy.
+#include "video_core/uberhar_frame_workload_census.h" // CodexAstraLocal: Actual route enum at the new recording endpoint.
 #include "policy.inc"
 #include "video_core/pica/output_vertex.h"
 #include "video_core/shader_recovery_error.h"
@@ -28,7 +28,7 @@
 struct LogEntry { Common::Log::Delivery delivery; std::string text; };
 std::vector<LogEntry> logs;
 int throw_after = -1;
-// A throwing output endpoint verifies that optional reporting
+// CodexAstraLocal: A throwing output endpoint verifies that optional reporting
 // cannot replay consumed counters or escape back into rendering.
 template<class... A> void Log(Common::Log::Delivery delivery, fmt::format_string<A...> f, A&&... a) {
     if (throw_after == 0) throw std::bad_alloc{};
@@ -46,7 +46,7 @@ void Check(bool yes, const char* reason) {
     if (!yes) throw std::runtime_error(reason);
 }
 #undef ASSERT
-// Source-extracted no-target retention assertions must fail the
+// CodexAstraLocal: Source-extracted no-target retention assertions must fail the
 // fixture visibly; they do not invoke the emulator's process-level abort path.
 #define ASSERT(condition) Check(condition, "source retention size assertion")
 using Fields = std::map<std::string, std::string>;
@@ -62,13 +62,13 @@ Fields Parse(const std::string& s) {
 }
 u64 Number(const Fields& f, const char* key) { return std::stoull(f.at(key)); }
 
-// Only resource handles and renderer commands are modeled;
+// CodexAstraLocal: Only resource handles and renderer commands are modeled;
 // state masks, rectangle geometry, observation, and reporting remain production.
 namespace vk {
 enum class Format { eR8G8B8A8Unorm, Other };
 class SystemError : public std::system_error { using std::system_error::system_error; };
 }
-// Distinct resolved depth formats exercise the production predicate.
+// CodexAstraLocal: Distinct resolved depth formats exercise the production predicate.
 namespace VideoCore { enum class PixelFormat { RGBA8, Other, D24, D24S8 }; }
 namespace Vulkan {
 enum class SurfaceType { Color, Depth };
@@ -78,13 +78,13 @@ struct Surface {
     int image{7}; int Image() const { return image; }
 };
 struct Framebuffer {
-    // A null handle exercises the real early Draw exit without
+    // CodexAstraLocal: A null handle exercises the real early Draw exit without
     // constructing a Vulkan framebuffer or changing its census denominator.
     bool handle{true};
     bool Handle() const { return handle; }
     unsigned color_id{1}, color_level{};
     VideoCore::PixelFormat format{VideoCore::PixelFormat::RGBA8};
-    // Depth changes independently from the color attachment.
+    // CodexAstraLocal: Depth changes independently from the color attachment.
     VideoCore::PixelFormat depth_format{VideoCore::PixelFormat::D24};
     VideoCore::PixelFormat Format(SurfaceType type) const {
         return type == SurfaceType::Depth ? depth_format : format;
@@ -113,14 +113,14 @@ public:
 };
 #include "report.inc"
 struct Fixture {
-    // Exercise only supported modes and their shared rectangle owner.
+    // CodexAstraLocal: Exercise only supported modes and their shared rectangle owner.
     explicit Fixture(Settings::UberharTestMode mode = Settings::UberharTestMode::Automatic) { owned.mode = mode; }
     ComputeRectRenderer owned;
     ComputeRectRenderer* compute_rect{&owned};
     bool accelerate{};
     Pica::RegsInternal regs{};
     std::vector<HardwareVertex> vertex_batch;
-    // The census consumes packet metadata without waiting for
+    // CodexAstraLocal: The census consumes packet metadata without waiting for
     // hardware output. This endpoint counts accidental payload reads; separate
     // retention/queue gates cover the real 88B transport and asynchronous work.
     struct Packet {
@@ -141,19 +141,19 @@ struct Fixture {
     static void WriteDeferredTriangles() {}
 #include "deferred_preflight.inc"
     Framebuffer target;
-    // Record the framebuffer boundary calls and the terminal
+    // CodexAstraLocal: Record the framebuffer boundary calls and the terminal
     // graphics sentinel. State masks and the entire pre-graphics Draw are real.
     struct FramebufferHelper {
         Vulkan::Framebuffer* target{};
         unsigned* cancellations{};
-        // Observe the actual extracted call after format resolution.
+        // CodexAstraLocal: Observe the actual extracted call after format resolution.
         unsigned* depth_updates{};
         bool* depth_writes{};
         struct View { s32 x{}, y{}, width{64}, height{32}; };
         struct Rect { s32 left{}, bottom{}, right{64}, top{32}; };
         Vulkan::Framebuffer* Framebuffer() const { return target; }
         void CancelInvalidation() const { ++*cancellations; }
-        // The extracted Draw configures resolved depth write ownership.
+        // CodexAstraLocal: The extracted Draw configures resolved depth write ownership.
         void SetDepthWriteEnabled(bool writes) const {
             ++*depth_updates;
             *depth_writes = writes;
@@ -165,7 +165,7 @@ struct Fixture {
         Surface surface;
         Vulkan::Framebuffer* target{};
         unsigned cancellations{};
-        // Record only resolved permission updates, not simulated GPU writes.
+        // CodexAstraLocal: Record only resolved permission updates, not simulated GPU writes.
         unsigned depth_updates{};
         bool depth_writes{true};
         Surface& GetSurface(unsigned) { return surface; }
@@ -175,10 +175,10 @@ struct Fixture {
     } res_cache;
     struct {
         struct { struct { VideoCore::PixelFormat color{}, depth{}; } attachments;
-                 // Effective write bits feed the real predicate below.
+                 // CodexAstraLocal: Effective write bits feed the real predicate below.
                  struct { bool stencil_test_enable{}, depth_test_enable{}, depth_write_enable{}; }
                      depth_stencil;
-                 // Keep the new actual Draw guard's typed topology
+                 // CodexAstraLocal: Keep the new actual Draw guard's typed topology
                  // input; this census fixture leaves independent clipping OFF.
                  struct { struct {
                      Pica::PipelineRegs::TriangleTopology value{Pica::PipelineRegs::TriangleTopology::List};
@@ -186,10 +186,10 @@ struct Fixture {
                  } topology; } rasterization; } state;
         struct { u8 stencil_write_mask{}; } dynamic_info;
         bool GetFinalColorWriteMask(int) const { return true; }
-        // Extract the production format-aware depth/stencil proof.
+        // CodexAstraLocal: Extract the production format-aware depth/stencil proof.
 #include "depth_predicate.inc"
     } pipeline_info;
-    // Preserve the entire production prefix and real clipping
+    // CodexAstraLocal: Preserve the entire production prefix and real clipping
     // helper, with a conservative unproven VS and default-OFF independent lane.
     // The dedicated clip fixture qualifies ON; census denominators stay original.
     struct { bool UsesTrivialVertexPipeline() const { return false; } } pipeline_cache;
@@ -200,7 +200,7 @@ struct Fixture {
     int instance{};
     unsigned graphics_fallthrough{}, sync_calls{}, nonempty_calls{};
     void SyncDrawState() { ++sync_calls; }
-    // This rectangle fixture leaves the independent eye
+    // CodexAstraLocal: This rectangle fixture leaves the independent eye
     // experiment OFF. Keep its actual Draw calls visible, with invocation
     // counts, rather than deleting the new prefix before extracting admission.
     bool early_right_eye{}, early_eye_hazard{};
@@ -208,7 +208,7 @@ struct Fixture {
     void ObserveEyeTextureReads() { ++eye_texture_checks; }
     bool TryOmitUnusedEye(bool, u32) { ++eye_decision_checks; return false; }
     void ObserveOmittedEyeRead(u64, u64) { ++eye_read_checks; }
-    // Record the new successful-compute enqueue notification;
+    // CodexAstraLocal: Record the new successful-compute enqueue notification;
     // the separate frame census gate owns descriptor/histogram conservation.
     unsigned workload_draws{};
     u32 workload_vertices{};
@@ -221,7 +221,7 @@ struct Fixture {
         workload_indexed = indexed;
         workload_route = route;
     }
-    // Preserve the real reason argument without inventing a GPU
+    // CodexAstraUlt-2: Preserve the real reason argument without inventing a GPU
     // command; this adapter still counts the unchanged explicit boundary once.
     struct {
         unsigned ended{};
@@ -249,7 +249,7 @@ struct Fixture {
 };
 } // namespace Vulkan
 
-// Build every exact joint reason mask independently from
+// CodexAstraLocal: Build every exact joint reason mask independently from
 // production bit positions, retaining the inherited complete geometry path.
 Pica::RegsInternal Registers(u32 mask) {
     using FB = Pica::FramebufferRegs; using R = Pica::RasterizerRegs;
@@ -282,7 +282,7 @@ std::vector<Vulkan::HardwareVertex> Vertices(std::size_t count) {
     v.resize(count); return v;
 }
 
-// Independent exact population sums cover every joint mask,
+// CodexAstraLocal: Independent exact population sums cover every joint mask,
 // deterministic truncation, consume/reset, invalid masks and saturation.
 void TestBins() {
     using C = Vulkan::ComputeStateCensus;
@@ -320,7 +320,7 @@ void TestBins() {
 
 void TestAdmission() {
     using namespace Vulkan;
-    // The full extracted admission block must preserve all
+    // CodexAstraLocal: The full extracted admission block must preserve all
     // route counters and count six only from the actual submitted batch length.
     for (u32 mask = 0; mask < 2048; ++mask) for (auto count : {0U, 3U, 6U, 12U}) {
         Fixture f; f.regs = Registers(mask); f.vertex_batch = Vertices(count);
@@ -344,7 +344,7 @@ void TestAdmission() {
         Check(drawn == !failure && f.owned.compute_draws == !failure && f.owned.native_draws == bool(failure), "format and geometry gates unchanged");
         Check(f.owned.considered == 1 && f.owned.state_census.Consume({0x180,0x1a2}).admitted_draws == 1, "mask zero does not claim geometry or format");
         Check(f.renderpass_cache.ended == !failure && f.owned.begins == !failure && f.owned.ends == !failure, "compute command boundaries unchanged");
-        // Count only admitted queued work, and preserve the
+        // CodexAstraUlt-2: Count only admitted queued work, and preserve the
         // existing boundary's actual cause independently of sampled GPU timing.
         Check(f.renderpass_cache.rectangle_dispatches == !failure,
               "compute dispatch accounting follows successful enqueue");
@@ -364,7 +364,7 @@ void TestAdmission() {
     }
 }
 
-// A full raw-mask matrix independently predicts the permanent
+// CodexAstraLocal: A full raw-mask matrix independently predicts the permanent
 // state subset from the synthetic register setup. Ordinary complete vertices
 // remain the reference for each deferred population; no payload wait is needed.
 void TestDeferredAdmission() {
@@ -392,7 +392,7 @@ void TestDeferredAdmission() {
               seen.total.other == reference.total.other && f.owned.raw_unsupported == 1,
               "deferred census preserves exact raw mask");
     }
-    // The preflight also rejects routes that need live output
+    // CodexAstraLocal: The preflight also rejects routes that need live output
     // or cannot safely delay the upload. These capabilities are recording inputs.
     for (unsigned failure = 1; failure < 7; ++failure) {
         Fixture f; f.regs = Registers(4);
@@ -414,7 +414,7 @@ void TestDeferredAdmission() {
         Check(f.packet.reads == no_target && f.vertex_batch.size() == (no_target ? 6U : 0U),
               "only no-target retention reads deferred payload before graphics");
     }
-    // Retain an actual report-level mixed ordinary/deferred
+    // CodexAstraLocal: Retain an actual report-level mixed ordinary/deferred
     // interval so raw/effective conservation is checked beyond helper snapshots.
     Fixture f; f.regs = Registers(4); f.vertex_batch = Vertices(3); f.Route();
     f.vertex_batch.clear(); f.packet.hardware = Vertices(6); f.deferred = &f.packet; f.Route();
@@ -426,7 +426,7 @@ void TestDeferredAdmission() {
           "ordinary and deferred reports conserve one mixed interval");
 }
 
-// Exercise actual final/interval output including silent partial
+// CodexAstraLocal: Exercise actual final/interval output including silent partial
 // delivery and throwing output; window identity never implies a scene label.
 void TestReports() {
     using namespace Vulkan; using namespace std::chrono;
@@ -446,7 +446,7 @@ void TestReports() {
     r.ReportCensus(steady_clock::time_point{} + seconds{60});
     auto second = Parse(logs[0].text);
     Check(Number(second,"considered") == 3 && Number(second,"considered_total") == 39 && Number(second,"state_six_scissor_cull") == 2 && second.at("conservation") == "true", "interval reset and complete candidate families");
-    // Losing a summary or a detail row cannot repeat its bank;
+    // CodexAstraLocal: Losing a summary or a detail row cannot repeat its bank;
     // accumulated lifetime marginals survive either controlled output failure.
     logs.clear(); note(4,6); throw_after = 0; r.ReportCensus(steady_clock::time_point{} + seconds{90}); throw_after = -1;
     Check(logs.empty() && r.census_log_failures == 1, "throwing summary isolated");
@@ -468,7 +468,7 @@ void TestReports() {
     Check(Parse(logs[0].text).at("clock_valid") == "false", "backward diagnostic interval is explicit");
 }
 
-// The same raw1026 bucket can contain an exact replacement,
+// CodexAstraLocal: The same raw1026 bucket can contain an exact replacement,
 // a genuine blend, and a state-admitted draw later rejected by format/geometry.
 // Count the unchanged diagnostic distribution independently of actual routing.
 void TestEffectiveAdmission() {
@@ -524,7 +524,7 @@ void TestEffectiveAdmission() {
               Number(routes,"unsupported_state") == (failure == 0) && summary.at("conservation") == "true",
               "final effective route totals are not raw blockers");
     }
-    // Saturation, regressed totals and impossible effective
+    // CodexAstraLocal: Saturation, regressed totals and impossible effective
     // populations invalidate diagnostics instead of printing wrapped admission.
     for (unsigned failure = 0; failure < 4; ++failure) {
         ComputeRectRenderer r;
@@ -540,7 +540,7 @@ void TestEffectiveAdmission() {
     }
 }
 
-// Preserve ordinary fallback and no-target batch ownership for every supported graphics preset.
+// CodexAstraLocal: Preserve ordinary fallback and no-target batch ownership for every supported graphics preset.
 void TestSupportedFallback() {
     using namespace Vulkan;
     using M = Settings::UberharTestMode;
@@ -562,7 +562,7 @@ void TestSupportedFallback() {
     }
 }
 
-// Actual Draw must refresh its attachment before proving no
+// CodexAstraLocal: Actual Draw must refresh its attachment before proving no
 // writes. Test both format transition directions, stencil masks and no-target exit.
 void TestResolvedDepthWrites() {
     using F = VideoCore::PixelFormat;

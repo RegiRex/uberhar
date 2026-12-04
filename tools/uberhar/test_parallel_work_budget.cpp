@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Exercise the production admission/controller and real joined
+// CodexAstraLocal: Exercise the production admission/controller and real joined
 // pools. Synthetic time describes policy decisions only, never performance.
 #include <atomic>
 #include <barrier>
@@ -18,12 +18,12 @@ static void Need(bool value, const char* reason) {
     if (!value) throw std::runtime_error(reason);
 }
 
-// Saturated helpers cannot block a normal owner or a reserved
+// CodexAstraLocal: Saturated helpers cannot block a normal owner or a reserved
 // coordinator. A nested callback cannot claim another token or wake borrowers.
 static void ProgressAndNesting() {
     AuxiliaryBudget single{1};
     Need(!single.ReserveProgress() && !single.TryAcquire(), "single CPU capacity");
-    AuxiliaryBudget budget{3, true}; // Explicit execution-census qualification.
+    AuxiliaryBudget budget{3, true}; // CodexAstraLocal: Explicit execution-census qualification.
     {
         auto lane = budget.ReserveProgress();
         Need(bool(lane) && budget.Active() == 0 && budget.HelperCapacity() == 1,
@@ -35,7 +35,7 @@ static void ProgressAndNesting() {
             acquired.release(); release.acquire();
         }};
         acquired.acquire();
-        // Always release/join the controlled holder, including
+        // CodexAstraLocal: Always release/join the controlled holder, including
         // intentional-defect assertions, so a deadlock is never credited.
         struct Guard {
             std::binary_semaphore& release; std::thread& holder;
@@ -72,7 +72,7 @@ static void ProgressAndNesting() {
              "coordinator token leaked on failure");
     }
     Need(budget.Active() == 0 && budget.HelperCapacity() == 2, "lane/permit lifetime");
-    // More than one independent coordinator is legal only if
+    // CodexAstraLocal: More than one independent coordinator is legal only if
     // every lane fits. Each retains its own counted capacity until destruction.
     auto first = budget.ReserveProgress();
     auto second = budget.ReserveProgress();
@@ -80,11 +80,11 @@ static void ProgressAndNesting() {
          "multiple coordinator capacity");
 }
 
-// Concurrent pools share one hard limit, while their owners
+// CodexAstraLocal: Concurrent pools share one hard limit, while their owners
 // remain independent. Check exact output and each helper's live token; short
 // sleeps widen this correctness overlap and are not benchmark observations.
 static void ConcurrentPools() {
-    AuxiliaryBudget budget{4, true}; // Census does not replace admission.
+    AuxiliaryBudget budget{4, true}; // CodexAstraLocal: Census does not replace admission.
     const auto capacity = budget.GetStatistics().capacity;
     std::barrier start{4};
     std::atomic<unsigned> active{}, peak{}, helpers{}, errors{};
@@ -120,7 +120,7 @@ static void ConcurrentPools() {
          "executing-helper peak snapshot");
 }
 
-// Feed stable same-work windows, not elapsed sleeps or clock
+// CodexAstraLocal: Feed stable same-work windows, not elapsed sleeps or clock
 // guesses. These values force accept/rollback independently of host scheduling.
 static void Adaptation() {
     using Sample = AdaptiveWorkWindow::Sample;
@@ -130,7 +130,7 @@ static void Adaptation() {
     };
     AdaptiveWorkWindow cadence{3};
     for (unsigned i=0;i<1024;++i) Need(!cadence.SelectSample(1,64), "tiny job sampled");
-    // Alternating task shapes must avoid adaptive clocks while
+    // CodexAstraLocal: Alternating task shapes must avoid adaptive clocks while
     // retaining the full worker allowance; stable work still reaches trials.
     for (unsigned i=0;i<128;++i) {
         cadence.Prepare(i%2 ? 1024 : 2048,16);
@@ -188,7 +188,7 @@ static void Adaptation() {
     const auto counters=policy.GetStatistics();
     Need(counters.samples && counters.trials==3 && counters.accepted==2 && counters.reverted==1,
          "adaptive outcome reporting");
-    // Controller arithmetic must not disturb the caller's
+    // CodexAstraLocal: Controller arithmetic must not disturb the caller's
     // guest rounding/sticky status even while accepting or reversing a trial.
     const auto fp=ParallelFloatEnvironment::Capture();
     std::feclearexcept(FE_ALL_EXCEPT); std::feraiseexcept(FE_DIVBYZERO);
@@ -198,7 +198,7 @@ static void Adaptation() {
     before.Apply(); const auto expected=ParallelFloatEnvironment::Flags(); fp.Apply();
     Need(flags==expected, "adaptive arithmetic altered FP status");
 
-    // An unfinished trial cannot leave a reduced cap alive
+    // CodexAstraLocal: An unfinished trial cannot leave a reduced cap alive
     // indefinitely, and repeated refusals stop sampling while work stays static.
     AdaptiveWorkWindow stale{3}; window(stale,base);
     Need(stale.Desired()==2, "stale trial fixture did not start");
@@ -227,7 +227,7 @@ static void Adaptation() {
          settled.Desired()==2, "ordinary 1/64 trial expired before its eighth sample");
 }
 
-// Interleaved exact-shape/program cohorts must learn separately;
+// CodexAstraLocal: Interleaved exact-shape/program cohorts must learn separately;
 // identical sizes never authorize cross-program reuse. These are deterministic
 // controller costs, not claims about host/device performance.
 static void CohortsAndBypass() {
@@ -261,7 +261,7 @@ static void CohortsAndBypass() {
     policy.Prepare(1024, 16, false, a);
     Need(policy.Desired() == 1 && policy.GetStatistics().capacity_resets == 1,
          "changed capacity retained earlier limit");
-    // Unique keys evict within fixed storage and preserve
+    // CodexAstraLocal: Unique keys evict within fixed storage and preserve
     // cumulative evidence; returning to an evicted shape starts statically.
     for (unsigned i = 0; i < 100; ++i) policy.Prepare(1024, 16, false, {i + 100U, 7, 1});
     Need(policy.GetStatistics().cohort_evictions != 0 &&
@@ -290,7 +290,7 @@ static void CohortsAndBypass() {
          off.CreatedWorkers() != 0, "adaptive OFF retained bookkeeping or removed pool");
 }
 
-// Removing diagnostic atomics must leave real admission,
+// CodexAstraLocal: Removing diagnostic atomics must leave real admission,
 // nesting and reserved capacity intact; absent active/peak counts are labeled.
 static void WithoutCensus() {
     AuxiliaryBudget budget{2};

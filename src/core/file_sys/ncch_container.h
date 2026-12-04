@@ -355,7 +355,7 @@ public:
         return file->GetType().HasCompressedType();
     }
 
-    // Preserve PR2648 initialization on failed/partial input.
+    // CodexAstraLocal: Preserve PR2648 initialization on failed/partial input.
     NCCH_Header ncch_header{};
     ExeFs_Header exefs_header;
     ExHeader_Header exheader_header;
@@ -372,7 +372,7 @@ private:
     bool is_loaded = false;
     bool is_compressed = false;
 
-    // Plus separates primary metadata and secondary executable/RomFS keys.
+    // CodexAstraLocal: Plus separates primary metadata and secondary executable/RomFS keys.
     bool is_encrypted = false;
     // for decrypting exheader, exefs header and icon/banner section
     std::array<u8, 16> primary_key{};

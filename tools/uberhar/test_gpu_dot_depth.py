@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Production JIT/GLSL dot rounding and mixed-route D24 coverage.
+"""CodexAstraLocal: Production JIT/GLSL dot rounding and mixed-route D24 coverage.
 
 The required host phase compiles real x64 JIT/interpreter/generator sources.
 --render-only uses the emitted files with Mesa; --require-spirv also validates
@@ -21,7 +21,7 @@ import struct
 import subprocess
 
 
-# Frozen against the published 0.1.25 generator sources.
+# CodexAstraLocal: Frozen against the published 0.1.25 generator sources.
 # Precise=false must preserve source identity for Custom and retained captures.
 LEGACY_SHA256 = {
     'depth-legacy.vert': '5def2638a953941f883fc6cbaba1cd7080e64f5b7a8e5579c575cd1c49ea69d2',
@@ -38,7 +38,7 @@ LEGACY_SHA256 = {
 
 
 def verify_cases(directory):
-    # Missing/empty cases or weakened control lists must fail,
+    # CodexAstraLocal: Missing/empty cases or weakened control lists must fail,
     # including when the render gate reuses files produced by the host phase.
     cases = json.loads((directory / 'cases.json').read_text())
     names = ['depth'] + [f'{operation}-{policy}' for operation in ('dp4', 'dph', 'dphi', 'dp3')
@@ -61,7 +61,7 @@ def verify_cases(directory):
     return cases
 
 
-# Build real x64 engines and generator sources, then
+# CodexAstraLocal: Build real x64 engines and generator sources, then
 # require the complete frozen corpus before any render-only reuse.
 def compile_cases(directory):
     if platform.machine().lower() not in ('x86_64', 'amd64'):
@@ -70,7 +70,7 @@ def compile_cases(directory):
     stubs = directory / 'stubs'
     (stubs / 'common').mkdir(parents=True, exist_ok=True)
     (stubs / 'common/settings.h').write_text(
-        '// Unused settings dependency of shader_gen.cpp.\n#pragma once\n')
+        '// CodexAstraLocal: Unused settings dependency of shader_gen.cpp.\n#pragma once\n')
     subprocess.run([os.environ.get('CXX', 'c++'), '-std=c++20', '-O2',
                     '-DMICROPROFILE_ENABLED=0', '-DFMT_HEADER_ONLY', '-DXXH_INLINE_ALL',
                     f'-I{stubs}', '-Isrc', '-Iexternals/fmt/include', '-Iexternals/boost',
@@ -90,7 +90,7 @@ def compile_cases(directory):
 
 
 class Host:
-    # Vulkan-compatible depth range, queried real 24-bit depth,
+    # CodexAstraLocal: Vulkan-compatible depth range, queried real 24-bit depth,
     # and explicit current GL write masks prevent false-positive coverage tests.
     def __init__(self, directory):
         import moderngl
@@ -121,7 +121,7 @@ class Host:
         self.ubo = self.ctx.buffer(reserve=1616)
         self.ubo.bind_to_uniform_block(0)
         self.fragment = '''#version 430
-// Exact finite Z-buffering depth expression, constant color.
+// CodexAstraLocal: Exact finite Z-buffering depth expression, constant color.
 layout(location=0) out vec4 out_color;
 void main() {
     float z_over_w = -gl_FragCoord.z;
@@ -134,7 +134,7 @@ void main() {
         assert self.gl.glGetError() == 0
 
     def vertex_array(self, program, data, gpu):
-        # Keep raw fetched vectors, including NaNs/signed zero;
+        # CodexAstraLocal: Keep raw fetched vectors, including NaNs/signed zero;
         # no CPU-decoded replacement input defines the GPU arithmetic oracle.
         buffer = self.ctx.buffer(data)
         if not gpu:
@@ -158,7 +158,7 @@ void main() {
         return result
 
     def coverage(self, first, second):
-        # Every case checks depth-only color remains blank,
+        # CodexAstraLocal: Every case checks depth-only color remains blank,
         # then counts the second draw, with no epsilon or discarded geometry.
         self.fbo.use()
         self.fbo.color_mask = (True,) * 4
@@ -184,7 +184,7 @@ void main() {
 
 
 def compare_bits(actual, expected, label, *, classification_only_nan=True):
-    # NaN payload/sign are not a GLSL guarantee. Finite values,
+    # CodexAstraLocal: NaN payload/sign are not a GLSL guarantee. Finite values,
     # infinity signs and signed-zero bits must match the selected reference.
     assert len(actual) == len(expected)
     for lane, (a, b) in enumerate(zip(struct.iter_unpack('<I', actual),
@@ -199,7 +199,7 @@ def compare_bits(actual, expected, label, *, classification_only_nan=True):
 
 
 def fixed_geometry(directory, route, index):
-    # 32 complete list triangles reach the ready route's 96
+    # CodexAstraLocal: 32 complete list triangles reach the ready route's 96
     # vertex minimum. This does not simulate the renderer's other admission gates.
     raw = bytearray()
     row = (directory / 'depth-inputs.bin').read_bytes()[index * 64:index * 64 + 64]
@@ -213,7 +213,7 @@ def fixed_geometry(directory, route, index):
     return bytes(raw)
 
 
-# Require both fixed failure directions and all seven
+# CodexAstraLocal: Require both fixed failure directions and all seven
 # coverage controls so missing witnesses cannot turn into a passing gate.
 def check_outcomes(outcomes, index):
     assert index in (23, 30)
@@ -224,7 +224,7 @@ def check_outcomes(outcomes, index):
         assert outcome['visible'] == expected, (index, pair, outcome, expected)
 
 
-# Test exact numerical controls and real D24 coverage
+# CodexAstraLocal: Test exact numerical controls and real D24 coverage
 # independently; shader validation alone does not execute either draw.
 def render(directory, require_spirv):
     host = Host(directory)
@@ -270,7 +270,7 @@ def render(directory, require_spirv):
         for vao, buffer in arrays.values():
             vao.release()
             buffer.release()
-    report = {'author': 'Uberhar', 'renderer': host.ctx.info['GL_RENDERER'],
+    report = {'author': 'CodexAstraLocal', 'renderer': host.ctx.info['GL_RENDERER'],
               'depth_bits': 24, 'vertices_per_draw': 96, 'numerical': numerical,
               'coverage': coverage, 'scope': 'Host synthetic x64 JIT/Mesa; no Adreno/title proof'}
     if require_spirv:
@@ -280,7 +280,7 @@ def render(directory, require_spirv):
           f' on {host.ctx.info["GL_RENDERER"]}')
 
 
-# Required SPIR-V tools may come from PATH or the known
+# CodexAstraLocal: Required SPIR-V tools may come from PATH or the known
 # local build, but their absence must fail rather than skip validation.
 def tool(name, local):
     found = shutil.which(name)
@@ -292,7 +292,7 @@ def tool(name, local):
 
 
 def spirv_gate(host, cases, pairs):
-    # Match production SpvOptions: optimizeSize always enabled,
+    # CodexAstraLocal: Match production SpvOptions: optimizeSize always enabled,
     # disableOptimizer either true or false. Validate Vulkan 1.1/SPIR-V1.3 too.
     compiler = tool('glslangValidator', 'build/uberhar-validators/glslang/StandAlone/glslang')
     validator = tool('spirv-val', 'build/uberhar-validators/spirv-tools/tools/spirv-val')
@@ -306,7 +306,7 @@ def spirv_gate(host, cases, pairs):
         shaders += [('native', 'vert'), ('depth', 'frag')]
         for name, stage in shaders:
             for environment in ('vulkan', 'opengl'):
-                # All variants validate as Vulkan; the fixed
+                # CodexAstraLocal: All variants validate as Vulkan; the fixed
                 # coverage witness also executes actual host OpenGL SPIR-V.
                 if environment == 'opengl' and name not in ('depth-legacy', 'depth-precise', 'native', 'depth'):
                     continue
@@ -332,7 +332,7 @@ def spirv_gate(host, cases, pairs):
                                 'validated': True, 'no_contraction_adds': len(adds & decorated),
                                 'sha256': hashlib.sha256(output.read_bytes()).hexdigest(), 'command': command})
     assert len(modules) == 48
-    # Import/specialize/link the binary itself, not regenerated
+    # CodexAstraLocal: Import/specialize/link the binary itself, not regenerated
     # GLSL. Vulkan validation above is deliberately not called Vulkan execution.
     gl = host.gl
     U, I, P, B = ctypes.c_uint, ctypes.c_int, ctypes.c_void_p, ctypes.c_ubyte

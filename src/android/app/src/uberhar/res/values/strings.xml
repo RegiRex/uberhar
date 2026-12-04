@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Beta milestone branding; preserve the existing package and data-folder guidance. -->
+    <!-- AstraEH: Beta milestone branding; preserve the existing package and data-folder guidance. -->
     <string name="app_name" translatable="false">Uberhar Beta</string>
     <string name="select_citra_user_folder">Select the Uberhar data folder</string>
     <string name="select_citra_user_folder_description">Choose an empty folder for a fresh start, or an existing Azahar or Uberhar data folder to keep using its saves and installed titles.</string>

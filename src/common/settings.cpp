@@ -81,7 +81,7 @@ static bool configuring_global = true;
 bool is_temporary_frame_limit;
 double temporary_frame_limit;
 
-// Conservatively require the global stereo mode OFF, which
+// CodexAstraLocal: Conservatively require the global stereo mode OFF, which
 // guarantees both Android presentation windows remain mono even if their display
 // selection changes. A requested right eye or any real slider depth bypasses it.
 float GetEffectiveGuest3DSlider() {
@@ -104,29 +104,29 @@ void LogSettings() {
     log_setting("Controller_UseArticController", values.use_artic_base_controller.GetValue());
     log_setting("Renderer_UseGLES", values.use_gles.GetValue());
     log_setting("Renderer_GraphicsAPI", GetGraphicsAPIName(values.graphics_api.GetValue()));
-    // Record the requested CPU budget separately from the
+    // CodexAstraLocal: Record the requested CPU budget separately from the
     // renderer's startup report of the process-allowed effective participants.
     log_setting("Renderer_SoftwareWorkers", values.software_renderer_workers.GetValue());
-    // Requested census state is retained with normal settings diagnostics.
+    // CodexAstraLocal: Requested census state is retained with normal settings diagnostics.
     log_setting("Renderer_CPUExecutionCensus", values.uberhar_cpu_execution_census.GetValue());
     log_setting("Renderer_AsyncShaders", values.async_shader_compilation.GetValue());
-    // Include experimental mode in logs so device reports can be compared.
-    // Log line: Capture the master experiment switch.
+    // AstraEH: Include experimental mode in logs so device reports can be compared.
+    // AstraEH Log Line: Capture the master experiment switch.
     log_setting("Uberhar_HybridTEV", values.uberhar_hybrid_tev.GetValue());
-    // Log line: Identify forced comparison sessions.
+    // AstraEH Log Line: Identify forced comparison sessions.
     log_setting("Uberhar_ForceTEV", values.uberhar_force_tev.GetValue());
-    // Log line: Capture the independent bridge switch in each session.
+    // AstraEH Log Line: Capture the independent bridge switch in each session.
     log_setting("Uberhar_CPUVertexBridge", values.uberhar_cpu_vertex_bridge.GetValue());
-    // Record the saved CPU-placement switch; PICA separately
+    // CodexAstraLocal: Record the saved CPU-placement switch; PICA separately
     // freezes whether Combo activates it for this renderer instance.
     log_setting("Uberhar_CPUVertexOnly", values.uberhar_cpu_vertex_only.GetValue());
-    // Identify selected controls once; actual route counters qualify execution.
+    // CodexAstraLocal: Identify selected controls once; actual route counters qualify execution.
     log_setting("UBERHAR_NATIVE_FULL_FRAGMENTS", values.uberhar_native_full_fragments.GetValue());
-    // Record the chosen driver experiment once per effective settings snapshot.
+    // CodexAstraLocal: Record the chosen driver experiment once per effective settings snapshot.
     log_setting("Renderer_TurnipPassEndFlush", values.turnip_pass_end_flush.GetValue());
-    // Identify the real generic optimizer comparison in performance logs.
+    // CodexAstraLocal: Identify the real generic optimizer comparison in performance logs.
     log_setting("UBERHAR_OPTIMIZE_GENERIC_SHADERS", values.uberhar_optimize_generic_shaders.GetValue());
-    // Keep effective launch controls in the ordinary settings record.
+    // CodexAstraLocal: Keep effective launch controls in the ordinary settings record.
     log_setting("uberhar_changed_state_only", values.uberhar_changed_state_only.GetValue());
     log_setting("uberhar_reuse_contained_pass", values.uberhar_reuse_contained_pass.GetValue());
     log_setting("uberhar_typed_primitive_append", values.uberhar_typed_primitive_append.GetValue());
@@ -144,7 +144,7 @@ void LogSettings() {
     log_setting("uberhar_prune_spirv", values.uberhar_prune_spirv.GetValue());
     log_setting("uberhar_indexed_cpu_output", values.uberhar_indexed_cpu_output.GetValue());
     log_setting("uberhar_mono_guest_3d", values.uberhar_mono_guest_3d.GetValue());
-    // TEST-ONLY LOG: Distinguish requested depth from guest input;
+    // CodexAstraLocal TEST-ONLY LOG: Distinguish requested depth from guest input;
     // remove this comparison detail after mono guest-path qualification.
     log_setting("Uberhar_GuestDepthConfigured", values.factor_3d.GetValue() / 100.0f);
     log_setting("Uberhar_GuestDepthEffective", GetEffectiveGuest3DSlider());
@@ -154,7 +154,7 @@ void LogSettings() {
     log_setting("UBERHAR_CPU_PREFIX_OVERLAP", values.uberhar_cpu_prefix_overlap.GetValue());
     log_setting("UBERHAR_PARALLEL_TEXTURE_DECODE", values.uberhar_parallel_texture_decode.GetValue());
 
-    // Log line: The effective profile accompanies every session's settings.
+    // AstraEH Log Line: The effective profile accompanies every session's settings.
     log_setting("Uberhar_TestMode", static_cast<u32>(values.uberhar_test_mode.GetValue()));
     log_setting("Renderer_AsyncPresentation", values.async_presentation.GetValue());
     log_setting("Renderer_SpirvShaderGen", values.spirv_shader_gen.GetValue());
@@ -272,24 +272,24 @@ void RestoreGlobalState(bool is_powered_on) {
 
     // Renderer
     values.graphics_api.SetGlobal(true);
-    values.software_renderer_workers.SetGlobal(true); // Restore global CPU budget.
+    values.software_renderer_workers.SetGlobal(true); // CodexAstraLocal: Restore global CPU budget.
     values.physical_device.SetGlobal(true);
     values.spirv_shader_gen.SetGlobal(true);
     values.async_shader_compilation.SetGlobal(true);
-    // Release per-game overrides with the rest of the renderer settings.
+    // AstraEH: Release per-game overrides with the rest of the renderer settings.
     values.uberhar_hybrid_tev.SetGlobal(true);
     values.uberhar_force_tev.SetGlobal(true);
-    // Reset this per-game override with the other renderer switches.
+    // AstraEH: Reset this per-game override with the other renderer switches.
     values.uberhar_cpu_vertex_bridge.SetGlobal(true);
-    // Release the per-game CPU-placement override alongside the
+    // CodexAstraLocal: Release the per-game CPU-placement override alongside the
     // bridge without changing the saved value or the profile's override policy.
     values.uberhar_cpu_vertex_only.SetGlobal(true);
-    // Restore global values when leaving per-game settings.
+    // CodexAstraLocal: Restore global values when leaving per-game settings.
     values.uberhar_native_full_fragments.SetGlobal(true);
-    // Return title-specific driver experiments to global inheritance.
+    // CodexAstraLocal: Return title-specific driver experiments to global inheritance.
     values.turnip_pass_end_flush.SetGlobal(true);
     values.uberhar_optimize_generic_shaders.SetGlobal(true);
-    // Release every .57 title override alongside its renderer owner.
+    // CodexAstraLocal: Release every .57 title override alongside its renderer owner.
     values.uberhar_changed_state_only.SetGlobal(true);
     values.uberhar_reuse_contained_pass.SetGlobal(true);
     values.uberhar_typed_primitive_append.SetGlobal(true);
@@ -310,7 +310,7 @@ void RestoreGlobalState(bool is_powered_on) {
     values.uberhar_cpu_prefix_overlap.SetGlobal(true);
     values.uberhar_parallel_texture_decode.SetGlobal(true);
 
-    // Reset the profile together with the other per-title renderer settings.
+    // AstraEH: Reset the profile together with the other per-title renderer settings.
     values.uberhar_test_mode.SetGlobal(true);
     values.async_presentation.SetGlobal(true);
     values.use_hw_shader.SetGlobal(true);
@@ -353,7 +353,7 @@ void RestoreGlobalState(bool is_powered_on) {
 Settings::GraphicsAPI GetWorkingGraphicsAPI() {
     auto graphics_api = Settings::values.graphics_api.GetValue();
 #if defined(ANDROID)
-    // ANGLE preference must not turn explicit CPU graphics
+    // CodexAstraLocal: ANGLE preference must not turn explicit CPU graphics
     // into a Vulkan PICA renderer; its EGL use is presentation only.
     if (graphics_api != GraphicsAPI::Software && AndroidUtils::IsUsingAngleForOpenGL()) {
         graphics_api = Settings::GraphicsAPI::Vulkan;

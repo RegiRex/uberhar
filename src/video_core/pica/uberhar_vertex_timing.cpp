@@ -20,7 +20,7 @@
 #include "common/android_utils.h"
 #endif
 
-// Standalone host fixtures identify their unstamped build;
+// CodexAstraLocal: Standalone host fixtures identify their unstamped build;
 // production CMake supplies the release version recorded beside the source revision.
 #ifndef UBERHAR_TIMING_VERSION
 #define UBERHAR_TIMING_VERSION "unversioned-host-probe"
@@ -29,7 +29,7 @@
 namespace Pica::VertexTiming {
 namespace {
 using Json = nlohmann::json;
-// Stable names describe terminal causes and compact stage arrays
+// CodexAstraLocal: Stable names describe terminal causes and compact stage arrays
 // to the independent reader; changing their order would change the report schema.
 constexpr std::array<std::string_view, 9> StopNames{
     "none", "window_elapsed", "budget_exhausted", "arm_timeout", "identity_changed",
@@ -38,7 +38,7 @@ constexpr std::array<std::string_view, 3> ModeNames{"off", "boundary", "detailed
 constexpr std::array<std::string_view, StageCount> StageNames{
     "lookup", "input", "shader_engine_run", "output_conversion", "cache_selection_store", "submit"};
 
-// Linux/Android support is explicit. Other hosts can run injected
+// CodexAstraLocal: Linux/Android support is explicit. Other hosts can run injected
 // policy tests but never silently replace owner CPU time with wall/process time.
 #if defined(__linux__)
 bool ReadClock(clockid_t id, u64& value) noexcept {
@@ -58,7 +58,7 @@ u64 Resolution(clockid_t id) noexcept {
 }
 #endif
 
-// Require an exact title identity, avoiding numeric coercion or
+// CodexAstraLocal: Require an exact title identity, avoiding numeric coercion or
 // partial hexadecimal parsing before a sidecar can select this title's observations.
 u64 Hex(const Json& value) {
     if (!value.is_string()) throw std::runtime_error("hex type");
@@ -70,7 +70,7 @@ u64 Hex(const Json& value) {
         throw std::runtime_error("hex value");
     return result;
 }
-// Optional limits use explicit defaults; supplied values must be
+// CodexAstraLocal: Optional limits use explicit defaults; supplied values must be
 // unsigned integers inside their individual cap, never floats, booleans or negatives.
 u32 Number(const Json& root, const char* key, u32 fallback, u32 low, u32 high) {
     if (!root.contains(key)) return fallback;
@@ -81,7 +81,7 @@ u32 Number(const Json& root, const char* key, u32 fallback, u32 low, u32 high) {
     return static_cast<u32>(n);
 }
 
-// The deterministic offset spreads coverage within an admitted
+// CodexAstraLocal: The deterministic offset spreads coverage within an admitted
 // draw; it does not turn periodic first-eligible draw selection into random CPU sampling.
 u64 Mix(u64 value) noexcept {
     value += 0x9e3779b97f4a7c15ULL;
@@ -90,7 +90,7 @@ u64 Mix(u64 value) noexcept {
     return value ^ (value >> 31);
 }
 
-// Format into caller-owned bounded storage and escape report
+// CodexAstraLocal: Format into caller-owned bounded storage and escape report
 // strings. Overflow makes the whole serialization unavailable, not truncated JSON.
 struct Writer {
     std::span<char> bytes;
@@ -120,7 +120,7 @@ struct Writer {
 Clock HostClock() noexcept {
     Clock result;
 #if defined(__linux__)
-    // Exactly the representation used by PicaCore's existing
+    // CodexAstraLocal: Exactly the representation used by PicaCore's existing
     // batch_start; do not assume two separately chosen wall clocks share an epoch.
     result.wall = [](void*, u64& value) noexcept {
         const auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -139,7 +139,7 @@ Clock HostClock() noexcept {
     return result;
 }
 
-// One flat, bounded sidecar rejects duplicates, unknown keys,
+// CodexAstraLocal: One flat, bounded sidecar rejects duplicates, unknown keys,
 // floats/bools as numbers and path traversal before creating any diagnostic owner.
 std::optional<Config> ParseConfig(std::string_view bytes, u64 title) noexcept {
     try {
@@ -193,7 +193,7 @@ std::optional<Config> ParseConfig(std::string_view bytes, u64 title) noexcept {
 
 Session::Session(Config config_, Clock clock_, std::string engine_)
     : config{std::move(config_)}, clock{clock_}, engine{std::move(engine_)} {
-    // The public injection seam cannot bypass production caps
+    // CodexAstraLocal: The public injection seam cannot bypass production caps
     // or activate an off request. Invalid configuration stays terminal/untimed.
     if ((config.mode != Mode::Boundary && config.mode != Mode::Detailed) ||
         !config.title || config.id.empty() || config.id.size() > 48 ||
@@ -204,11 +204,11 @@ Session::Session(Config config_, Clock clock_, std::string engine_)
         !config.max_vertices || config.max_vertices > MaxVertices || engine.size() > 64)
         summary.stop = Stop::Policy;
 }
-// One owner closes selection before its one teardown export;
+// CodexAstraLocal: One owner closes selection before its one teardown export;
 // neither an unfinished record nor a write failure starts a retry worker.
 Session::~Session() { Close(); Export(); }
 
-// Missing, malformed or unsupported sidecars leave diagnostics
+// CodexAstraLocal: Missing, malformed or unsupported sidecars leave diagnostics
 // disabled. Cap the read before parsing; final exclusive creation still guards
 // the initially unused evidence filename against a later collision.
 std::unique_ptr<Session> Session::Load(u64 title, const char* engine) noexcept {
@@ -223,7 +223,7 @@ std::unique_ptr<Session> Session::Load(u64 title, const char* engine) noexcept {
         if (size > MaxConfigBytes) return {};
         auto config = ParseConfig({data.data(), size}, title);
         if (!config) return {};
-        // These adapters discard exclusive fopen mode. Disable
+        // CodexAstraLocal: These adapters discard exclusive fopen mode. Disable
         // only this optional diagnostic before it can overwrite old evidence.
 #if defined(ANDROID)
         if (!AndroidUtils::CanUseRawFS()) return {};
@@ -237,20 +237,20 @@ std::unique_ptr<Session> Session::Load(u64 title, const char* engine) noexcept {
     } catch (...) { return {}; }
 }
 
-// Retain the first terminal cause and invalidate any in-flight
+// CodexAstraLocal: Retain the first terminal cause and invalidate any in-flight
 // timing record while the surrounding renderer continues the actual draw.
 void Session::Fail(Stop reason) noexcept {
     if (summary.stop == Stop::None) summary.stop = reason;
     measuring = false;
     if (current < summary.records) records[current].clocks_valid = false;
 }
-// Thread CPU endpoints are comparable only on the original
+// CodexAstraLocal: Thread CPU endpoints are comparable only on the original
 // owner; a changed execution thread terminates this observation session.
 bool Session::Owner() noexcept {
     if (std::this_thread::get_id() == owner) return true;
     ++summary.identity_failures; Fail(Stop::Identity); return false;
 }
-// Count every attempted clock read, including failed reads.
+// CodexAstraLocal: Count every attempted clock read, including failed reads.
 // Missing clocks invalidate the diagnostic instead of substituting another clock.
 bool Session::Wall(u64& value) noexcept {
     ++summary.wall_reads;
@@ -262,7 +262,7 @@ bool Session::Cpu(u64& value) noexcept {
     if (clock.cpu && clock.cpu(clock.context, value)) return true;
     ++summary.clock_failures; Fail(Stop::Clock); return false;
 }
-// Bracket each owner CPU sample with wall samples so the reader
+// CodexAstraLocal: Bracket each owner CPU sample with wall samples so the reader
 // retains endpoint uncertainty and can reject reversed clock observations.
 bool Session::ReadPoint(Point& point) noexcept {
     if (!Wall(point.wall_before) || !Cpu(point.cpu) || !Wall(point.wall_after)) return false;
@@ -270,7 +270,7 @@ bool Session::ReadPoint(Point& point) noexcept {
     ++summary.clock_failures; Fail(Stop::Clock); return false;
 }
 
-// Reuse the existing CPU-batch wall timestamp for selection.
+// CodexAstraLocal: Reuse the existing CPU-batch wall timestamp for selection.
 // The first actual draw binds run/thread identity after PerfStats resets activity.
 void Session::Poll(u64 now, Common::UberharActivity::Snapshot activity) noexcept {
     if (!Polling()) return;
@@ -312,18 +312,18 @@ void Session::Poll(u64 now, Common::UberharActivity::Snapshot activity) noexcept
     else ++summary.waiting_batches;
 }
 
-// Count unsupported CPU batches separately from eligible draws;
+// CodexAstraLocal: Count unsupported CPU batches separately from eligible draws;
 // absence from the selected cohort must not imply that these draws did not occur.
 void Session::Unsupported() noexcept {
     if (Polling()) ++summary.unsupported_batches;
 }
-// Reserve one contiguous range after the phase/window/period
+// CodexAstraLocal: Reserve one contiguous range after the phase/window/period
 // gates, charging both its timed inputs and the full selected draw's work.
 std::optional<Range> Session::Select(const Draw& draw) noexcept {
     if (!Polling()) return {};
     ++summary.eligible_batches;
     if (!draw.count) { ++summary.empty_batches; return {}; }
-    // Prefix/suffix execute the enabled runner too. Bound their
+    // CodexAstraLocal: Prefix/suffix execute the enabled runner too. Bound their
     // full-draw scope separately from the much smaller number of timed inputs.
     if (draw.count > MaxDrawInputs) { ++summary.oversized_batches; return {}; }
     if (!armed || summary.last_poll_ns < summary.window_begin_ns) return {};
@@ -348,7 +348,7 @@ std::optional<Range> Session::Select(const Draw& draw) noexcept {
     return row.range;
 }
 
-// Calibration reports measured empty envelopes without treating
+// CodexAstraLocal: Calibration reports measured empty envelopes without treating
 // their cost as a correctable constant. It is outside every retained chunk.
 bool Session::Calibrate() noexcept {
     for (u32 i = 0; i < 8; ++i) {
@@ -371,7 +371,7 @@ bool Session::Calibrate() noexcept {
     return true;
 }
 
-// Revalidate identity at the actual range boundary after any
+// CodexAstraLocal: Revalidate identity at the actual range boundary after any
 // untimed prefix; calibration stays outside the retained chunk and runs only once.
 bool Session::Begin(Common::UberharActivity::Snapshot activity) noexcept {
     if (!Polling() || current >= summary.records || !Owner()) return false;
@@ -392,7 +392,7 @@ bool Session::Begin(Common::UberharActivity::Snapshot activity) noexcept {
     return true;
 }
 
-// Detailed intervals partition only the observed loop operations.
+// CodexAstraLocal: Detailed intervals partition only the observed loop operations.
 // They include timer/counter overhead and never claim per-stage CPU time.
 void Session::Mark(Stage stage) noexcept {
     if (current >= summary.records) return;
@@ -406,7 +406,7 @@ void Session::Mark(Stage stage) noexcept {
     row.stage_ns[index] += now - last_mark;
     last_mark = now;
 }
-// Keep actual FIFO and transport counts even after a clock
+// CodexAstraLocal: Keep actual FIFO and transport counts even after a clock
 // failure, allowing completed rendering to remain distinct from valid timing.
 void Session::Input(bool hit) noexcept {
     if (current >= summary.records) return;
@@ -418,7 +418,7 @@ void Session::InputRoute(bool fused) noexcept {
     if (current < summary.records)
         ++(fused ? records[current].fused_misses : records[current].legacy_misses);
 }
-// Finish the original range normally, then retain completeness,
+// CodexAstraLocal: Finish the original range normally, then retain completeness,
 // phase stability and window overhang separately instead of censoring its draw.
 void Session::End(Common::UberharActivity::Snapshot activity) noexcept {
     if (current >= summary.records) return;
@@ -440,13 +440,13 @@ void Session::End(Common::UberharActivity::Snapshot activity) noexcept {
                      summary.reserved_vertices == config.max_vertices))
         Fail(Stop::Budget);
 }
-// Teardown closes only still-active selection, preserving an
+// CodexAstraLocal: Teardown closes only still-active selection, preserving an
 // earlier clock, identity, phase or budget reason for the final report.
 void Session::Close() noexcept {
     if (Polling()) Fail(Stop::Teardown);
 }
 
-// Publish raw endpoints, counts and validity flags without
+// CodexAstraLocal: Publish raw endpoints, counts and validity flags without
 // subtracting calibration or extrapolating the cohort. Preserve partial records
 // for reader exclusion; a bounded-format failure cannot escape normal teardown.
 std::optional<std::size_t> Session::Serialize(std::span<char> bytes) const noexcept {
@@ -526,7 +526,7 @@ std::optional<std::size_t> Session::Serialize(std::span<char> bytes) const noexc
     } catch (...) { return {}; }
 }
 
-// Export only during teardown, after all observed operations.
+// CodexAstraLocal: Export only during teardown, after all observed operations.
 // A failed or partial file is retained, never retried or overwritten.
 void Session::Export() noexcept {
     if (exported || path.empty()) return;
@@ -542,23 +542,23 @@ void Session::Export() noexcept {
         FileUtil::IOFile file{path, "wbx"};
         bool ok = file.IsOpen() && file.WriteBytes(bytes.data(), *size) == *size;
         ok &= file.Flush(); ok &= file.Close();
-        // Log line: One finite opt-in retention status; no per-draw output.
+        // CodexAstraLocal Log Line: One finite opt-in retention status; no per-draw output.
         LOG_INFO(Render_Vulkan, "Uberhar vertex timing final: id={} mode={} records={} "
                  "vertices={} stop={} written={} bytes={} path={}", config.id,
                  ModeNames[static_cast<u32>(config.mode)], summary.records,
                  summary.reserved_vertices, StopNames[static_cast<u32>(summary.stop)], ok,
                  *size, path);
     } catch (...) {
-        // Optional retention failure cannot interrupt normal game exit.
+        // CodexAstraLocal: Optional retention failure cannot interrupt normal game exit.
         try {
-            // Log line: One bounded write failure, without a retry
+            // CodexAstraLocal Log Line: One bounded write failure, without a retry
             // or a valid-looking empty replacement for missing observations.
             LOG_WARNING(Render_Vulkan, "Uberhar vertex timing write unavailable: id={}", config.id);
         } catch (...) {
         }
     }
 }
-// Bound retained session storage plus the temporary export buffer
+// CodexAstraLocal: Bound retained session storage plus the temporary export buffer
 // together, rather than accounting for only the serialized report bytes.
 static_assert(sizeof(Session) + MaxOutputBytes < 128 * 1024);
 } // namespace Pica::VertexTiming

@@ -69,7 +69,7 @@ public:
         }
     };
 
-    // Unknown backends must retain the stronger shader contract.
+    // CodexAstraLocal: Unknown backends must retain the stronger shader contract.
     // A true implementation isolates incidental host callback FP status from all
     // subsequent guest FPSCR/context consumers; controls remain a separate duty.
     virtual bool IsHostFpStatusIsolated() const { return false; }

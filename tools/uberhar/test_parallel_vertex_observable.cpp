@@ -1,4 +1,4 @@
-// Actual-A64 selected-output proof for the distinct
+// CodexAstraLocal: Actual-A64 selected-output proof for the distinct
 // observable contract. The same unchanged JIT artifact executes serially and
 // through the real pool. Unused state/FPSR differences are reported, not hidden
 // or interpreted as guest compatibility before the separate consumer proof.
@@ -26,7 +26,7 @@ using Env = Common::Uberhar::ParallelFloatEnvironment;
 u64 checks{}, calls{}, batches{}, worker_items{}, status_different{}, state_different{};
 u64 composed_draws{}, composed_invocations{}, composed_worker_invocations{}, composed_hits{};
 std::string current_case;
-// Select the caller-qualified contract explicitly; the original
+// CodexAstraLocal: Select the caller-qualified contract explicitly; the original
 // certificate remains the API default for all unqualified callers.
 ParallelVertexCertificate AnalyzeObservableParallelVertex(const ProgramCode& code,
         const SwizzleData& swizzles, u32 entry, u16 bools, u32 mask) {
@@ -34,7 +34,7 @@ ParallelVertexCertificate AnalyzeObservableParallelVertex(const ProgramCode& cod
                                  ParallelVertexContract::SelectedOutputValues);
 }
 
-// Export only the finite synthetic cases compiled into this
+// CodexAstraLocal: Export only the finite synthetic cases compiled into this
 // fixture. Python uses the exact same data for positive and sensitive controls.
 Json SyntheticCases() {
     auto all = ObservableChallenge::BuildCases();
@@ -61,7 +61,7 @@ bool SameSelected(const ShaderUnit& left,const ShaderUnit& right,u32 mask) {
     return true;
 }
 
-// Compose actual live input conversion, A64 execution, the
+// CodexAstraLocal: Compose actual live input conversion, A64 execution, the
 // inherited FIFO, chunked worker runner, output conversion and persistent
 // assembler. Only the pinned memory provider is a bounded synthetic array.
 void Compose() {
@@ -125,7 +125,7 @@ void Compose() {
                         input.Load(unit,defaults,invocations[n].vertex);context.Run(unit);results[n]=output.Convert(unit);
                     }
 #if defined(COMPOSE_WRONG_ORDER)
-                    // Intentional ordered-payload defect, never production code.
+                    // CodexAstraLocal: Intentional ordered-payload defect, never production code.
                     if(results.size()>1) std::swap(results[0],results[1]);
 #endif
                 },[&](const OutputVertex& v){parallel.push_back(v);parallel_assembler.SubmitVertex(v,[&](auto a,auto b,auto c){parallel_triangles.push_back({a,b,c});});});
@@ -161,7 +161,7 @@ int main(int argc,char** argv) try {
         const u16 bools=item.at("bools");
         const auto certificate=AnalyzeObservableParallelVertex(code,swizzle,entry,bools,mask);
         if (!mutant) {
-            // Explicit full-arithmetic-read selection must remain exactly
+            // CodexAstraLocal: Explicit full-arithmetic-read selection must remain exactly
             // the implicit default; invalid contract values always refuse.
             const auto normal = AnalyzeParallelVertex(code, swizzle, entry, bools, mask);
             const auto full = AnalyzeParallelVertex(code, swizzle, entry, bools, mask,

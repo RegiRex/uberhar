@@ -264,7 +264,7 @@ constexpr auto GetSelectorSrc3 = GetSelectorSrc<&SwizzlePattern::GetSelectorSrc3
 
 class GLSLGenerator {
 public:
-    // Carry the caller-selected four-lane JIT reduction
+    // CodexAstraLocal: Carry the caller-selected four-lane JIT reduction
     // policy by value; unflagged generation retains its historical source.
     GLSLGenerator(const std::set<Subroutine>& subroutines, const ProgramCode& program_code,
                   const SwizzleData& swizzle_data, u32 main_offset,
@@ -340,7 +340,7 @@ private:
                 return fmt::format("get_offset_register({}, address_registers.{})", index,
                                    "xyz"[address_register_index - 1]);
             }
-            // Only independent compute selects the captured
+            // CodexAstraLocal: Only independent compute selects the captured
             // SSBO accessor; ordinary graphics retains its exact UBO source.
             return compute_uniform_reads ? fmt::format("compute_uniform({}u)", index)
                                          : fmt::format("uniforms.f[{}]", index);
@@ -507,7 +507,7 @@ private:
             case OpCode::Id::DPHI: {
                 OpCode::Id opcode = instr.opcode.Value().EffectiveOpCode();
                 std::string dot;
-                // DP4/DPH use the same pair tree in both CPU JITs.
+                // CodexAstraLocal: DP4/DPH use the same pair tree in both CPU JITs.
                 // DP3 retains its inherited expression: the ARM JIT adds a zero
                 // fourth term whereas x64 does not, including a signed-zero edge.
                 if (precise_jit_dot && opcode != OpCode::Id::DP3) {
@@ -517,7 +517,7 @@ private:
                             : src1;
                     dot = fmt::format("precise_jit_dot4({}, {})", first, src2);
                 } else if (opcode == OpCode::Id::DP3 && compute_a64_math) {
-                    // Zero W before the second pairwise add,
+                    // CodexAstraLocal: Zero W before the second pairwise add,
                     // retaining the A64 tree rather than a driver dot lowering.
                     dot = fmt::format("compute_dot3({}, {})", src1, src2);
                 } else if (opcode == OpCode::Id::DP3) {
@@ -857,7 +857,7 @@ private:
             shader.AddLine("}}\n");
         }
 
-        // Explicit precise additions prohibit reassociation or
+        // CodexAstraLocal: Explicit precise additions prohibit reassociation or
         // contraction across the JIT's (x+y)+(z+w) rounding boundaries. Keep the
         // selected multiply sanitation intact; this is not general CPU/GPU parity.
         if (precise_jit_dot) {
@@ -873,7 +873,7 @@ private:
             shader.AddLine("}}\n");
         }
 
-        // These formulas were checked against the actual A64
+        // CodexAstraLocal: These formulas were checked against the actual A64
         // guest engine for retained cohorts. They do not claim general handling
         // of every exceptional floating-point input or target driver lowering.
         if (compute_a64_math) {
@@ -900,7 +900,7 @@ private:
         ++shader.scope;
         shader.AddLine("int fixed_offset = offset >= -128 && offset <= 127 ? offset : 0;");
         shader.AddLine("uint index = uint((base_index + fixed_offset) & 0x7F);");
-        // Keep the inherited indirect wrap/range rules while
+        // CodexAstraLocal: Keep the inherited indirect wrap/range rules while
         // avoiding a dynamically indexed 96-vector private compute allocation.
         if (compute_uniform_reads) {
             shader.AddLine("return index < 96u ? compute_uniform(index) : vec4(1.0);");
@@ -992,11 +992,11 @@ private:
     const RegGetter& inputreg_getter;
     const RegGetter& outputreg_getter;
     const bool sanitize_mul;
-    // Frozen for one generation; only the optional Combo policy enables it.
+    // CodexAstraLocal: Frozen for one generation; only the optional Combo policy enables it.
     const bool precise_jit_dot;
-    // Compute-only numerical policy; no graphics caller opts in.
+    // CodexAstraLocal: Compute-only numerical policy; no graphics caller opts in.
     const bool compute_a64_math;
-    // The caller supplies compute_uniform over immutable input;
+    // CodexAstraLocal: The caller supplies compute_uniform over immutable input;
     // this changes storage placement, not arithmetic or guest addressing.
     const bool compute_uniform_reads;
 

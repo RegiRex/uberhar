@@ -1,6 +1,6 @@
 #include "static_tev_cache_fixture.h"
 
-// These controls execute actual selection, probation, retirement
+// CodexAstraLocal: These controls execute actual selection, probation, retirement
 // and recorded bindings. Driver creation is modeled; temporal's separate shader
 // proof owns pixel/depth parity and no host control here measures throughput.
 void SeedPartial(PipelineCache& p, const FSConfig& config) {
@@ -13,7 +13,7 @@ void SeedPartial(PipelineCache& p, const FSConfig& config) {
     p.curr_disk_cache->static_tev_fragments.emplace(StaticTevPolicy::Key::Hash(family, plan), std::move(entry));
 }
 GraphicsPipeline* Warm(PipelineCache& p, bool partial, const FSConfig& config = Config()) {
-    // Tier tests toggle only CPU-fragment capability.
+    // CodexAstraLocal: Tier tests toggle only CPU-fragment capability.
     p.allow_full_cpu_fragments = !partial;
     if (partial) SeedPartial(p, config); else SeedModule(p, config);
     for (unsigned frame=0; frame<4; ++frame) {
@@ -54,7 +54,7 @@ void PromotionAndPriority() {
     Require(Probe::optional_waits==0, "promotion adds no optional wait");
 }
 
-// Start with both modules absent so the partial tier actually
+// CodexAstraLocal: Start with both modules absent so the partial tier actually
 // bridges a cold CPU draw, then require the inherited full route to take over.
 void ColdBridge() {
     PipelineCache p;
@@ -73,7 +73,7 @@ void ColdBridge() {
             "cold partial bridge preserves later full promotion");
 }
 
-// Consume real Reserve/failed/retire/destroy transitions with
+// CodexAstraLocal: Consume real Reserve/failed/retire/destroy transitions with
 // synthetic unique keys. No private counter mutation can bypass an admission.
 CpuFragmentObservation PolicyKey(bool partial, unsigned id) {
     auto state=Info().state; state.shader_ids[0]=id+1;
@@ -130,7 +130,7 @@ void PartitionPressure() {
         Require(p.ready_cpu_bank->stats.max_owned==16, "both bounded partitions include retirement");
     }
 }
-// Residency selection is construction-owned. Both variants
+// CodexAstraLocal: Residency selection is construction-owned. Both variants
 // exercise actual reserve/retire/destroy accounting with unchanged work credits.
 void SelectableCapacity() {
     for (bool expanded : {false, true}) {
@@ -182,7 +182,7 @@ void RenewableBudgetsKeepHits() {
     token=DrawCpu(p,Info(),Config());
     Require(bool(token) && p.ready_cpu_bank->AllSlots()[token.slot].owner.get()==full,
             "partial exhaustion cannot hide full ready hit");
-    // A later session interval renews bounded admission; ready
+    // CodexAstraLocal: A later session interval renews bounded admission; ready
     // residents remain usable before and after renewal. No lifetime ceiling.
     p.ready_cpu_bank->RefillWork(CompileBudget::NowMs()+2000);
     Require(p.ready_cpu_bank->TierCredits(0)>0 && p.ready_cpu_bank->TierCredits(1)>0,
@@ -262,7 +262,7 @@ void FourRouteBindings() {
             "partial records actual post-flush draw tick");
 }
 void NativeAndFailureFallback() {
-    // Native keeps force_tev and GPU permissions disabled,
+    // CodexAstraLocal: Native keeps force_tev and GPU permissions disabled,
     // but independently admits exact full CPU-layout fragments after readiness.
     PipelineCache p;p.allow_ready_gpu_vertices=false;p.allow_specialized_fragments=false;
     p.force_tev=true;
@@ -288,7 +288,7 @@ void NativeAndFailureFallback() {
     }
 }
 
-// Compare all transport bytes with the original uncached
+// CodexAstraLocal: Compare all transport bytes with the original uncached
 // producer, and execute real new-draw preparation through generic/full/generic
 // transitions. Reuse must never hide a changed register/profile or queue state.
 void LazyTransportAndExactReuse() {
@@ -304,7 +304,7 @@ void LazyTransportAndExactReuse() {
     check(config, profile); check(config, profile);
     Require(cache.Stats().builds == 1 && cache.Stats().hits == 1,
             "identical complete input reuses transport");
-    // Challenge each owned input domain, including inactive
+    // CodexAstraLocal: Challenge each owned input domain, including inactive
     // values. Exact equality conservatively rebuilds even if bytes stay equal.
     config.texture.tev_stages[0].sources_raw ^= 1; check(config, profile);
     config.texture.tev_stages[1].modifiers_raw ^= 1; check(config, profile);
@@ -343,7 +343,7 @@ void LazyTransportAndExactReuse() {
             p.dynamic_tev_preparation.Stats().requests == 0 &&
             p.tev_transport_bypassed_cpu == 1,
             "full ready draw performs no generic transport preparation");
-    // A new original register value after full specialization
+    // CodexAstraLocal: A new original register value after full specialization
     // must reach the queued generic draw, not the skipped draw's stale bytes.
     regs.texturing.fog_flip.Assign(1);
     p.UseFragmentShader(regs, {}, false);
@@ -361,7 +361,7 @@ void LazyTransportAndExactReuse() {
     Require(!p.pending_tev_transport && p.dynamic_tev_preparation.Stats().requests == 0,
             "actual drained reset clears pending draw and reuse evidence");
 
-    // A partial lookup itself consumes the prepared plan before
+    // CodexAstraLocal: A partial lookup itself consumes the prepared plan before
     // final command capture. A manually prefilled fixture would hide this dependency.
     PipelineCache partial;
     const FSConfig partial_config{regs};
@@ -377,7 +377,7 @@ void LazyTransportAndExactReuse() {
     Require(std::memcmp(partial.scheduler.completed.back().constants.data(), &partial_bytes, 128) == 0,
             "actual partial draw owns current runtime bytes");
 
-    // Specialized-only GPU preparation bypasses transport;
+    // CodexAstraLocal: Specialized-only GPU preparation bypasses transport;
     // refusal followed by a CPU retry must reestablish it from current registers.
     PipelineCache retry;
     retry.UseFragmentShader(regs, {}, true);
@@ -392,7 +392,7 @@ void LazyTransportAndExactReuse() {
     Require(std::memcmp(retry.scheduler.completed.back().constants.data(), &retry_bytes, 128) == 0,
             "CPU retry captures its own original input epoch");
 
-    // Custom's generic alternative can win on the worker even
+    // CodexAstraLocal: Custom's generic alternative can win on the worker even
     // when the owner selected specialization. Force that route with no virtual
     // config, then mutate owner state before execution to challenge snapshotting.
     PipelineCache alternative;

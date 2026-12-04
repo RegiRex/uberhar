@@ -2,7 +2,7 @@
 // Licensed under GPLv2 or any later version
 // Refer to the license.txt file included.
 
-#include <cstring> // Classify periodic delivery without allocating strings.
+#include <cstring> // CodexAstraUlt: Classify periodic delivery without allocating strings.
 #include "common/common_paths.h"
 #include "common/file_util.h"
 #include "common/scm_rev.h"
@@ -10,7 +10,7 @@
 #include "common/static_lru_cache.h"
 #include "video_core/renderer_vulkan/uberhar_optional_disk_cache.h"
 #include "common/zstd_compression.h"
-#include "video_core/renderer_vulkan/uberhar_shader_compile_policy.h" // Freeze explicit worker compile options.
+#include "video_core/renderer_vulkan/uberhar_shader_compile_policy.h" // CodexAstraLocal: Freeze explicit worker compile options.
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_pipeline_cache.h"
 #include "video_core/renderer_vulkan/vk_shader_disk_cache.h"
@@ -19,7 +19,7 @@
 #include "video_core/shader/generator/glsl_shader_gen.h"
 #include "video_core/shader/generator/shader_gen.h"
 #include "video_core/shader/generator/spv_fs_shader_gen.h"
-#include "video_core/shader_build_failure.h" // Publish all compiler outcomes.
+#include "video_core/shader_build_failure.h" // CodexAstraUlt-2: Publish all compiler outcomes.
 
 #define MALFORMED_DISK_CACHE                                                                       \
     do {                                                                                           \
@@ -43,7 +43,7 @@ using namespace Pica::Shader::Generator;
 using namespace Pica::Shader;
 
 namespace {
-// Serialize semantic profile fields explicitly so C++ padding
+// CodexAstraLocal: Serialize semantic profile fields explicitly so C++ padding
 // cannot cause false warm misses. FSConfig has a unique, disk-versioned layout.
 std::vector<u32> OptionalProfileWords(const Profile& p) {
     std::vector<u32> result{p.enable_accurate_mul, p.has_separable_shaders, p.has_clip_planes,
@@ -53,7 +53,7 @@ std::vector<u32> OptionalProfileWords(const Profile& p) {
         p.has_gl_nv_fragment_shader_interlock, p.has_gl_intel_fragment_shader_ordering,
         p.has_gl_nv_fragment_shader_barycentric, p.vk_disable_spirv_optimizer,
         p.vk_use_spirv_generator, p.is_vulkan,
-        // A pruning-toggle change must not reuse the opposite
+        // CodexAstraLocal: A pruning-toggle change must not reuse the opposite
         // optional SPIR-V binary or warm recipe, even within the same build.
         p.vk_prune_tev};
     for (const auto& t : p.vk_format_traits) {
@@ -105,13 +105,13 @@ static VideoCore::DiskResourceLoadCallback MakeThrottledCallback(
 void ShaderDiskCache::Init(const std::atomic_bool& stop_loading,
                            const VideoCore::DiskResourceLoadCallback& callback) {
 
-    // The independent optional cache is demand-loaded. It never
+    // CodexAstraLocal: The independent optional cache is demand-loaded. It never
     // preloads Custom's complete guest cache or restores spent admission counters.
     optional_persistent = Settings::values.use_disk_shader_cache.GetValue();
     optional_directory = parent.GetPipelineCacheDir();
     if (optional_persistent) LoadUsefulRecipes();
 
-    // A test profile must not warm or write the user's specialized shader cache.
+    // AstraEH: A test profile must not warm or write the user's specialized shader cache.
     // Driver compilation data is managed separately by PipelineCache and is retained.
     if (!Settings::values.use_disk_shader_cache ||
         Settings::values.uberhar_test_mode.GetValue() != Settings::UberharTestMode::Custom)
@@ -131,13 +131,13 @@ void ShaderDiskCache::Init(const std::atomic_bool& stop_loading,
     if (!stop_loading && !InitPLCache(stop_loading, new_callback)) {
         RecreateCache(pl_cache, CacheFileType::PL_CACHE);
     }
-    // Snapshot objects reconstructed at load; their builds may still be queued.
+    // AstraEH: Snapshot objects reconstructed at load; their builds may still be queued.
     startup_host_pipelines = graphics_pipelines.size();
     startup_guest_records = known_graphic_pipelines.size();
 }
 
 u64 ShaderDiskCache::OptionalCompilerIdentity() const {
-    // Include generator ABI/source and pinned compiler revision;
+    // CodexAstraLocal: Include generator ABI/source and pinned compiler revision;
     // exact config/profile/program kind are separately stored in each record.
     const std::string_view source{Common::g_shader_cache_version}, revision{Common::g_scm_rev};
     return Common::HashCombine(OptionalDiskCache::Schema, FSConfig::StructHash(),
@@ -147,7 +147,7 @@ u64 ShaderDiskCache::OptionalCompilerIdentity() const {
 
 bool ShaderDiskCache::OptionalWriteAllowed(const std::string& directory,
                                           const std::string& path, u64 bytes) {
-    // Fixed collision slots bound each title to 128 full/32
+    // CodexAstraLocal: Fixed collision slots bound each title to 128 full/32
     // static records. A worker-only global scan additionally caps optional data
     // at 512 MiB; reaching it refuses new writes rather than deleting other titles.
     constexpr u64 limit = 512ULL * 1024 * 1024;
@@ -211,7 +211,7 @@ std::vector<u32> ShaderDiskCache::LoadOrCompileOptional(std::span<const u32> ide
 }
 
 void ShaderDiskCache::ReportOptionalFailure(const char* phase, const char* reason, unsigned kind) noexcept {
-    // Production error detail is independently bounded; throwing
+    // CodexAstraLocal: Production error detail is independently bounded; throwing
     // log delivery must never prevent failure/completion publication.
     if (optional_error_details.fetch_add(1, std::memory_order_relaxed) >= 8) return;
     try {
@@ -221,14 +221,14 @@ void ShaderDiskCache::ReportOptionalFailure(const char* phase, const char* reaso
 }
 
 bool ShaderDiskCache::WarmDemand(u64 hash, bool partial) const {
-    // Fixed direct lookup keeps cold misses cheap; collisions
+    // CodexAstraLocal: Fixed direct lookup keeps cold misses cheap; collisions
     // can lose advisory replay priority, never alias executable programs.
     const auto& recipe = warm_recipes[hash % warm_recipes.size()];
     return recipe.hash == hash && recipe.partial == partial && recipe.selections >= 16;
 }
 
 void ShaderDiskCache::LoadUsefulRecipes() {
-    // Positive demand records merely prioritize an encountered
+    // CodexAstraLocal: Positive demand records merely prioritize an encountered
     // exact current key. They never enqueue startup work or restore old counters.
     try {
         const auto path = fmt::format("{}{:016X}-uber-opt-recipes.bin", optional_directory, title_id);
@@ -254,7 +254,7 @@ void ShaderDiskCache::LoadUsefulRecipes() {
 }
 
 void ShaderDiskCache::RecordOptionalSelection(const Shader* shader) {
-    // Actual selected owners carry their own cheap counter.
+    // CodexAstraLocal: Actual selected owners carry their own cheap counter.
     if (shader) shader->RecordOptionalSelection();
 }
 
@@ -301,7 +301,7 @@ void ShaderDiskCache::ReclaimOptionalAfterDrain(u64 frame) {
     full_module_credit.Refill(now);
     static_module_credit.Refill(now);
     if (OptionalFragmentPending()) return;
-    // CPU/GPU pipeline maps retain raw stage pointers. Eviction
+    // CodexAstraLocal: CPU/GPU pipeline maps retain raw stage pointers. Eviction
     // requires no remaining pipeline, current-state or compiler reference; stale
     // execution keys therefore cannot survive allocator-address reuse.
     const auto reclaim = [&](auto& entries, auto& failures, bool& pressure, u64& counter) {
@@ -327,7 +327,7 @@ void ShaderDiskCache::ReclaimOptionalAfterDrain(u64 frame) {
             auto& remembered = warm_recipes[victim->first % warm_recipes.size()];
             if (selections > remembered.selections)
                 remembered = {victim->first, selections, &pressure == &static_module_pressure};
-            // Negative GPU keys contain process-local stage
+            // CodexAstraLocal: Negative GPU keys contain process-local stage
             // addresses. Drop those advisory records before allocator reuse can
             // make an unrelated module inherit a previous failed owner identity.
             parent.ready_gpu_failures = {};
@@ -335,7 +335,7 @@ void ShaderDiskCache::ReclaimOptionalAfterDrain(u64 frame) {
             ++counter;
             pressure = false;
         } else {
-            // Modules pinned by old GPU PSOs request safe PSO
+            // CodexAstraLocal: Modules pinned by old GPU PSOs request safe PSO
             // retirement first; no module is detached from a live dependency.
             parent.ready_gpu_pressure = true;
         }
@@ -345,7 +345,7 @@ void ShaderDiskCache::ReclaimOptionalAfterDrain(u64 frame) {
 }
 
 u64 ShaderDiskCache::CaptureVertexSourceHash(const Shader* shader) const noexcept {
-    // Optional vertex maps are capped; never scan Custom's
+    // CodexAstraLocal: Optional vertex maps are capped; never scan Custom's
     // unrestricted map on behalf of this diagnostic.
     if (programmable_vertex_cache.size() > ReadyVertexPolicy::MaxPrograms)
         return 0;
@@ -373,13 +373,13 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseProgrammableVer
         dst.size = src.size;
     }
 
-    // The JIT-dot extra policy is immutable for this renderer
+    // CodexAstraLocal: The JIT-dot extra policy is immutable for this renderer
     // and its title maps. Keep the guest-only config identity stable; generated
     // source hashes distinguish precise/legacy modules, and Combo never loads
     // or writes Custom's transferable records (Init). No cross-policy map reuse.
     const auto config_hash = config.Hash();
 
-    // Only absent configs consume admission. Existing successful or
+    // AstraPro: Only absent configs consume admission. Existing successful or
     // failed entries remain stable; a failed translation must not repeat per draw.
     if (ready_only && !programmable_vertex_map.contains(config_hash)) {
         if (programmable_vertex_map.size() >= ReadyVertexPolicy::MaxPrograms) {
@@ -398,7 +398,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseProgrammableVer
 
         ExtraVSConfig extra_config = parent.CalcExtraConfig(config);
 
-        // This translation is foreground work; distinguish it from driver compilation.
+        // AstraEH: This translation is foreground work; distinguish it from driver compilation.
         const auto codegen_start = std::chrono::steady_clock::now();
         auto program =
             Common::HashableString(GLSL::GenerateVertexShader(setup, config, extra_config));
@@ -411,7 +411,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseProgrammableVer
         live_vs_codegen_max_ns = std::max(live_vs_codegen_max_ns, codegen_ns);
 
         if (program.empty()) {
-            // Log line: Optional failed configs are retained, bounded
+            // AstraPro Log Line: Optional failed configs are retained, bounded
             // by 128 entries, instead of repeatedly decompiling an unsupported VS.
             LOG_ERROR(Render_Vulkan, "Failed to retrieve programmable vertex shader");
             if (!ready_only)
@@ -430,10 +430,10 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseProgrammableVer
 
             shader.program = std::move(program);
             const vk::Device device = parent.instance.GetDevice();
-            // Replace the inherited mutable/global compiler choice for
+            // CodexAstraUlt: Replace the inherited mutable/global compiler choice for
             // this queued job with a frozen option. Only ready-only VS jobs optimize;
             // their renderer-scoped maps never load/write Custom's vkch files (Init).
-            // Capture the resolved option before queueing so a later
+            // CodexAstraLocal: Capture the resolved option before queueing so a later
             // settings change cannot alter this module. Required VS jobs still use
             // their requested setting; readiness/failure handling remains below.
             const bool disable_optimizer =
@@ -454,24 +454,24 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseProgrammableVer
                         throw std::runtime_error("null vertex module");
                 };
                 if (!ready_only) {
-                    // A failed mandatory VS must wake dependent pipelines.
+                    // CodexAstraUlt-2: A failed mandatory VS must wake dependent pipelines.
                     VideoCore::CompleteShaderBuild(shader, compile, [this](const char* reason) {
                         if (mandatory_shader_failures.fetch_add(1) < 8) {
-                            // Log line: Eight mandatory shader failures per title.
+                            // CodexAstraUlt-2 Log Line: Eight mandatory shader failures per title.
                             LOG_ERROR(Render_Vulkan, "Uberhar mandatory VS failed: error={} limit=8",
                                       reason);
                         }
                     });
                     return;
                 }
-                // Unknown compiler and logger failures obey
+                // CodexAstraLocal: Unknown compiler and logger failures obey
                 // the same terminal publication rule as mandatory dependencies.
                 VideoCore::CompleteShaderBuild(shader, compile, [this](const char* reason) {
                     if (ready_shader_failures.fetch_add(1) < 8)
                         LOG_ERROR(Render_Vulkan, "Uberhar optional GPU VS failed: {}", reason);
                 });
             }); } catch (...) {
-                // Enqueue failure cannot leave dependent PSOs waiting forever.
+                // CodexAstraLocal: Enqueue failure cannot leave dependent PSOs waiting forever.
                 shader.MarkFailed();
                 ready_shader_failures.fetch_add(1);
             }
@@ -501,10 +501,10 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseFragmentShader(
     if (new_shader) {
         LOG_NEW_OBJECT(Render_Vulkan, "New FS config {:016X}", fs_config_hash);
 
-        // Freeze inputs before the compiler worker resumes.
+        // CodexAstraUlt-2: Freeze inputs before the compiler worker resumes.
         try { parent.shader_workers.QueueWork([fs_config, user, this, &shader, fs_config_hash,
                                          profile = parent.profile]() {
-            // Publish only after generation, module creation and
+            // CodexAstraUlt-2: Publish only after generation, module creation and
             // cache scheduling finish; never expose a null module as success.
             VideoCore::CompleteShaderBuild(shader, [&] {
                 std::vector<u32> spirv;
@@ -526,12 +526,12 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseFragmentShader(
                 }
             }, [this](const char* reason) {
                 if (mandatory_shader_failures.fetch_add(1) < 8) {
-                    // Log line: Eight mandatory shader failures per title.
+                    // CodexAstraUlt-2 Log Line: Eight mandatory shader failures per title.
                     LOG_ERROR(Render_Vulkan, "Uberhar mandatory FS failed: error={} limit=8", reason);
                 }
             });
         }); } catch (...) {
-                // Enqueue failure cannot leave dependent PSOs waiting forever.
+                // CodexAstraLocal: Enqueue failure cannot leave dependent PSOs waiting forever.
                 shader.MarkFailed();
                 ready_shader_failures.fetch_add(1);
             }
@@ -540,7 +540,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseFragmentShader(
     return std::make_pair(fs_config_hash, &shader);
 }
 
-// Compile the inherited specialized fragment implementation, not a
+// AstraPro: Compile the inherited specialized fragment implementation, not a
 // relaxed approximation. CPU fallback continues until both this module and its
 // GPU pipeline are ready. Independent optional records never alter stock vkch.
 std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseReadyFragmentShader(
@@ -554,11 +554,11 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseReadyFragmentSh
     u32 retry_count{};
     if (const auto it = ready_fragments.find(hash); it != ready_fragments.end()) {
         auto& entry = *it->second;
-        // Compare immutable snapshots without copying a full profile
+        // AstraPro: Compare immutable snapshots without copying a full profile
         // on every ready-cache hit. Collision handling still checks both values.
         if (!(entry.key.config == config) || !(entry.key.profile == parent.profile)) {
             ++ready_fragment_mismatches;
-            return {}; // Full equality, not a hash, admits reuse.
+            return {}; // AstraPro: Full equality, not a hash, admits reuse.
         }
         if (!entry.shader.HasFailed()) entry.last_requested = optional_frame;
         auto& shader = entry.shader;
@@ -568,7 +568,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseReadyFragmentSh
         }
         if (shader.HasFailed() || !shader.Handle()) {
             ++ready_fragment_failed_hits;
-            // Read-only probes never retry. The caller must
+            // CodexAstraLocal: Read-only probes never retry. The caller must
             // re-establish downstream capacity and current exact-key demand.
             if (!allow_build || !entry.retryable || entry.retries >= 2 ||
                 CompileBudget::NowMs() < optional_circuit_until_ms.load(std::memory_order_relaxed) ||
@@ -581,7 +581,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseReadyFragmentSh
             ready_fragments.erase(it);
             ++optional_retry_jobs;
         } else {
-            // Clear a recovered resource failure once, after
+            // CodexAstraLocal: Clear a recovered resource failure once, after
             // the final worker access; ordinary ready reuse adds no table scan.
             if (entry.retries && entry.compiler_released.load(std::memory_order_acquire)) {
                 full_failure_history.Forget(hash, entry.key);
@@ -591,7 +591,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseReadyFragmentSh
             return std::make_pair(hash, &shader);
         }
     }
-    // A read-only probe can reuse a ready module above without
+    // CodexAstraLocal: A read-only probe can reuse a ready module above without
     // creating demand or compilation on a miss. CPU admission starts with this
     // probe before checking the remaining PSO/work capacity.
     if (!allow_build) {
@@ -610,7 +610,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseReadyFragmentSh
         ++ready_fragment_cold;
         return {};
     }
-    // Full and partial optional fragments share the existing
+    // CodexAstraLocal: Full and partial optional fragments share the existing
     // one-thread optional pipeline lane. Neither queues behind an unfinished
     // optional PSO; required generic preparation uses its existing separate lane.
     const bool pending = (warming_ready_fragment && !warming_ready_fragment->IsDone()) ||
@@ -636,20 +636,20 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseReadyFragmentSh
         return {};
     }
     warming_ready_fragment = &entry->shader;
-    // All compiler inputs are immutable owned snapshots. A mutable
+    // AstraPro: All compiler inputs are immutable owned snapshots. A mutable
     // renderer profile must not be read by this worker while emulation resumes.
     const auto device = parent.instance.GetDevice();
-    // Optional queue allocation can fail after owner insertion.
+    // CodexAstraLocal: Optional queue allocation can fail after owner insertion.
     // Publish failed completion so every route keeps its existing complete draw.
     try {
-        // Reuse the existing optional lane; this ready-only
+        // CodexAstraLocal: Reuse the existing optional lane; this ready-only
         // module is never a dependency of an already queued waiting PSO.
         parent.ready_vertex_worker->QueueWork([this, entry, device] {
             const auto start = std::chrono::steady_clock::now();
             bool failed = false;
             try {
                 const auto& [fs, profile] = entry->key;
-                // Honor the ordinary full-shader generator choice
+                // CodexAstraLocal: Honor the ordinary full-shader generator choice
                 // using the entry's immutable Profile and identical compatibility
                 // guard. Both vertex routes retain the same fragment interface;
                 // the caller's existing barycentric/custom checks stay in force.
@@ -664,7 +664,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseReadyFragmentSh
                 } else {
                     ++ready_fragment_glsl_builds;
                     const auto code = GLSL::GenerateFragmentShader(fs, {}, profile);
-                    // Keep the inherited optional GLSL optimizer
+                    // CodexAstraLocal: Keep the inherited optional GLSL optimizer
                     // policy. Direct SPIR-V has no GLSL frontend/optimizer step;
                     // G1 pruning applies only to this full cacheable GLSL branch.
                     generated = CompileGLSL(code, vk::ShaderStageFlagBits::eFragment, "",
@@ -695,20 +695,20 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseReadyFragmentSh
                 failed = true;
                 ++optional_unknown_failures;
                 if (ready_fragment_failures.fetch_add(1) < 8) {
-                    // Log line: Bound failure details; the CPU still renders.
-                    // Diagnostic allocation failure cannot escape a
+                    // AstraPro Log Line: Bound failure details; the CPU still renders.
+                    // CodexAstraLocal: Diagnostic allocation failure cannot escape a
                     // compiler worker and prevent terminal completion publication.
                     try {
                         LOG_ERROR(Render_Vulkan, "Uberhar optional GPU fragment failed: {}", error.what());
                     } catch (...) {}
                 }
             } catch (...) {
-                // ThreadWorker has no task exception boundary.
+                // CodexAstraLocal: ThreadWorker has no task exception boundary.
                 // An opaque optional compiler failure still publishes generic recovery.
                 failed = true;
                 if (ready_fragment_failures.fetch_add(1) < 8) {
                     try {
-                        // Log line: Share the existing eight-failure budget.
+                        // CodexAstraLocal Log Line: Share the existing eight-failure budget.
                         LOG_ERROR(Render_Vulkan, "Uberhar optional fragment failed: unknown exception");
                     } catch (...) {}
                 }
@@ -716,7 +716,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseReadyFragmentSh
             const u64 ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
                                std::chrono::steady_clock::now() - start).count();
             ready_fragment_compile_ns.fetch_add(ns);
-            // Admission permits one optional fragment compiler at a time;
+            // AstraPro: Admission permits one optional fragment compiler at a time;
             // keep atomic stats so progress reporting never races its completion.
             auto maximum = ready_fragment_max_compile_ns.load();
             while (maximum < ns && !ready_fragment_max_compile_ns.compare_exchange_weak(maximum, ns)) {}
@@ -743,7 +743,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseReadyFragmentSh
     return {};
 }
 
-// Optional partial modules retain exact immutable inputs and
+// CodexAstraLocal: Optional partial modules retain exact immutable inputs and
 // terminal completion. A miss never waits or changes the generic shader.
 // Successful programs use independent disk records; the CPU-FS ABI stays exact.
 std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseStaticTevFragmentShader(
@@ -760,7 +760,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseStaticTevFragme
     u32 retry_count{};
     if (const auto found = static_tev_fragments.find(hash); found != static_tev_fragments.end()) {
         auto& entry = *found->second;
-        // Avoid copying the large profile on ready hits, while
+        // CodexAstraLocal: Avoid copying the large profile on ready hits, while
         // retaining every equality that a full key comparison would require.
         if (!(entry.key.family == family) || !(entry.key.profile == parent.profile) ||
             !(entry.key.plan == plan) || entry.key.interface_abi != StaticTevPolicy::CpuInterface ||
@@ -783,7 +783,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseStaticTevFragme
             static_tev_fragments.erase(found);
             ++optional_retry_jobs;
         } else {
-            // A successful bounded retry supersedes its negative record.
+            // CodexAstraLocal: A successful bounded retry supersedes its negative record.
             if (entry.retries && entry.compiler_released.load(std::memory_order_acquire)) {
                 static_failure_history.Forget(hash, entry.key);
                 entry.retries = 0;
@@ -813,7 +813,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseStaticTevFragme
         ++static_tev_busy;
         return {};
     }
-    // Charge before every throwing owner allocation/insertion.
+    // CodexAstraLocal: Charge before every throwing owner allocation/insertion.
     // Failures spend work credit even without a retained owner. Only classified
     // temporary failures receive bounded demand-triggered retries.
     static_module_credit.Spend();
@@ -840,7 +840,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseStaticTevFragme
                     return static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(
                         std::chrono::steady_clock::now() - begin).count());
                 };
-                // Every compiler input comes from this stable
+                // CodexAstraLocal: Every compiler input comes from this stable
                 // owner. Lighting, textures and framebuffer values still arrive
                 // through the unchanged per-draw 128-byte push transport.
                 const auto& key = entry->key;
@@ -853,7 +853,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseStaticTevFragme
                 entry->generation_ns = elapsed(begin);
                 entry->source_bytes = source.size();
                 begin = std::chrono::steady_clock::now();
-                // Partial specialization is optional work and
+                // CodexAstraLocal: Partial specialization is optional work and
                 // explicitly uses the optimized frontend, even though non-TEV
                 // generation remains dynamic. Required generic policy is intact.
                 const auto generated = CompileGLSL(source, vk::ShaderStageFlagBits::eFragment, "",
@@ -886,7 +886,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseStaticTevFragme
                 ReportOptionalFailure("module", "unknown compiler failure", 3);
                 ++optional_unknown_failures;
             }
-            // Completion is the last owner write; progress reads
+            // CodexAstraLocal: Completion is the last owner write; progress reads
             // metrics only after acquiring it, and the parent drains this lane
             // before any shader, layout, pipeline or driver-cache destruction.
             if (failed) {
@@ -932,7 +932,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseFixedGeometrySh
 
         return std::make_pair(gs_config_hash, nullptr);
     } else {
-        // Bound optional quaternion-fixup variants independently of VS.
+        // AstraPro: Bound optional quaternion-fixup variants independently of VS.
         if (ready_only && !fixed_geometry_shaders.contains(gs_config_hash) &&
             fixed_geometry_shaders.size() >= ReadyVertexPolicy::MaxPrograms) {
             ++ready_gs_capped;
@@ -944,9 +944,9 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseFixedGeometrySh
         if (new_shader) {
             LOG_NEW_OBJECT(Render_Vulkan, "New GS config {:016X}", gs_config_hash);
 
-            // Replace mutable worker reads with the same frozen optional
+            // CodexAstraUlt: Replace mutable worker reads with the same frozen optional
             // policy as VS. Mandatory/Custom geometry jobs retain the requested option.
-            // Freeze clip-distance generation with the compiler
+            // CodexAstraLocal: Freeze clip-distance generation with the compiler
             // option from the same producer-side profile; neither setting is read
             // from the mutable parent when this delayed geometry job executes.
             const bool disable_optimizer =
@@ -972,24 +972,24 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseFixedGeometrySh
                     AppendGSConfig(gs_cache, entry, gs_config_hash);
                 };
                 if (!ready_only) {
-                    // Geometry dependencies share mandatory completion rules.
+                    // CodexAstraUlt-2: Geometry dependencies share mandatory completion rules.
                     VideoCore::CompleteShaderBuild(shader, compile, [this](const char* reason) {
                         if (mandatory_shader_failures.fetch_add(1) < 8) {
-                            // Log line: Eight mandatory shader failures per title.
+                            // CodexAstraUlt-2 Log Line: Eight mandatory shader failures per title.
                             LOG_ERROR(Render_Vulkan, "Uberhar mandatory GS failed: error={} limit=8",
                                       reason);
                         }
                     });
                     return;
                 }
-                // Unknown compiler and logger failures obey
+                // CodexAstraLocal: Unknown compiler and logger failures obey
                 // the same terminal publication rule as mandatory dependencies.
                 VideoCore::CompleteShaderBuild(shader, compile, [this](const char* reason) {
                     if (ready_shader_failures.fetch_add(1) < 8)
                         LOG_ERROR(Render_Vulkan, "Uberhar optional GPU GS failed: {}", reason);
                 });
             }); } catch (...) {
-                // Enqueue failure cannot leave dependent PSOs waiting forever.
+                // CodexAstraLocal: Enqueue failure cannot leave dependent PSOs waiting forever.
                 shader.MarkFailed();
                 ready_shader_failures.fetch_add(1);
             }
@@ -1002,7 +1002,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseFixedGeometrySh
 GraphicsPipeline* ShaderDiskCache::GetPipeline(const PipelineInfo& info) {
 
     u64 hash = info.Hash();
-    // Deduplicate equivalent host pipelines without rewriting the guest
+    // AstraEH: Deduplicate equivalent host pipelines without rewriting the guest
     // configuration IDs used by transferable PL/VS/FS/GS records.
     auto shaders = parent.current_shaders;
     if (!parent.instance.UseGeometryShaders() ||
@@ -1014,13 +1014,13 @@ GraphicsPipeline* ShaderDiskCache::GetPipeline(const PipelineInfo& info) {
 
     auto [it, new_pipeline] = graphics_pipelines.try_emplace(optimized_hash);
     if (new_pipeline) {
-        // A known record with a new host object warrants identity investigation.
+        // AstraEH: A known record with a new host object warrants identity investigation.
         ++live_host_pipelines;
         live_host_known_record += known_graphic_pipelines.contains(hash);
         it.value() = std::make_unique<GraphicsPipeline>(
             parent.instance, parent.renderpass_cache, info, *parent.driver_pipeline_cache,
             *parent.pipeline_layout, shaders, &parent.pipeline_workers,
-            // Connect specialization completion to first-ready waits and diagnostics.
+            // AstraEH: Connect specialization completion to first-ready waits and diagnostics.
             parent.SpecializedBuildOptions());
     }
 
@@ -1038,13 +1038,13 @@ GraphicsPipeline* ShaderDiskCache::GetPipeline(const PipelineInfo& info) {
     return it.value().get();
 }
 
-// No new per-draw strings or sets: existing maps provide the census.
+// AstraEH: No new per-draw strings or sets: existing maps provide the census.
 void ShaderDiskCache::ReportUberharStats(const char* kind) const {
-    // Only repeated progress is optional; every final report stays reliable.
+    // CodexAstraUlt: Only repeated progress is optional; every final report stays reliable.
     const auto delivery = std::strcmp(kind, "progress") == 0
                               ? Common::Log::Delivery::Diagnostic
                               : Common::Log::Delivery::Reliable;
-    // TEST-ONLY LOG: Remove after cold/scene-revisit/warm reuse
+    // CodexAstraLocal TEST-ONLY LOG: Remove after cold/scene-revisit/warm reuse
     // qualification. Counters distinguish useful selections from mere disk files.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
         "Uberhar optional cache {}: schema=1 full_evictions={} static_evictions={} "
@@ -1056,19 +1056,19 @@ void ShaderDiskCache::ReportUberharStats(const char* kind) const {
         optional_disk_write_failures.load(), optional_disk_quota_refusals.load(),
         full_module_credit.Credits(), static_module_credit.Credits(),
         full_module_credit.Replenished(), static_module_credit.Replenished());
-    // TEST-ONLY LOG: Retain failure classes/retries/circuit until
+    // CodexAstraLocal TEST-ONLY LOG: Retain failure classes/retries/circuit until
     // recovery is qualified; remove this summary with the cache experiment logs.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
         "Uberhar optional recovery {}: retries={} resource_failures={} source_failures={} "
         "unknown_failures={} device_failures={} circuit_until_ms={} max_key_retries=2",
         kind, optional_retry_jobs.load(), optional_resource_failures.load(), optional_source_failures.load(),
         optional_unknown_failures.load(), optional_device_failures.load(), optional_circuit_until_ms.load());
-    // Existing five-second/final cadence, not per draw.
-    // TEST-ONLY LOG: Effective generator attempts distinguish
+    // AstraPro: Existing five-second/final cadence, not per draw.
+    // CodexAstraLocal TEST-ONLY LOG: Effective generator attempts distinguish
     // direct SPIR-V from G1-pruned GLSL in .53 owner comparisons. Remove the
     // added policy/count fields after generator selection is qualified; keep
     // production failure handling and its bounded error diagnostics intact.
-    // Log line: Replace the earlier blocking progress enqueue; totals stay reliable.
+    // CodexAstraUlt Log Line: Replace AstraPro's blocking progress enqueue; totals stay reliable.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
              "Uberhar ready GPU fragments {}: schema=1 scope=title requests={} ready_hits={} "
              "cold_demand={} busy={} capped={} mismatches={} failed_hits={} unsupported={} lookup_only_misses={} "
@@ -1085,7 +1085,7 @@ void ShaderDiskCache::ReportUberharStats(const char* kind) const {
              ready_fragment_demand.Replacements(), ReadyFragmentPolicy::MaxModules,
              ReadyFragmentPolicy::WarmupDraws, parent.profile.vk_use_spirv_generator != 0,
              ready_fragment_spirv_builds.load(), ready_fragment_glsl_builds.load());
-    // Log line: Bounded title counts and generated byte/time
+    // CodexAstraLocal Log Line: Bounded title counts and generated byte/time
     // totals identify real partial compilation and failure. Generated bytes are
     // neither retained source storage nor opaque driver/GPU memory consumption.
     if (parent.allow_static_cpu_tev) {
@@ -1097,7 +1097,7 @@ void ShaderDiskCache::ReportUberharStats(const char* kind) const {
             generation_ns += entry->generation_ns; frontend_ns += entry->frontend_ns;
             module_ns += entry->module_ns;
         }
-        // Log line: Consume the partial tier's existing demand
+        // CodexAstraLocal Log Line: Consume the partial tier's existing demand
         // replacement count at this bounded cadence. It explains probation
         // turnover, not module eviction, driver memory or GPU execution cost.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
@@ -1115,10 +1115,10 @@ void ShaderDiskCache::ReportUberharStats(const char* kind) const {
             spirv_bytes, generation_ns / 1e6, frontend_ns / 1e6, module_ns / 1e6,
             static_tev_demand.Replacements());
     }
-    // Existing bounded cadence; counts don't imply GPU timings.
-    // Log line: Retain bounded reporting and identify the effective optional
+    // AstraPro: Existing bounded cadence; counts don't imply GPU timings.
+    // CodexAstraUlt Log Line: Retain bounded reporting and identify the effective optional
     // compiler policy separately from the generic/Custom requested optimizer setting.
-    // Log line: This fixed policy label describes optional jobs,
+    // CodexAstraLocal Log Line: This fixed policy label describes optional jobs,
     // not successful compilation, GPU memory savings or the global optimizer toggle.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
              "Uberhar GPU shader admission {}: schema=1 vs_deferred={} vs_capped={} gs_capped={} "
@@ -1127,13 +1127,13 @@ void ShaderDiskCache::ReportUberharStats(const char* kind) const {
              "ready_optimizer_disabled=false ready_optimizer_scope=glsl_only",
              kind, ready_vs_deferred, ready_vs_capped, ready_gs_capped,
              ready_shader_failures.load());
-    // Log line: Same bounded report cadence; counts objects, not completed compiles.
+    // AstraEH Log Line: Same bounded report cadence; counts objects, not completed compiles.
     LOG_INFO(Render_Vulkan,
              "Uberhar execution origins {}: startup_host={} startup_guest={} live_host={} "
              "live_host_known_record={} fragment_modules={}",
              kind, startup_host_pipelines, startup_guest_records, live_host_pipelines,
              live_host_known_record, fragment_shaders.size());
-    // Log line: bounded aggregate identifying module/pipeline reuse and foreground work.
+    // AstraEH Log Line: bounded aggregate identifying module/pipeline reuse and foreground work.
     LOG_INFO(Render_Vulkan,
              "Uberhar execution cache {}: guest_pipeline_records={} host_pipelines={} "
              "vertex_configs={} vertex_modules={} live_vs_codegen={} vs_codegen_ms={:.3f} "
@@ -1562,7 +1562,7 @@ bool ShaderDiskCache::InitVSCache(const std::atomic_bool& stop_loading,
                         reinterpret_cast<const u32*>(spirv_data), spirv_size / sizeof(u32));
 
                     iter_prog->second.module = CompileSPV(spirv, parent.instance.GetDevice());
-                    // A failed cached module is complete but never usable.
+                    // CodexAstraUlt-2: A failed cached module is complete but never usable.
                     iter_prog->second.PublishModule();
 
                     if (!iter_prog->second.module) {
@@ -1720,7 +1720,7 @@ bool ShaderDiskCache::InitVSCache(const std::atomic_bool& stop_loading,
                     auto spirv = CompileGLSL(program_glsl, vk::ShaderStageFlagBits::eVertex);
 
                     iter_prog->second.module = CompileSPV(spirv, parent.instance.GetDevice());
-                    // Regenerated dependencies also publish failed completion.
+                    // CodexAstraUlt-2: Regenerated dependencies also publish failed completion.
                     iter_prog->second.PublishModule();
 
                     if (regenerate_file) {
@@ -1865,7 +1865,7 @@ bool ShaderDiskCache::InitFSCache(const std::atomic_bool& stop_loading,
                         reinterpret_cast<const u32*>(spirv_data), spirv_size / sizeof(u32));
 
                     iter_spirv->second.module = CompileSPV(spirv, parent.instance.GetDevice());
-                    // A failed cached fragment must not enter pipeline creation.
+                    // CodexAstraUlt-2: A failed cached fragment must not enter pipeline creation.
                     iter_spirv->second.PublishModule();
 
                     if (!iter_spirv->second.module) {
@@ -1954,7 +1954,7 @@ bool ShaderDiskCache::InitFSCache(const std::atomic_bool& stop_loading,
             spirv = CompileGLSL(code_glsl, vk::ShaderStageFlagBits::eFragment);
             shader.module = CompileSPV(spirv, parent.instance.GetDevice());
         }
-        // Reject unsuccessful regeneration before any dependent draw.
+        // CodexAstraUlt-2: Reject unsuccessful regeneration before any dependent draw.
         shader.PublishModule();
 
         if (regenerate_file) {
@@ -2100,7 +2100,7 @@ bool ShaderDiskCache::InitGSCache(const std::atomic_bool& stop_loading,
                         reinterpret_cast<const u32*>(spirv_data), spirv_size / sizeof(u32));
 
                     iter_spirv->second.module = CompileSPV(spirv, parent.instance.GetDevice());
-                    // Cached geometry follows the same dependency contract.
+                    // CodexAstraUlt-2: Cached geometry follows the same dependency contract.
                     iter_spirv->second.PublishModule();
 
                     if (!iter_spirv->second.module) {
@@ -2182,7 +2182,7 @@ bool ShaderDiskCache::InitGSCache(const std::atomic_bool& stop_loading,
 
         spirv = CompileGLSL(code_glsl, vk::ShaderStageFlagBits::eGeometry);
         shader.module = CompileSPV(spirv, parent.instance.GetDevice());
-        // Geometry regeneration publishes a null module as failure.
+        // CodexAstraUlt-2: Geometry regeneration publishes a null module as failure.
         shader.PublishModule();
 
         if (regenerate_file) {
@@ -2321,7 +2321,7 @@ bool ShaderDiskCache::InitPLCache(const std::atomic_bool& stop_loading,
             }
 
             // Build the pipeline using the cached pipeline info.
-            // Use the same host-module/active-state key on cache reload as
+            // AstraEH: Use the same host-module/active-state key on cache reload as
             // on first play. Guest shader IDs remain resolvable in the disk records.
             const u64 pl_hash_opt = entry->pl_info.ExecutionHash(
                 parent.instance.IsExtendedDynamicStateSupported(), HostShaderIds(shaders));
@@ -2336,7 +2336,7 @@ bool ShaderDiskCache::InitPLCache(const std::atomic_bool& stop_loading,
             it_pl.value() = std::make_unique<GraphicsPipeline>(
                 parent.instance, parent.renderpass_cache, info, *parent.driver_pipeline_cache,
                 *parent.pipeline_layout, shaders, &parent.pipeline_workers,
-                // Disk-loaded pipelines must publish to the same completion signal.
+                // AstraEH: Disk-loaded pipelines must publish to the same completion signal.
                 parent.SpecializedBuildOptions());
 
             it_pl.value()->TryBuild(false);

@@ -9,12 +9,12 @@
 #include <chrono>
 #include <cstddef>
 #include <mutex>
-#include <string> // Bounded, infrequent settings snapshots.
+#include <string> // AstraEH: Bounded, infrequent settings snapshots.
 #include "common/bit_field.h"
 #include "common/common_types.h"
 #include "common/thread.h"
 #include "common/uberhar_frame_telemetry.h"
-#include "core/uberhar_frame_diagnostics.h" // Overlay-independent frame evidence.
+#include "core/uberhar_frame_diagnostics.h" // AstraEH: Overlay-independent frame evidence.
 
 namespace Core {
 
@@ -91,12 +91,12 @@ public:
                         u32 effective_resolution);
     void EndGameFrame();
 
-    // Actual settings application and explicit scene markers break
+    // CodexAstraLocal: Actual settings application and explicit scene markers break
     // homogeneous sections. No preferences are changed; scene zero means unknown.
     void NotifyTelemetryContextChanged() { telemetry_generation.fetch_add(1, std::memory_order_relaxed); }
     void SetTelemetryScene(u64 scene) { telemetry_scene.store(scene, std::memory_order_relaxed); }
 
-    // Call on the core loop around an actual pause or modal core-error wait.
+    // AstraEH: Call on the core loop around an actual pause or modal core-error wait.
     void BeginUberharPause(const char* reason);
     void EndUberharPause();
 
@@ -137,9 +137,9 @@ public:
     static bool game_frames_updated;
 
 private:
-    // Fixed counters and bounded summaries; protected by the existing stats mutex.
+    // AstraEH: Fixed counters and bounded summaries; protected by the existing stats mutex.
     void LogUberharFrames(const char* kind, const UberharFrameDiagnostics::Counters& data) const;
-    // Sample at startup, five-second boundaries, resume and final shutdown.
+    // AstraEH: Sample at startup, five-second boundaries, resume and final shutdown.
     void LogUberharSettings(const char* event);
     void LogFrameTelemetry(u32 reason, bool final = false);
     void LogFrameTelemetryContext();
@@ -150,7 +150,7 @@ private:
     u64 uberhar_settings_changes{};
     UberharFrameDiagnostics uberhar_frames;
     u64 uberhar_game_frames{}, uberhar_pause_count{}, uberhar_paused_ns{};
-    u64 uberhar_phase_token{}, uberhar_phase_details{}; // Bounded transition logging.
+    u64 uberhar_phase_token{}, uberhar_phase_details{}; // AstraEH: Bounded transition logging.
     const u64 uberhar_session;
     const std::chrono::steady_clock::time_point uberhar_start = std::chrono::steady_clock::now();
     std::chrono::steady_clock::time_point uberhar_pause_start{};

@@ -1,4 +1,4 @@
-// Source-extracted NCCH/CIA crypto runs with generated synthetic
+// CodexAstraLocal: Source-extracted NCCH/CIA crypto runs with generated synthetic
 // inputs and real AES/SHA; supplied-key storage and file endpoints are controlled.
 #include <algorithm>
 #include <array>
@@ -37,7 +37,7 @@ void InitKeys() { ++initializations; }
 void SetKeyY(KeySlotID slot, const std::array<u8, 16>& value) { supplied_y[static_cast<unsigned>(slot)] = value; }
 bool IsNormalKeyAvailable(KeySlotID slot) { return available[static_cast<unsigned>(slot)]; }
 std::array<u8, 16> GetNormalKey(KeySlotID slot) {
-    // Deliberately synthetic slot transformation. This verifies
+    // CodexAstraLocal: Deliberately synthetic slot transformation. This verifies
     // caller selection/availability, never Nintendo's normal-key scrambler.
     auto value = supplied_y[static_cast<unsigned>(slot)];
     for (auto& byte : value) byte ^= static_cast<u8>(0x31 + 23 * static_cast<unsigned>(slot));

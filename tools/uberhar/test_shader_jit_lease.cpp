@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Execute real leased JIT programs after setup/cache retirement,
+// CodexAstraLocal: Execute real leased JIT programs after setup/cache retirement,
 // with deliberately colliding source hashes and independently owned uniforms.
 #include <array>
 #include <atomic>
@@ -20,7 +20,7 @@
 #include "video_core/shader/shader_interpreter.h"
 #include "video_core/shader/shader_jit.h"
 
-// Diagnostic services alone are adapted; both interpreter and
+// CodexAstraLocal: Diagnostic services alone are adapted; both interpreter and
 // generated code operate on the actual production setup/unit/uniform layouts.
 namespace Common::Log {
 void Stop() {}
@@ -30,7 +30,7 @@ void FmtLogMessageImpl(Class, Level level, const char*, unsigned, const char*,
 }
 }
 
-// A friend declaration is injected only into the test header.
+// CodexAstraLocal: A friend declaration is injected only into the test header.
 // Observing a weak reference to the actual cache owner catches a missing lease
 // before executing freed code; it neither extends ownership nor changes selection.
 namespace Pica::Shader {
@@ -54,7 +54,7 @@ void Need(bool value, const char* why) {
     if (!value) throw std::runtime_error(why);
 }
 
-// Zero reported prefix lengths force genuine identical cache
+// CodexAstraLocal: Zero reported prefix lengths force genuine identical cache
 // hash inputs while full generated programs/descriptors remain distinguishable.
 struct Program {
     ProgramCode code{};
@@ -88,7 +88,7 @@ struct Program {
     }
 };
 
-// Compare both raw output banks and all explicit architectural
+// CodexAstraLocal: Compare both raw output banks and all explicit architectural
 // state for small exact arithmetic, including lanes/registers untouched by code.
 void Compare(const ShaderRunLease& lease, const Program& program, const Uniforms& uniforms,
              u32 entry, u32 seed) {
@@ -132,7 +132,7 @@ void Compare(const ShaderRunLease& lease, const Program& program, const Uniforms
     }
 }
 
-// Exercise actual load invalidation without linking an unrelated
+// CodexAstraLocal: Exercise actual load invalidation without linking an unrelated
 // serialization backend. This no-change loading archive still runs the real
 // ShaderSetup serialize loading branch, which must invalidate a prepared lease.
 struct LoadingArchive {
@@ -195,7 +195,7 @@ void BindingsAndReuse() {
     jit.SetupBatch(a, 0);
     Need(jit.LeaseForDraw(a).OwnerIdentity() == first.OwnerIdentity(), "exact source owner not reused");
     Compare(first, add, a.uniforms, 0, 5);
-    // A newly constructed setup can reuse address and local epoch
+    // CodexAstraLocal: A newly constructed setup can reuse address and local epoch
     // but has no prepared cached_shader; stale two-binding identity must not pass.
     alignas(ShaderSetup) std::array<std::byte, sizeof(ShaderSetup)> storage;
     auto* reused = new (storage.data()) ShaderSetup;
@@ -232,7 +232,7 @@ void Lifetime() {
              lease.OwnerIdentity() == nullptr, "moved-from lease retained borrowed access");
     Need(copy.OwnerIdentity() == moved.OwnerIdentity(), "copied lease changed owner");
     Compare(copy, add, owned, 0, 8);
-    // Separate packet uniforms and ShaderUnits are used by each
+    // CodexAstraLocal: Separate packet uniforms and ShaderUnits are used by each
     // thread, while only immutable generated code/source is shared after teardown.
     std::array<std::exception_ptr, 4> errors{};
     std::vector<std::thread> workers;

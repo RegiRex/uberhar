@@ -2,9 +2,9 @@
 // Licensed under GPLv2 or any later version; see license.txt.
 #include <algorithm>
 #include <cstring>
-#include <limits> // Defined singular/unused-derivative regression inputs.
+#include <limits> // CodexAstraLocal: Defined singular/unused-derivative regression inputs.
 #ifdef UBERHAR_SOFTWARE_HELPER_PROBE
-// The small CI gate reuses these exact helper expectations
+// CodexAstraLocal: The small CI gate reuses these exact helper expectations
 // without linking the guest system; native CTest also runs the real triangles.
 #include "catch_amalgamated.hpp"
 #else
@@ -13,14 +13,14 @@
 #include "common/color.h"
 #include "common/settings.h"
 #ifndef UBERHAR_SOFTWARE_HELPER_PROBE
-#include <sstream> // Round-trip the actual first-candidate archive, not a substitute.
-#include <json.hpp> // Verify invocation/entry ownership in the actual capsule metadata.
+#include <sstream> // CodexAstraLocal: Round-trip the actual first-candidate archive, not a substitute.
+#include <json.hpp> // CodexAstraLocal: Verify invocation/entry ownership in the actual capsule metadata.
 #include <nihstro/inline_assembly.h>
 #include "common/archives.h"
 #include "core/core.h"
 #include "core/memory.h"
 #include "video_core/pica/pica_core.h"
-#include "video_core/renderer_software/sw_lighting.h" // Real multi-light LUT reuse.
+#include "video_core/renderer_software/sw_lighting.h" // CodexAstraLocal: Real multi-light LUT reuse.
 #include "video_core/renderer_software/sw_rasterizer.h"
 #include "video_core/shader/shader.h"
 #endif
@@ -32,7 +32,7 @@
 
 #ifndef UBERHAR_SOFTWARE_HELPER_PROBE
 namespace SwRenderer {
-// Inspect real private admission and created participants;
+// CodexAstraLocal: Inspect real private admission and created participants;
 // no alternative raster loop or copied filtering implementation is the oracle.
 struct SoftwareRendererTestAccess {
     static bool Safe(RasterizerSoftware& raster, const Pica::RegsInternal& regs) {
@@ -42,7 +42,7 @@ struct SoftwareRendererTestAccess {
     }
     static unsigned Workers(const RasterizerSoftware& raster) { return raster.sw_workers.CreatedWorkers(); }
     static unsigned Available(const RasterizerSoftware& raster) { return raster.sw_workers.Available(); }
-    // Use the real private mapper and sample consumer with
+    // CodexAstraLocal: Use the real private mapper and sample consumer with
     // deliberately undefined unused helpers; no duplicated filtering oracle.
     static auto Sample(RasterizerSoftware& raster, const Pica::RegsInternal& regs, float u,
                        float v, float w, bool footprint) {
@@ -63,7 +63,7 @@ struct SoftwareRendererTestAccess {
 };
 }
 namespace Pica {
-// Exercise the real demand/serializer/proof seam without writing
+// CodexAstraLocal: Exercise the real demand/serializer/proof seam without writing
 // diagnostics into a user's dump directory or replacing shader execution.
 struct SoftwareProducerTestAccess {
     using GeometryEntry = PicaCore::SoftwareGeometryEntry;
@@ -85,7 +85,7 @@ struct SoftwareProducerTestAccess {
         return pica.MakeSoftwareProducerSnapshot(mask, Invalid(mask, output), output,
             setup, unit, fresh ? 0 : 1, 17, "fixture_cpu", fresh, post, 0x12345678ULL);
     }
-    // Drive the actual GS boundary/emitter from the fixture;
+    // CodexAstraLocal: Drive the actual GS boundary/emitter from the fixture;
     // only file retention is replaced by an owned in-memory snapshot consumer.
     static void Begin(PicaCore& pica, GeometryEntry& entry, bool begin) {
         pica.BeginSoftwareGeometry(entry, begin);
@@ -136,7 +136,7 @@ Config Sampler(u32 size = 8, u32 max = 0) {
 }
 
 TEST_CASE("Software LCD capture bounds rotation formats and eyes", "[software]") {
-    // A padded 2x3 source must become [b,d,f,a,c,e], not
+    // CodexAstraLocal: A padded 2x3 source must become [b,d,f,a,c,e], not
     // include padding or the byte immediately beyond its last visible row.
     Pica::FramebufferConfig fb{};
     fb.width.Assign(2); fb.height.Assign(3);
@@ -165,7 +165,7 @@ TEST_CASE("Software LCD capture bounds rotation formats and eyes", "[software]")
         for (u32 i = 0; i < order.size(); ++i)
             CHECK(std::memcmp(captured.pixels.data() + i * 4, colors[order[i]].AsArray(), 4) == 0);
         CHECK_THROWS_AS(SwRenderer::CaptureScreen(fb, fill, std::span<const u8>{input}.first(input.size()-1)), VideoCore::ShaderRecoveryError);
-        // Format/stride are independent guest register writes.
+        // CodexAstraLocal: Format/stride are independent guest register writes.
         // A wider width register must use the same bounded visible row as the
         // accelerated displays, preserving rotation without reading the next row.
         std::vector<u8> compact(6 * bpp);
@@ -192,7 +192,7 @@ TEST_CASE("Software LCD capture bounds rotation formats and eyes", "[software]")
 
 #ifndef UBERHAR_SOFTWARE_HELPER_PROBE
 TEST_CASE("Software LCD startup register transitions", "[software][software-startup]") {
-    // Exercise actual PICA boot registers and physical VRAM,
+    // CodexAstraLocal: Exercise actual PICA boot registers and physical VRAM,
     // followed by separate format/stride writes before the first guest draw.
     // This is a source-defined startup transition, not a claimed Thor register dump.
     Core::System system;
@@ -243,7 +243,7 @@ TEST_CASE("Software ordinary mip filters and signed border taps", "[software][so
         return SwRenderer::SampleTexture(data, layout, config, u, v, lod, Game);
     };
     CHECK(sample(1.f/32, .5f/32, -1).x == 200);
-    // Register MIN_LOD applies before min/mag selection,
+    // CodexAstraLocal: Register MIN_LOD applies before min/mag selection,
     // matching GL_TEXTURE_MIN_LOD and Vulkan minLod (Khronos Samplers mapping).
     config.lod.min_level.Assign(2);
     CHECK(sample(1.f/8, .5f/8, -4).x == 100);
@@ -267,7 +267,7 @@ TEST_CASE("Software ordinary mip filters and signed border taps", "[software][so
     CHECK(SwRenderer::TextureLod(quad, 0, 32, 32) == 3.f);
     CHECK_THROWS_AS(SwRenderer::SampleTexture(std::span<const u8>{data}.first(2), layout, config,
         0,0,0,Game), VideoCore::ShaderRecoveryError);
-    // Fixed LOD needs no derivative; consumed UV/memory still
+    // CodexAstraLocal: Fixed LOD needs no derivative; consumed UV/memory still
     // must be valid. Nonzero fixed LOD uses minification before image clamping.
     const auto nan = std::numeric_limits<float>::quiet_NaN();
     config.wrap_s.Assign(Config::ClampToEdge);
@@ -287,7 +287,7 @@ TEST_CASE("Software shadow PCF compares depth before filtering", "[software][sof
     const auto config = Sampler();
     const auto layout = SwRenderer::MakeTextureLayout(config, Format::RGBA8, true);
     std::vector<u8> data(layout.bytes);
-    // Packed color has intensity in R and big-endian D24 in
+    // CodexAstraLocal: Packed color has intensity in R and big-endian D24 in
     // guest bytes. Depth equality must fail, and two depths must compare first.
     for (u32 y = 0; y < 8; ++y) for (u32 x = 0; x < 8; ++x)
         Put(data, layout, 0, x, y, {200,static_cast<u8>(x & 1 ? 20 : 10),0,0});
@@ -296,7 +296,7 @@ TEST_CASE("Software shadow PCF compares depth before filtering", "[software][sof
     CHECK(SwRenderer::SampleShadow(data, layout, 1.f/8,.5f/8,0,false).x == 200);
     CHECK(SwRenderer::SampleShadow(data, layout, 0,.5f/8,30,false).x == 128);
     CHECK(SwRenderer::SampleShadow(data, layout, 0,.5f/8,30,true).x == 0);
-    // Far finite coordinates have defined PCF border/edge
+    // CodexAstraLocal: Far finite coordinates have defined PCF border/edge
     // values before conversion. Near-border mixed taps must stay fractional.
     const float large = std::numeric_limits<float>::max();
     for (float outside : {-large, large}) {
@@ -316,12 +316,12 @@ TEST_CASE("Software shadow PCF compares depth before filtering", "[software][sof
 }
 
 TEST_CASE("Software texture demand follows consumed TEV and lighting operands", "[software][software-sampling][software-liveness]") {
-    // Reserved/unused operand fields cannot map guest texture
+    // CodexAstraLocal: Reserved/unused operand fields cannot map guest texture
     // bytes. Keep Software's existing stage0 alpha Previous behavior explicit.
     using Stage = Pica::TexturingRegs::TevStageConfig;
     using Source = Stage::Source;
     std::array<Stage, 6> stages{};
-    // Earlier-stage expectations require an actual chain to
+    // CodexAstraLocal: Earlier-stage expectations require an actual chain to
     // final output; a later Replace would deliberately make them dead.
     for (u32 i = 1; i < stages.size(); ++i) {
         stages[i].color_source1.Assign(Source::Previous);
@@ -350,7 +350,7 @@ TEST_CASE("Software texture demand follows consumed TEV and lighting operands", 
     s = {};
     lighting.disable.Assign(0); lighting.config0.enable_shadow.Assign(1);
     lighting.config0.shadow_selector.Assign(3);
-    // Enabled but unconsumed lighting cannot request its
+    // CodexAstraLocal: Enabled but unconsumed lighting cannot request its
     // shadow/bump inputs. A late executed operand must restore that demand.
     CHECK(mask() == 0);
     CHECK(demand().primary_color);
@@ -363,7 +363,7 @@ TEST_CASE("Software texture demand follows consumed TEV and lighting operands", 
     lighting.disable.Assign(1); CHECK(mask() == 0);
     stages[5].color_source1.Assign(Source::Texture2); CHECK(mask() == 4);
 
-    // Pure backward dependencies preserve independent channel
+    // CodexAstraLocal: Pure backward dependencies preserve independent channel
     // paths and the two-stage buffer delay. No value-based zero/NaN folding.
     const auto reset = [&] {
         for (auto& stage : stages) {
@@ -425,7 +425,7 @@ TEST_CASE("Software texture demand follows consumed TEV and lighting operands", 
     stages[0].alpha_source3.Assign(Source::Texture0);
     CHECK_FALSE(analyze().Uses(Source::Texture0));
     CHECK(analyze(0, 0, Policy::GeneratedGlsl).Uses(Source::Texture0));
-    // A captured live texture chain remains demanded even if
+    // CodexAstraLocal: A captured live texture chain remains demanded even if
     // another captured program overwrites it. No game-specific admission exists.
     reset();
     stages[0].sources_raw = 0x00030003;
@@ -454,7 +454,7 @@ TEST_CASE("Software cube filtering crosses edges with owned face identity", "[so
 }
 
 TEST_CASE("Software texel memo preserves filtered formats mip faces and shadow", "[software][software-memo]") {
-    // Compare the real sampler's new tap source with its live
+    // CodexAstraLocal: Compare the real sampler's new tap source with its live
     // decoder over finite synthetic bytes. No copied filtering/ETC oracle or
     // game shader is used. Per-format memos cover mip changes; shared-face and
     // same-pointer/different-format key checks are separate cases below.
@@ -525,7 +525,7 @@ TEST_CASE("Software texel memo preserves filtered formats mip faces and shadow",
 }
 
 TEST_CASE("Software texel memo admission and lifetime preserve live writes", "[software][software-memo]") {
-    // No alias proof can authorize reuse during concurrent
+    // CodexAstraLocal: No alias proof can authorize reuse during concurrent
     // writes. Intentionally changing bytes here exposes that distinction:
     // admitted immutable samples reuse, bypass and a fresh group see new bytes.
     CHECK(SwRenderer::CanMemoizeTexels(true, false));
@@ -560,13 +560,13 @@ TEST_CASE("Software texel memo admission and lifetime preserve live writes", "[s
 #ifndef UBERHAR_SOFTWARE_HELPER_PROBE
 TEST_CASE("Software producer capsule preserves demanded inputs and carry limits",
           "[software][software-producer]") {
-    // The first candidate is evidence, not an injected renderer
+    // CodexAstraLocal: The first candidate is evidence, not an injected renderer
     // error. Actual CPU shader output and the native save serializers must retain
     // NaN payloads, mapping and post-carry without inventing a replay pre-state.
     using Access = Pica::SoftwareProducerTestAccess;
     using Semantic = Pica::RasterizerRegs::VSOutputAttributes;
     using Stage = Pica::TexturingRegs::TevStageConfig;
-    // Select the retained internal backend directly after UI
+    // CodexAstraLocal: Select the retained internal backend directly after UI
     // model retirement, then restore its prior effective API and JIT setting.
     const auto old_api = Settings::values.graphics_api.GetValue();
     const auto old_jit = Settings::values.use_shader_jit.GetValue();
@@ -591,7 +591,7 @@ TEST_CASE("Software producer capsule preserves demanded inputs and carry limits"
     const auto nan = std::bit_cast<Pica::f24>(0x7fc12345U);
     semantic.tc0.x = nan;
     CHECK(Access::Invalid(Access::Mask(pica), semantic) == 0);
-    // Keep stage0 connected to final output so the producer
+    // CodexAstraLocal: Keep stage0 connected to final output so the producer
     // fixture observes genuinely consumed attributes, not overwritten values.
     for (auto* stage : {&regs.texturing.tev_stage1, &regs.texturing.tev_stage2,
                        &regs.texturing.tev_stage3, &regs.texturing.tev_stage4,
@@ -660,7 +660,7 @@ TEST_CASE("Software producer capsule preserves demanded inputs and carry limits"
     const auto output = Access::Run(pica, setup, unit);
     REQUIRE(Access::Invalid(Access::Mask(pica), output) == (1U << Semantic::TEXCOORD0_U));
     const auto snapshot = Access::Snapshot(pica, setup, unit, output, false);
-    // The same capsule remains evidence on other hosts, but
+    // CodexAstraLocal: The same capsule remains evidence on other hosts, but
     // only the recorded exact FP-control contracts authorize value replay.
 #if (defined(__aarch64__) && (defined(__GNUC__) || defined(__clang__))) || \
     defined(__i386__) || defined(__x86_64__)
@@ -699,7 +699,7 @@ TEST_CASE("Software producer capsule preserves demanded inputs and carry limits"
     const auto replay_output = Access::Run(pica, restored_setup, replay);
     CHECK(std::bit_cast<u32>(replay_output.tc0.x) == std::bit_cast<u32>(output.tc0.x));
 
-    // A current input cannot reconstruct a prior invocation's
+    // CodexAstraLocal: A current input cannot reconstruct a prior invocation's
     // mutable temporary. Fresh carry is bounded; late effects still refuse it.
     auto carry = compile({{Op::NOP}, {Op::MOV, Dest::MakeOutput(0), Source::MakeTemporary(0)},
         {Op::MOV, Dest::MakeTemporary(0), Source::MakeInput(0)}, {Op::END}});
@@ -724,7 +724,7 @@ TEST_CASE("Software producer capsule preserves demanded inputs and carry limits"
 
 TEST_CASE("Software geometry capsule owns the producing emit and entry carry",
           "[software][software-producer-geometry]") {
-    // A later EMIT may publish an older slot. Exercise real
+    // CodexAstraLocal: A later EMIT may publish an older slot. Exercise real
     // interpreter/GeometryPipeline/emitter code and keep the captured producer's
     // source/entry, never the later publisher's uniforms or post-state.
     using Access = Pica::SoftwareProducerTestAccess;
@@ -733,7 +733,7 @@ TEST_CASE("Software geometry capsule owns the producing emit and entry carry",
     using Op = nihstro::OpCode::Id;
     using Dest = nihstro::DestRegister;
     using Source = nihstro::SourceRegister;
-    // Select the retained internal backend directly after UI
+    // CodexAstraLocal: Select the retained internal backend directly after UI
     // model retirement, then restore its prior effective API and JIT setting.
     const auto old_api = Settings::values.graphics_api.GetValue();
     const auto old_jit = Settings::values.use_shader_jit.GetValue();
@@ -754,7 +754,7 @@ TEST_CASE("Software geometry capsule owns the producing emit and entry carry",
         stage->color_source1.Assign(Stage::Source::Constant);
         stage->alpha_source1.Assign(Stage::Source::Constant);
     }
-    // Keep stage0 connected to final output so the producer
+    // CodexAstraLocal: Keep stage0 connected to final output so the producer
     // fixture observes genuinely consumed attributes, not overwritten values.
     for (auto* stage : {&regs.texturing.tev_stage1, &regs.texturing.tev_stage2,
                        &regs.texturing.tev_stage3, &regs.texturing.tev_stage4,
@@ -840,7 +840,7 @@ TEST_CASE("Software geometry capsule owns the producing emit and entry carry",
     CHECK(entry.pending[0]->metadata.find("upstream VS") != std::string::npos);
     CHECK(metadata.at("geometry").at("written_attribute_count") == 1);
 
-    // Decode the actual schema-2 extension. It must retain the
+    // CodexAstraLocal: Decode the actual schema-2 extension. It must retain the
     // pre-entry state, including carry/input and bool15 BEFORE the pipeline sets
     // it after Run; neither the second emit nor next shader may replace it.
     Pica::RegsInternal restored_regs{};
@@ -900,7 +900,7 @@ TEST_CASE("Software geometry capsule owns the producing emit and entry carry",
     CHECK(std::bit_cast<u32>(publication_output.tc0.x) == 0x7fc12345U);
     CHECK(retained->payload.size() < 64 * 1024);
 
-    // This finite synthetic GS can reproduce NEW slot values
+    // CodexAstraLocal: This finite synthetic GS can reproduce NEW slot values
     // from its actual entry. That check does not qualify arbitrary captured GS
     // termination, previous buffered primitives, full frames or GPU equivalence.
     Pica::GeometryShaderUnit replay;
@@ -919,7 +919,7 @@ TEST_CASE("Software geometry capsule owns the producing emit and entry carry",
     CHECK(std::bit_cast<u32>(replay_writes[0][0].x) == 0x7fc12345U);
     CHECK(replay_writes[1][0].x == Pica::f24::One());
 
-    // A non-publishing invalid slot may be overwritten before
+    // CodexAstraLocal: A non-publishing invalid slot may be overwritten before
     // any triangle uses it. The pending capsule must disappear rather than
     // consume the once-only retained incident or blame a later finite vertex.
     retained.reset();
@@ -935,7 +935,7 @@ TEST_CASE("Software geometry capsule owns the producing emit and entry carry",
     Access::SetupGeometry(pica); Access::SubmitGeometry(pica, input);
     CHECK_FALSE(retained.has_value());
 
-    // Observe an unused signaling color lane through the real
+    // CodexAstraLocal: Observe an unused signaling color lane through the real
     // nonfatal wrapper. Even conversion's FP effects are restored; finite UVs
     // do not request file retention or a new renderer error.
     mapping.map_z.Assign(Semantic::COLOR_R);
@@ -948,7 +948,7 @@ TEST_CASE("Software geometry capsule owns the producing emit and entry carry",
     CHECK_FALSE(entry.pending[0].has_value());
     Access::Begin(pica, entry, false);
 
-    // Throwing optional observers cannot cancel original
+    // CodexAstraLocal: Throwing optional observers cannot cancel original
     // publication or leave entry active. No renderer/sampler error is injected.
     handlers.invocation_observer = [](bool) { throw std::runtime_error{"observer only"}; };
     handlers.emit_observer = [](const Pica::AttributeBuffer&, u32, bool) { throw std::runtime_error{"observer only"}; };
@@ -962,7 +962,7 @@ TEST_CASE("Software geometry capsule owns the producing emit and entry carry",
 }
 
 TEST_CASE("Software actual demanded sampling and fixed helper ownership", "[software][software-sampling]") {
-    // Real MemorySystem/raster admission must not touch an
+    // CodexAstraLocal: Real MemorySystem/raster admission must not touch an
     // enabled, malformed unused texture. Changing the actual consumer restores
     // its refusal; fixed projection LOD ignores only unused helper values.
     const auto old_workers = Settings::values.software_renderer_workers.GetValue();
@@ -984,7 +984,7 @@ TEST_CASE("Software actual demanded sampling and fixed helper ownership", "[soft
     for (u32 y = 0; y < 16; ++y) for (u32 x = 0; x < 16; ++x)
         Put(bytes, layout, 0, x, y, {41,82,123,255});
     using Source = Pica::TexturingRegs::TevStageConfig::Source;
-    // A chain to the final stage keeps this sampler control
+    // CodexAstraLocal: A chain to the final stage keeps this sampler control
     // live after backward TEV preparation; unused malformed units stay dead.
     for (auto* stage : {&regs.texturing.tev_stage1, &regs.texturing.tev_stage2,
                        &regs.texturing.tev_stage3, &regs.texturing.tev_stage4,
@@ -1010,10 +1010,10 @@ TEST_CASE("Software actual demanded sampling and fixed helper ownership", "[soft
 }
 
 TEST_CASE("Software actual triangle budgets and alias admission", "[software]") {
-    // Assign changes only each register field, preserving its
+    // CodexAstraLocal: Assign changes only each register field, preserving its
     // neighboring fields. Restore global controls; use actual tiled guest memory,
     // actual rasterization/TEV/depth and synchronous worker joins for each mode.
-    // Preserve the same internal software rasterizer contract
+    // CodexAstraLocal: Preserve the same internal software rasterizer contract
     // without a retired mode enum; restore API and worker budget on every exit.
     const auto old_workers=Settings::values.software_renderer_workers.GetValue();
     const auto old_api=Settings::values.graphics_api.GetValue();
@@ -1047,7 +1047,7 @@ TEST_CASE("Software actual triangle budgets and alias admission", "[software]") 
         return v;
     };
     const auto a=vertex(-.9f,-.9f),b=vertex(.9f,-.9f),c=vertex(-.9f,.9f),d=vertex(.9f,.9f);
-    // The compared triangles really consume filtered tiled
+    // CodexAstraLocal: The compared triangles really consume filtered tiled
     // texture bytes through TEV, rather than only exercising a flat-color loop.
     regs.texturing.main_config.texture0_enable.Assign(1);
     regs.texturing.texture0=Sampler(64);
@@ -1065,7 +1065,7 @@ TEST_CASE("Software actual triangle budgets and alias admission", "[software]") 
     }
     std::vector<u8> reference;
     for (u32 budget : {1U,2U,0U}) {
-        // Recreate a renderer at the same storage location and
+        // CodexAstraLocal: Recreate a renderer at the same storage location and
         // address: cached attachments must initialize even after an earlier one.
         INFO("Software participant budget " << budget);
         Settings::values.software_renderer_workers=budget;
@@ -1109,7 +1109,7 @@ TEST_CASE("Software actual triangle budgets and alias admission", "[software]") 
 
 TEST_CASE("Software prepared fragment demand preserves actual triangle outputs",
           "[software][software-preparation]") {
-    // Exercise the real joined triangle consumer, not a second
+    // CodexAstraLocal: Exercise the real joined triangle consumer, not a second
     // TEV evaluator. Literal byte expectations expose stage order, arity,
     // quantization, delayed-buffer timing and Software's stage0 alpha rule.
     const auto old_workers = Settings::values.software_renderer_workers.GetValue();
@@ -1182,7 +1182,7 @@ TEST_CASE("Software prepared fragment demand preserves actual triangle outputs",
     regs.lighting.config0.bump_mode.Assign(Pica::LightingRegs::LightingBumpMode::NormalMap);
     regs.lighting.config0.bump_selector.Assign(1);
     regs.texturing.main_config.texture1_enable.Assign(1);
-    // Address zero is the renderer's valid constant-color
+    // CodexAstraLocal: Address zero is the renderer's valid constant-color
     // sampler. Use mapped storage with invalid zero dimensions for this refusal.
     regs.texturing.texture1.address.Assign((Memory::VRAM_PADDR + 0x10000) / 8);
     reset();
@@ -1225,7 +1225,7 @@ TEST_CASE("Software prepared fragment demand preserves actual triangle outputs",
     }
     stages[3]->color_modifier3.Assign(Stage::ColorModifier::SourceAlpha);
     CHECK(draw() == Color{16, 38, 68, 110});
-    // Alpha-only Dot3_RGBA needs its RGB inputs, but takes the
+    // CodexAstraLocal: Alpha-only Dot3_RGBA needs its RGB inputs, but takes the
     // dot result before color scaling. Neither the dead alpha source nor dead
     // final RGB from that stage may add a texture/lighting dependency.
     reset();
@@ -1238,7 +1238,7 @@ TEST_CASE("Software prepared fragment demand preserves actual triangle outputs",
     stages[5]->color_source1.Assign(Source::Constant);
     constant(*stages[5], {21, 73, 149, 205});
     CHECK(draw() == Color{21, 73, 149, 51});
-    // Complete Copy may omit destination reads; any channel
+    // CodexAstraLocal: Complete Copy may omit destination reads; any channel
     // mask, non-Copy logic or blend must still consume the seeded destination.
     reset();
     merger.red_enable.Assign(0);
@@ -1265,7 +1265,7 @@ TEST_CASE("Software prepared fragment demand preserves actual triangle outputs",
 
 TEST_CASE("Software backward TEV liveness removes only overwritten texture work",
           "[software][software-liveness]") {
-    // The retained failing triangle has a finite position plane
+    // CodexAstraLocal: The retained failing triangle has a finite position plane
     // and one NaN UV vertex. Its six captured TEV stages finish with Replace
     // PrimaryColor, so that texture cannot affect RGBA. This executes actual
     // AddTriangle with those position/UV bits and TEV registers, controlled
@@ -1353,7 +1353,7 @@ TEST_CASE("Software backward TEV liveness removes only overwritten texture work"
     CHECK(observed.GetPixel(137, 176) == Color{0, 0, 0, 191});
     CHECK(observed.GetPixel(0, 0) == Color{109, 109, 109, 109});
 
-    // A final alpha-only texture, a color operand reading
+    // CodexAstraLocal: A final alpha-only texture, a color operand reading
     // source alpha, and a live delayed buffer write must restore the real NaN
     // refusal. This proves the repair does not mask or replace bad coordinates.
     stages[5]->alpha_source1.Assign(Source::Texture0);
@@ -1383,7 +1383,7 @@ TEST_CASE("Software backward TEV liveness removes only overwritten texture work"
 
 TEST_CASE("Software repeated lighting vectors preserve distinct light LUT results",
           "[software][software-preparation]") {
-    // Two distinct half-vectors repeatedly feed NH/VH/CP.
+    // CodexAstraLocal: Two distinct half-vectors repeatedly feed NH/VH/CP.
     // Sparse LUT entries make stale cross-light reuse or a different LUT input
     // change literal output bytes without introducing another lighting engine.
     using L = Pica::LightingRegs;
@@ -1428,7 +1428,7 @@ TEST_CASE("Software repeated lighting vectors preserve distinct light LUT result
 
 TEST_CASE("Software unbiased interpolation preserves coverage and singular failures",
           "[software][software-interpolation]") {
-    // Use the retained Dark Moon 12.4 positions through the
+    // CodexAstraLocal: Use the retained Dark Moon 12.4 positions through the
     // real clip/raster/TEV/depth path. Its original attributes were not logged;
     // distinct finite fixture attributes expose the zero-sum error directly.
     const auto old_workers = Settings::values.software_renderer_workers.GetValue();
@@ -1528,7 +1528,7 @@ TEST_CASE("Software unbiased interpolation preserves coverage and singular failu
     REQUIRE_NOTHROW(raster.AddTriangle(a, b, c));
     CHECK(observed.GetPixel(236, 136) == Color{19, 19, 19, 19});
 
-    // Dynamic LOD also needs unbiased uncovered helpers.
+    // CodexAstraLocal: Dynamic LOD also needs unbiased uncovered helpers.
     // This affine UV plane has exactly two texels per pixel: select mip 1.
     regs.texturing.texture0 = Sampler(32, 2);
     regs.texturing.texture0.address.Assign((Memory::VRAM_PADDR + 0x10000) / 8);
@@ -1547,7 +1547,7 @@ TEST_CASE("Software unbiased interpolation preserves coverage and singular failu
     REQUIRE_NOTHROW(raster.AddTriangle(affine(3785, 2181), affine(3784, 2184), affine(3817, 2084)));
     CHECK(observed.GetPixel(236, 136) == mip_colors[1]);
 
-    // A shared diagonal must have neither a hole nor two
+    // CodexAstraLocal: A shared diagonal must have neither a hole nor two
     // consumers. Distinct colors make double coverage depend on draw order.
     regs.texturing.main_config.texture0_enable.Assign(0);
     source(Source::PrimaryColor);
@@ -1568,7 +1568,7 @@ TEST_CASE("Software unbiased interpolation preserves coverage and singular failu
     CHECK(std::all_of(color, color + color_size, [](u8 value) { return value == 0x5a; }));
     CHECK(std::all_of(depth, depth + depth_size, [](u8 value) { return value == 0xa5; }));
 
-    // FEA retained a nondegenerate triangle but no source UVs.
+    // CodexAstraLocal: FEA retained a nondegenerate triangle but no source UVs.
     // Its rounded shape works with finite fixture attributes; an injected NaN
     // must still fail rather than being repaired to a plausible texture value.
     source(Source::Texture0); regs.texturing.main_config.texture0_enable.Assign(1);

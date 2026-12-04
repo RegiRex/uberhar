@@ -1,4 +1,4 @@
-// Exercise production renewal, negative-key identity and disk
+// CodexAstraLocal: Exercise production renewal, negative-key identity and disk
 // envelopes independently of Vulkan; actual shader output gates remain separate.
 #include <iostream>
 #include <stdexcept>

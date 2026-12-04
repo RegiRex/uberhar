@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise real formatter compatibility and reject misleading pass ratios."""
+"""CodexAstraUlt-2: Exercise real formatter compatibility and reject misleading pass ratios."""
 
 import argparse
 import copy
@@ -20,7 +20,7 @@ OUTPUT = None
 
 
 def compile_formatter(source_root, output):
-    """Compile the production formatter/fields with real counters and fmt."""
+    """CodexAstraUlt-2: Compile the production formatter/fields with real counters and fmt."""
     cpp_path = source_root / "src/video_core/renderer_vulkan/vk_render_manager.cpp"
     header_path = source_root / "src/video_core/renderer_vulkan/vk_render_manager.h"
     helper_path = source_root / "src/video_core/renderer_vulkan/uberhar_pass_counters.h"
@@ -29,9 +29,9 @@ def compile_formatter(source_root, output):
     start = cpp.index(signature)
     method = cpp[start:cpp.index("\n}\n", start) + 3]
     first = header.index("    bool counter_enabled{}")
-    fields = header[first:header.index("    // TEST-ONLY LOG: Fixed residency", first)]
+    fields = header[first:header.index("    // CodexAstraLocal TEST-ONLY LOG: Fixed residency", first)]
     scaffold = r'''
-// Only the logging sink is replaced; production formatting runs unchanged.
+// CodexAstraUlt-2: Only the logging sink is replaced; production formatting runs unchanged.
 #define FMT_HEADER_ONLY
 #include <chrono>
 #include <iostream>
@@ -111,14 +111,14 @@ int main() {
 
 
 def serialize(data):
-    """Build synthetic wire defects after validating the real formatter."""
+    """CodexAstraUlt-2: Build synthetic wire defects after validating the real formatter."""
     return "[1.23] Render_Vulkan <Info>: " + analysis.PREFIX + " ".join(
         f"{key}=[{','.join(map(str, value))}]" if isinstance(value, list) else f"{key}={value}"
         for key, value in data.items())
 
 
 def sample(seq=1, values=(), window=None, *, final=0, tail=0, title="0004000000055F00", source="capture.log"):
-    """Explicit synthetic pass-per-callback workloads supply independent oracles."""
+    """CodexAstraUlt-2: Explicit synthetic pass-per-callback workloads supply independent oracles."""
     if window is None:
         window = values
     data = {field: 0 for field in analysis.INTEGER_FIELDS}
@@ -143,7 +143,7 @@ def sample(seq=1, values=(), window=None, *, final=0, tail=0, title="00040000000
 
 
 class RenderPassAnalysisTests(unittest.TestCase):
-    """Ratios, loss recovery and context boundaries are behavioral contracts."""
+    """CodexAstraUlt-2: Ratios, loss recovery and context boundaries are behavioral contracts."""
 
     @classmethod
     def setUpClass(cls):

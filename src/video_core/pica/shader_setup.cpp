@@ -32,7 +32,7 @@ namespace Pica {
 
 ShaderSetup::ShaderSetup() = default;
 
-// OpenGL cache preparation copies setups. Keep that supported
+// CodexAstraLocal: OpenGL cache preparation copies setups. Keep that supported
 // without importing another object's compiled pointer or local revision history.
 ShaderSetup::ShaderSetup(const ShaderSetup& other) : ShaderSetup() {
     *this = other;
@@ -41,7 +41,7 @@ ShaderSetup::ShaderSetup(const ShaderSetup& other) : ShaderSetup() {
 ShaderSetup& ShaderSetup::operator=(const ShaderSetup& other) {
     if (this == &other)
         return *this;
-    // Copy guest fields and their derived hash metadata exactly.
+    // CodexAstraLocal: Copy guest fields and their derived hash metadata exactly.
     // Host artifact/proof identity belongs to this destination: clear its binding
     // and advance its own epoch even when two source histories used equal epochs.
     uniforms = other.uniforms;

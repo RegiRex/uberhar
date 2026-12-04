@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise fail-closed signing recovery with disposable Java keys."""
+"""CodexAstraUlt-2: Exercise fail-closed signing recovery with disposable Java keys."""
 
 import base64
 import hashlib
@@ -17,7 +17,7 @@ import prepare_signing_key as preflight
 
 
 class SigningPreflightTest(unittest.TestCase):
-    # Key generation belongs only to this disposable fixture.
+    # CodexAstraUlt-2: Key generation belongs only to this disposable fixture.
     # Production preflight must recover the existing approved signing identity.
     @classmethod
     def setUpClass(cls):
@@ -31,7 +31,7 @@ class SigningPreflightTest(unittest.TestCase):
         cls.approved = cls.make_key("approved", "JKS")
         cls.unapproved = cls.make_key("unapproved", "JKS")
         cls.pkcs12 = cls.make_key("approved-pkcs12", "PKCS12")
-        # A distinct release alias/password proves the new path
+        # CodexAstraUlt-2: A distinct release alias/password proves the new path
         # does not accidentally reuse Android's historical debug credentials.
         cls.release_password = "disposable-release-fixture-password"
         cls.release_key = cls.make_key("release", "PKCS12", alias="uberharrelease",
@@ -67,7 +67,7 @@ class SigningPreflightTest(unittest.TestCase):
                         str(cls.certificate_only), "-storepass", "android",
                         "-alias", "androiddebugkey", "-file", str(certificate_path))
 
-        # JKS permits attaching a pinned certificate to a
+        # CodexAstraUlt-2: JKS permits attaching a pinned certificate to a
         # different private key. Real Java constructs that otherwise hidden case.
         cls.mismatched_key = cls.fixtures / "mismatched-private-key.jks"
         fixture_source = cls.fixtures / "MismatchedKey.java"
@@ -124,7 +124,7 @@ class MismatchedKey {
         self.pin = self.root / "certificate.sha256"
         self.pin.write_text(self.digest + "\n", encoding="ascii")
 
-    # Exercise the exact workflow CLI and inspect all public
+    # CodexAstraUlt-2: Exercise the exact workflow CLI and inspect all public
     # output and filesystem effects, including absence of replacement keys.
     def invoke(self, secret=None, keytool=None, *, release=False, password=None,
                legacy_secret=None):
@@ -198,7 +198,7 @@ class MismatchedKey {
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.keystore.read_bytes(), self.pkcs12.read_bytes())
 
-    # Permanent signing requires both durable inputs and its
+    # CodexAstraUlt-2: Permanent signing requires both durable inputs and its
     # own pinned identity even when the legacy cache/secret could otherwise work.
     def test_release_secret_restores_distinct_alias_and_password(self):
         self.pin.write_text(self.release_digest, encoding="ascii")
@@ -370,7 +370,7 @@ class MismatchedKey {
         self.assertTrue(self.keystore.is_symlink())
         self.assertEqual(target.read_bytes(), self.approved.read_bytes())
 
-    # Inspect the private snapshot while real Java validation
+    # CodexAstraUlt-2: Inspect the private snapshot while real Java validation
     # executes, then inject an installation failure to prove rollback/cleanup.
     def test_temporary_key_is_private_before_real_validation(self):
         original = preflight.keytool_output
@@ -414,7 +414,7 @@ class MismatchedKey {
         self.assertNotIn("PRIVATE-OUTPUT-MARKER", result.stderr + result.stdout)
         self.assertFalse(self.keystore.exists())
 
-    # Inspect real Java calls, including the CSR verifier, so
+    # CodexAstraUlt-2: Inspect real Java calls, including the CSR verifier, so
     # only key-access operations receive the password and no argv contains it.
     def test_release_password_is_scoped_to_key_access_environment_only(self):
         self.pin.write_text(self.release_digest, encoding="ascii")

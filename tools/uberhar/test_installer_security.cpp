@@ -1,4 +1,4 @@
-// Synthetic malformed and valid data exercise the actual
+// CodexAstraLocal: Synthetic malformed and valid data exercise the actual
 // security methods inserted by test_installer_security.py. No keys or titles.
 #include <algorithm>
 #include <array>
@@ -17,7 +17,7 @@
 #define LOG_ERROR(...) ((void)0)
 #define LOG_WARNING(...) ((void)0)
 
-// Only result transport and class scaffolding are doubles;
+// CodexAstraLocal: Only result transport and class scaffolding are doubles;
 // vector storage, offset calculations, copy operations and parser layouts are real.
 enum class FixtureError { ReadUnsupported, WriteBeyondEnd };
 template <typename T> struct ResultVal {
@@ -216,7 +216,7 @@ static void CheckRights() {
 }
 
 template <typename Body> static std::vector<u8> MakeSigned(const Body& body, std::span<const u8> tail) {
-    // ECDSA-sized synthetic signature bytes provide parser
+    // CodexAstraLocal: ECDSA-sized synthetic signature bytes provide parser
     // framing only. No signature verification or key material is modeled.
     const u32_be type = FileSys::EcdsaSha256;
     std::vector<u8> data(0x40 + sizeof(body) + tail.size());

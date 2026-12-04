@@ -1,9 +1,9 @@
 // Copyright 2026 Azahar Emulator Project
 // Licensed under GPLv2 or any later version. Refer to license.txt.
-// Real integer-fragment consumers of immutable image descriptor
+// CodexAstraLocal: Real integer-fragment consumers of immutable image descriptor
 // payloads. Vulkan setup is reused from test_cached_buffer_lifetime_vulkan.cpp;
 // owner/tick/epoch seams remain controlled, not a full app or performance proof.
-// Match vk_common.h's beta declarations before the C header's
+// CodexAstraLocal: Match vk_common.h's beta declarations before the C header's
 // include guard closes; the policy still uses the actual Vulkan-Hpp types.
 #define VK_ENABLE_BETA_EXTENSIONS
 #include <vulkan/vulkan.h>
@@ -25,7 +25,7 @@ static void Require(bool value, const char* reason) {
     if (!value) throw std::runtime_error(reason);
 }
 static void VkCheck(VkResult value, const char* reason) {
-    // On a device failure/timeout, do not destroy resources
+    // CodexAstraLocal: On a device failure/timeout, do not destroy resources
     // that an unresponsive queue might still own during stack unwinding.
     if (value != VK_SUCCESS) {
         std::cerr << "VULKAN_FAILURE " << reason << ' ' << value << std::endl;
@@ -95,7 +95,7 @@ struct Runtime {
         VkCheck(vkCreateShaderModule(device, &ci, nullptr, &module), "shader module"); return module;
     }
     Runtime(const std::filesystem::path& vertex, const std::filesystem::path& fragment) {
-        // The caller explicitly selects its ICD. Record actual
+        // CodexAstraLocal: The caller explicitly selects its ICD. Record actual
         // device identity; this finite correctness run makes no target-speed claim.
         VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
         app.pApplicationName = "Uberhar image descriptor regression"; app.apiVersion = VK_API_VERSION_1_1;
@@ -122,7 +122,7 @@ struct Runtime {
         vkGetDeviceQueue(device, queue_family, 0, &queue);
         VkCommandPoolCreateInfo pci{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO}; pci.queueFamilyIndex = queue_family;
         VkCheck(vkCreateCommandPool(device, &pci, nullptr, &pool), "command pool");
-        // Integer output preserves exact image/sampler choices
+        // CodexAstraLocal: Integer output preserves exact image/sampler choices
         // and draw ordinals without color-conversion tolerances.
         VkImageCreateInfo ii{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
         ii.imageType = VK_IMAGE_TYPE_2D; ii.format = VK_FORMAT_R32G32B32A32_UINT; ii.extent = {1,1,1};
@@ -154,7 +154,7 @@ struct Runtime {
         VkFramebufferCreateInfo fi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO}; fi.renderPass = pass;
         fi.attachmentCount = 1; fi.pAttachments = &image_view; fi.width = fi.height = fi.layers = 1;
         VkCheck(vkCreateFramebuffer(device, &fi, nullptr, &framebuffer), "framebuffer");
-        // The actual consumer covers all six array elements
+        // CodexAstraLocal: The actual consumer covers all six array elements
         // plus two ordinary units, exactly the production payload capacity.
         std::array<VkDescriptorSetLayoutBinding,3> bindings{};
         for(u32 i=0;i<3;++i)bindings[i]={i,VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,i?1u:6u,VK_SHADER_STAGE_FRAGMENT_BIT,nullptr};
@@ -262,7 +262,7 @@ struct Runtime {
     }
     VkDescriptorSet Allocate() {
 #ifdef REWRITE_QUEUED_SET
-        // Deliberate defect, before any command buffer binds
+        // CodexAstraLocal: Deliberate defect, before any command buffer binds
         // the captured sets. Wrong pixels are valid Vulkan, not update-after-bind UB.
         if(first_set)return first_set;
 #endif
@@ -315,7 +315,7 @@ struct Runtime {
     }
 };
 
-// The scalar oracle uses known uploaded texels and requested
+// CodexAstraLocal: The scalar oracle uses known uploaded texels and requested
 // fields, never the descriptor set selected by the candidate reuse policy.
 static std::array<u32,4> Expected(Runtime& gpu,const Vulkan::ImageDescriptorPayload& p,u32 ordinal) {
     std::array<u32,4> expected{};expected[3]=ordinal;
@@ -351,7 +351,7 @@ int main(int argc,char** argv) {
             return p;
         };
         auto a=payload(0),b=payload(1);
-        // These field-only checks include descriptor types and
+        // CodexAstraLocal: These field-only checks include descriptor types and
         // declared count/order, which the fixed sampled-image layout cannot vary.
         for(u32 field=0;field<7;++field) {
             auto changed=a;
@@ -394,7 +394,7 @@ int main(int argc,char** argv) {
         execute();
         const auto before_tick=gpu.allocations;capture(a,2,1);
         Require(gpu.allocations==before_tick+1,"tick must allocate");
-        // A real retired view is destroyed/recreated after the
+        // CodexAstraLocal: A real retired view is destroyed/recreated after the
         // first fence. Reuse must miss even for unchanged A handle values; this
         // models the production global resource epoch, not guaranteed driver
         // reuse of a particular numeric handle.

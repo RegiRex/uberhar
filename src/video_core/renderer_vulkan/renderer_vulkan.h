@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include <chrono> // Bounded presentation coverage report cadence.
+#include <chrono> // CodexAstraLocal: Bounded presentation coverage report cadence.
 
 #include "common/common_types.h"
 #include "common/math_util.h"
@@ -119,7 +119,7 @@ private:
 private:
     Memory::MemorySystem& memory;
     Pica::PicaCore& pica;
-    // Frame-resolved mono selection keeps both windows and
+    // CodexAstraLocal: Frame-resolved mono selection keeps both windows and
     // descriptor aliases consistent; screenshots explicitly prepare both eyes.
     bool prepare_displayed_eye_only{};
     int prepared_mono_eye{};

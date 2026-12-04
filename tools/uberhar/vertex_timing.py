@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read finite CPU vertex reports without extrapolating coverage.
+"""CodexAstraLocal: Read finite CPU vertex reports without extrapolating coverage.
 
 Raw reports stay private. CPU and wall envelopes describe retained chunks only;
 phase intervals include observer cost and are never calibration-subtracted.
@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 
 
-# Enforce producer limits before decoding, then validate nested
+# CodexAstraLocal: Enforce producer limits before decoding, then validate nested
 # shapes and accounting independently of the C++ serializer and its status bits.
 MAX_BYTES = 65536
 MAX_CHUNKS = 64
@@ -26,7 +26,7 @@ STAGES = ("lookup", "input", "shader_engine_run", "output_conversion", "cache_se
 
 
 class TimingError(ValueError):
-    """Unsupported or inconsistent evidence must fail visibly."""
+    """CodexAstraLocal: Unsupported or inconsistent evidence must fail visibly."""
 
 
 def integer(value, name, low=0, high=U64):
@@ -74,14 +74,14 @@ def shape(value, depth=0):
 
 
 def read_report(path):
-    # A size-limited read also catches growth after stat; raw
+    # CodexAstraLocal: A size-limited read also catches growth after stat; raw
     # paths supplied by the report are never opened or followed by this tool.
     with Path(path).open("rb") as stream:
         data = stream.read(MAX_BYTES + 1)
     return decode(data)
 
 
-# Validate byte, JSON and accounting contracts together;
+# CodexAstraLocal: Validate byte, JSON and accounting contracts together;
 # the returned hash always identifies the unmodified raw report.
 def decode(data):
     require(0 < len(data) <= MAX_BYTES, "report must be 1 through 65536 bytes")
@@ -96,7 +96,7 @@ def decode(data):
     return report, hashlib.sha256(data).hexdigest()
 
 
-# Independently check identity, window and operation
+# CodexAstraLocal: Independently check identity, window and operation
 # counts instead of trusting producer status flags as timing proof.
 def validate(report):
     require(type(report) is dict, "report must be an object")
@@ -226,7 +226,7 @@ def validate(report):
 
 
 def summarize(report, digest):
-    # Keep failed/partial/overhanging observations visible and
+    # CodexAstraLocal: Keep failed/partial/overhanging observations visible and
     # outside the accepted population. Never silently turn an empty set into zero cost.
     excluded = Counter()
     accepted = []
@@ -273,7 +273,7 @@ def summarize(report, digest):
     }
 
 
-# Print only the validated selected-population summary;
+# CodexAstraLocal: Print only the validated selected-population summary;
 # malformed reports fail without inventing missing measurements.
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

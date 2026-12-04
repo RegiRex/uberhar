@@ -538,7 +538,7 @@ class GameAdapter(
             view.findNavController().navigate(action)
         }
 
-        // The title ID, not the ROM path, owns portable per-game overrides.
+        // CodexAstraLocal: The title ID, not the ROM path, owns portable per-game overrides.
         bottomSheetView.findViewById<MaterialButton>(R.id.game_settings).setOnClickListener {
             SettingsActivity.launch(context, SettingsFile.FILE_NAME_CONFIG, "%016X".format(game.titleId))
             bottomSheetDialog.dismiss()

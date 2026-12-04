@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Constant-memory wait distribution and worst-event retention. Record
+// AstraEH: Constant-memory wait distribution and worst-event retention. Record
 // only actual scheduler waits; these are not GPU/frame-time measurements.
 #pragma once
 
@@ -40,7 +40,7 @@ public:
         histogram[bucket].fetch_add(1, std::memory_order_relaxed);
         if (event.elapsed_ns < 50000000)
             return;
-        // Only actual slow waits take this lock. Keeping eight records
+        // AstraEH: Only actual slow waits take this lock. Keeping eight records
         // avoids logging every event yet retains late-session stalls after the cap.
         std::scoped_lock lock{mutex};
         if (event.elapsed_ns <= worst.back().elapsed_ns)

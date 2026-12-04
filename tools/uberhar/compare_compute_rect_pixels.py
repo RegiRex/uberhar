@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Production-helper masked replacement and exact endpoint pixel reference.
+"""CodexAstraLocal: Production-helper masked replacement and exact endpoint pixel reference.
 
 Synthetic original inputs only; no title capture, Vulkan execution, device work or timing.
 Host GL adapts only Vulkan shader transports and uses lower-left/zero-to-one.
@@ -37,7 +37,7 @@ for name,(r,a) in sigs.items():f=getattr(gl,name);f.restype=r;f.argtypes=a
 gl.glClipControl(0x8CA1,0x935F)
 assert gl.glGetError()==0
 
-# Reuse the proven transport-only fragment adapter exactly.
+# CodexAstraLocal: Reuse the proven transport-only fragment adapter exactly.
 adapter_path=ROOT/'tools/uberhar/compare_fragment_state.py'
 node=next(n for n in ast.parse(adapter_path.read_text()).body
           if isinstance(n,ast.FunctionDef) and n.name=='adapt')
@@ -63,7 +63,7 @@ compute_source=compute_path.read_text()
 compute_gl=re.sub(r'set\s*=\s*0\s*,\s*','',compute_source).replace(
     'layout(push_constant) uniform RectState','layout(std430, binding=1) readonly buffer RectState')
 compute=ctx.compute_shader(compute_gl)
-# Deliberate exact-byte preservation failures must be detected
+# CodexAstraLocal: Deliberate exact-byte preservation failures must be detected
 # independently of candidate admission, including ordered read-after-write use.
 mask_mutant=ctx.compute_shader(compute_gl.replace(
     'value = (previous & ~state.byte_mask) | (value & state.byte_mask);',
@@ -73,7 +73,7 @@ stale_mutant=ctx.compute_shader(compute_gl.replace('uint previous = imageLoad(ta
 vs_sources={clip:(baseline/('trivial-clip.vert' if clip else 'trivial.vert')).read_text()
             for clip in (False,True)}
 
-# Validate the exact original Vulkan modules before adapting them for GL.
+# CodexAstraLocal: Validate the exact original Vulkan modules before adapting them for GL.
 modules={('comp',compute_source)}
 modules.update(('vert',s) for s in vs_sources.values())
 modules.update(('frag',(baseline/f'{r["id"]}-generic.frag').read_text()) for r in fixtures['cases'])
@@ -84,7 +84,7 @@ if args.require_vulkan and not have_validators:
     raise SystemExit('Vulkan validators are mandatory for this gate')
 module_rows=[]
 for i,(stage,source) in enumerate(sorted(modules) if have_validators else []):
-    # glslang -V defines VULKAN=100 itself; remove only the
+    # CodexAstraLocal: glslang -V defines VULKAN=100 itself; remove only the
     # host fixture's equivalent truthy transport define, never shader arithmetic.
     source=source.replace('#define VULKAN 1\n','')
     path=out/f'module-{i}.{stage}';path.write_text(source);spv=path.with_suffix('.spv')
@@ -107,7 +107,7 @@ gl.glBindVertexArray(vao);gl.glBindBuffer(0x8892,vbo.glo)
 for a in fixtures['attributes']:
     gl.glEnableVertexAttribArray(a['location'])
     gl.glVertexAttribPointer(a['location'],a['size'],0x1406,0,88,P(a['offset']))
-# Dynamic TEV carries valid bindings even though the chosen states
+# CodexAstraLocal: Dynamic TEV carries valid bindings even though the chosen states
 # consume only primary/constant/previous color; no missing resource is the oracle.
 resources=[]
 for unit in range(6):
@@ -135,7 +135,7 @@ def graphics(row,wrong_flip=False):
     ctx.disable(moderngl.BLEND|moderngl.DEPTH_TEST|moderngl.CULL_FACE)
     gl.glDisable(0x0B90);gl.glDepthMask(0)
     mask=row['color_mask'];gl.glColorMask(*[(mask>>c)&1 for c in range(4)])
-    # Exact supported enum mapping mirrors PicaToVK::BlendFunc;
+    # CodexAstraLocal: Exact supported enum mapping mirrors PicaToVK::BlendFunc;
     # the reference executes actual blend state rather than packet replacement.
     if row['blend']:
         factors={0:0,1:1,6:0x0302,7:0x0303,8:0x0304}
@@ -155,7 +155,7 @@ def dispatch(row,folder=baseline,color_mutant=False,kernel=compute):
 def background(seed,row=None):
     rng=random.Random(seed)
     color=None if row is None else struct.pack('<I',row['packed_color'])
-    # Every enabled lane initially differs from replacement,
+    # CodexAstraLocal: Every enabled lane initially differs from replacement,
     # so useful-pixel accounting cannot be satisfied by a coincidental no-op.
     return bytes((rng.randrange(1,256)^color[c]) if color is not None else rng.randrange(256)
                  for _ in range(w*h) for c in range(4))
@@ -182,7 +182,7 @@ for row in fixtures['cases'][:90]:
                  'untouched_pixels':w*h-touched,**result})
 print('PASS 90 original-vertex pixel pairs: 2 inherited and 88 newly admitted',flush=True)
 
-# These genuinely consecutive sequences change masks, endpoint
+# CodexAstraLocal: These genuinely consecutive sequences change masks, endpoint
 # sources, geometry and flip. All references run before their compute sequence.
 sequences=[]
 for ids in ((0,32,61,76),(12,43,28,65),(38,51,16,80),(47,22,6,86)):
@@ -194,7 +194,7 @@ for ids in ((0,32,61,76),(12,43,28,65),(38,51,16,80),(47,22,6,86)):
     sequences.append({'ids':ids,**result})
 
 negative=[]
-# Removing the actual candidate blend proof admits the same
+# CodexAstraLocal: Removing the actual candidate blend proof admits the same
 # original input/state, and real fixed-function blending disproves replacement.
 for i in (92,93,94,95):
     row=fixtures['cases'][i];bg=background(4800+i)
@@ -213,7 +213,7 @@ row=fixtures['cases'][0];bg=background(5000)
 reference.write(bg);target.write(bg);graphics(row);expected=reference.read()
 dispatch(row,color_mutant=True);result=compare(expected,target.read());assert result['different_pixels']>0
 negative.append({'control':'packet_red_bit_changed',**result})
-# The translated asymmetric case makes stale flip state visible;
+# CodexAstraLocal: The translated asymmetric case makes stale flip state visible;
 # a vertically symmetric rectangle cannot serve as this sensitivity control.
 row=fixtures['cases'][10];reference.write(bg);target.write(bg);graphics(row,wrong_flip=True)
 expected=reference.read();dispatch(row);result=compare(expected,target.read());assert result['different_pixels']>0
@@ -222,7 +222,7 @@ assert len(rows)==90 and len(sequences)==4 and len(negative)==8
 assert gl.glGetError()==0
 assert Path(__file__).read_bytes()==script_bytes,'runner changed during validation'
 for p,hsh in manifest['source_sha256'].items():assert sha(ROOT/p)==hsh,p
-report={'author':'Uberhar','renderer':ctx.info['GL_RENDERER'],
+report={'author':'CodexAstraLocal','renderer':ctx.info['GL_RENDERER'],
         'source_manifest_sha256':sha(src/'provenance.json'),'render_script_sha256':sha(Path(__file__)),
         'transport_adapter_sha256':sha(adapter_path),'candidate_compute_shader_sha256':sha(compute_path),
         'host_scope':'GL lower-left zero-to-one, original88B vertices, production shaders; no Vulkan execution',

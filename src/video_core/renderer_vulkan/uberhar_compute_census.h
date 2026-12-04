@@ -7,9 +7,9 @@
 #include "common/common_types.h"
 
 namespace Vulkan {
-// Count only existing admission masks and submitted CPU vertex
+// CodexAstraLocal: Count only existing admission masks and submitted CPU vertex
 // counts. Six vertices means two triangles, never rectangle/TEV correctness.
-// Admitted/rejected fields here describe only raw mask zero/
+// CodexAstraLocal: Admitted/rejected fields here describe only raw mask zero/
 // nonzero. The renderer's effective admission can differ after a new state proof.
 class ComputeStateCensus {
 public:
@@ -27,7 +27,7 @@ public:
         bool overflow{};
     };
 
-    // One bounded bucket update replaces the eleven-bit marginal scan
+    // CodexAstraLocal: One bounded bucket update replaces the eleven-bit marginal scan
     // per rejected draw; invalid future masks stay explicit instead of aliasing.
     void Record(u32 mask, std::size_t vertices) noexcept {
         auto& counts = mask < Bins ? bins[mask] : invalid;
@@ -36,7 +36,7 @@ public:
         else ++count;
     }
 
-    // Saturation marks diagnostic conservation invalid rather
+    // CodexAstraLocal: Saturation marks diagnostic conservation invalid rather
     // than wrapping a counter; it never changes rendering or admission.
     static void Add(u64& target, u64 value, bool& overflowed) noexcept {
         if (value > std::numeric_limits<u64>::max() - target) {
@@ -45,7 +45,7 @@ public:
         } else target += value;
     }
 
-    // Consume one interval without a second histogram. Ranking,
+    // CodexAstraLocal: Consume one interval without a second histogram. Ranking,
     // lifetime marginals and exact candidate upper bounds use all 2048 bins only
     // at an existing report boundary; no allocation, payload or hashing is needed.
     Snapshot Consume(const std::array<u32, 2>& allowed_masks) noexcept {
@@ -70,7 +70,7 @@ public:
             for (std::size_t i = 0; i < allowed_masks.size(); ++i)
                 if ((mask & ~allowed_masks[i]) == 0)
                     Add(out.state_only_six[i], counts.six, out.overflow);
-            // Descending population and ascending mask resolve
+            // CodexAstraLocal: Descending population and ascending mask resolve
             // ties deterministically. Omitted populations remain exact counts.
             unsigned position = 0;
             while (position < out.groups &&
@@ -93,7 +93,7 @@ public:
             Add(out.ranked.other, out.top[i].counts.other, out.overflow);
         }
         out.unranked = {out.total.six - out.ranked.six, out.total.other - out.ranked.other};
-        // Derived totals saturate too. An overflowed report is
+        // CodexAstraLocal: Derived totals saturate too. An overflowed report is
         // explicitly invalid evidence, never a wrapped small population.
         out.ranked_draws = out.ranked.six;
         Add(out.ranked_draws, out.ranked.other, out.overflow);
@@ -109,7 +109,7 @@ private:
     Counts invalid{};
     bool overflow{};
 };
-// Fix the intended metadata footprint independently of future
+// CodexAstraLocal: Fix the intended metadata footprint independently of future
 // renderer growth; report snapshots are small stack values, never another bank.
 static_assert(sizeof(ComputeStateCensus) <= 32 * 1024 + 32);
 static_assert(sizeof(ComputeStateCensus::Snapshot) <= 384);

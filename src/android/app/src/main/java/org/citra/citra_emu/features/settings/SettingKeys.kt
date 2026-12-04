@@ -29,31 +29,31 @@ object SettingKeys {
     external fun steps_per_hour(): String
     external fun apply_region_free_patch(): String
     external fun graphics_api(): String
-    // Shared persisted CPU raster participant budget.
+    // CodexAstraLocal: Shared persisted CPU raster participant budget.
     external fun software_renderer_workers(): String
     external fun use_gles(): String
     external fun renderer_debug(): String
     external fun spirv_shader_gen(): String
     external fun disable_spirv_optimizer(): String
     external fun async_shader_compilation(): String
-    // Match the generated native keys; keep spelling in one CMake registry.
+    // AstraEH: Match the generated native keys; keep spelling in one CMake registry.
     external fun uberhar_hybrid_tev(): String
     external fun uberhar_force_tev(): String
-    // Native key registration is generated from the shared CMake list.
+    // AstraEH: Native key registration is generated from the shared CMake list.
     external fun uberhar_cpu_vertex_bridge(): String
-    // Generated native key for independent Combo placement.
+    // CodexAstraLocal: Generated native key for independent Combo placement.
     external fun uberhar_cpu_vertex_only(): String
-    // JNI names use the shared native settings keys.
+    // CodexAstraLocal: JNI names use the shared native settings keys.
     external fun uberhar_native_full_fragments(): String
     external fun uberhar_cpu_prefix_overlap(): String
     external fun uberhar_parallel_texture_decode(): String
-    // Match native generated key for restart-only census.
+    // CodexAstraLocal: Match native generated key for restart-only census.
     external fun uberhar_cpu_execution_census(): String
-    // Shared generated key for the Turnip submission comparison.
+    // CodexAstraLocal: Shared generated key for the Turnip submission comparison.
     external fun turnip_pass_end_flush(): String
-    // Generic-only optimizer; full shader frontend selection remains independent.
+    // CodexAstraLocal: Generic-only optimizer; full shader frontend selection remains independent.
     external fun uberhar_optimize_generic_shaders(): String
-    // Match generated C++ keys for independently switchable .57 mechanisms.
+    // CodexAstraLocal: Match generated C++ keys for independently switchable .57 mechanisms.
     external fun uberhar_changed_state_only(): String
     external fun uberhar_reuse_contained_pass(): String
     external fun uberhar_typed_primitive_append(): String
@@ -72,7 +72,7 @@ object SettingKeys {
     external fun uberhar_indexed_cpu_output(): String
     external fun uberhar_mono_guest_3d(): String
 
-    // Persist only the selected profile, not three conflicting booleans.
+    // AstraEH: Persist only the selected profile, not three conflicting booleans.
     external fun uberhar_test_mode(): String
     external fun async_presentation(): String
     external fun use_hw_shader(): String
@@ -146,7 +146,7 @@ object SettingKeys {
     external fun gdbstub_port(): String
     external fun instant_debug_log(): String
 
-    // Config-file switch for best-effort Android crash evidence.
+    // AstraEH: Config-file switch for best-effort Android crash evidence.
     external fun android_crash_reports(): String
     external fun enable_rpc_server(): String
     external fun toggle_unique_data_console_type(): String

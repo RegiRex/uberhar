@@ -108,7 +108,7 @@ public:
 
         ContentIndex() {}
 
-        // Own identifiers and reset lazy rights state across copies/reloads.
+        // CodexAstraLocal: Own identifiers and reset lazy rights state across copies/reloads.
         void Load(u64 title_id_, u64 ticket_id_, const std::vector<u8>& data) {
             title_id = title_id_;
             ticket_id = ticket_id_;
@@ -130,7 +130,7 @@ public:
         bool initialized = false;
         std::vector<u8> content_index;
         std::vector<RightsField> rights;
-        // Preserve diagnostic identity without a dangling parent Ticket pointer.
+        // CodexAstraLocal: Preserve diagnostic identity without a dangling parent Ticket pointer.
         u64 title_id = 0;
         u64 ticket_id = 0;
         bool loaded = false;

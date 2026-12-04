@@ -1,4 +1,4 @@
-// Bounded CPU PSO reuse replaces an append-only bank. Reclaim only after
+// CodexAstraLocal: Bounded CPU PSO reuse replaces an append-only bank. Reclaim only after
 // caller-proved command drain, compiler release and completed GPU use; shader
 // selection and complete generic fallback remain the renderer's responsibility.
 #pragma once
@@ -10,16 +10,16 @@
 #include <limits>
 #include <memory>
 #include <optional>
-#include <span> // Scan only the frozen active owner capacity.
+#include <span> // CodexAstraLocal: Scan only the frozen active owner capacity.
 #include <type_traits>
 #include <utility>
-#include "video_core/renderer_vulkan/uberhar_compile_budget.h" // Renewable bounded work.
+#include "video_core/renderer_vulkan/uberhar_compile_budget.h" // CodexAstraLocal: Renewable bounded work.
 
 namespace Vulkan::AdaptiveCpu {
 using u64 = std::uint64_t;
 enum class State { Empty, Reserved, Building, Ready, Failed, Retired, DestroyQueued };
 
-// Existing users retain one eight-owner/64-initial-credit bank.
+// CodexAstraLocal: Existing users retain one eight-owner/64-initial-credit bank.
 // An explicit partition policy reserves separate capacity and startup work
 // for independent optional tiers without weakening command/compiler/GPU release.
 template<class Key> struct SinglePartition {
@@ -58,7 +58,7 @@ public:
             failed_keys{}, queue_failures{}, exhausted{}, stale_tokens{}, max_owned{};
     } stats;
 
-    // Capacity is selected once, before any asynchronous slot
+    // CodexAstraLocal: Capacity is selected once, before any asynchronous slot
     // borrower exists. Attempt credits and compiler/command/GPU release do not
     // depend on this residency choice; reset never resizes or changes it.
     explicit Cache(Partitions selected = Partitions{}) : partitions{std::move(selected)},
@@ -71,7 +71,7 @@ public:
     Cache(const Cache&) = delete;
     Cache& operator=(const Cache&) = delete;
 
-    // Ready-map lookup never exposes retired or destruction-queued
+    // CodexAstraLocal: Ready-map lookup never exposes retired or destruction-queued
     // owners. Final full execution/owner equality is still checked by the caller.
     Slot* Find(u64 execution_hash) {
         for (auto& slot : ActiveSlots())
@@ -80,7 +80,7 @@ public:
         return nullptr;
     }
     void Requested(Slot& slot) {
-        // A terminal failed key cannot become useful by being
+        // CodexAstraLocal: A terminal failed key cannot become useful by being
         // requested again; leave it reclaimable while the failed ledger blocks retries.
         if (slot.state != State::Failed) slot.last_requested = swap;
     }
@@ -89,7 +89,7 @@ public:
         slot.last_use_tick = std::max(slot.last_use_tick, tick);
         return {static_cast<std::size_t>(&slot - slots.data()), slot.generation};
     }
-    // A stream-buffer wait can flush between bind and draw. The
+    // CodexAstraLocal: A stream-buffer wait can flush between bind and draw. The
     // caller stamps the same token after actual draw enqueue, retaining both ticks.
     void DrawQueued(Token token, u64 tick) {
         if (!token || slots[token.slot].generation != token.generation ||
@@ -101,10 +101,10 @@ public:
         slot.last_use_tick = std::max(slot.last_use_tick, tick);
     }
 
-    // Exact-key fixed-table probation counts all requests in an
+    // CodexAstraLocal: Exact-key fixed-table probation counts all requests in an
     // eight-swap window, with at most16 per interval. A collision only loses demand.
     bool Observe(u64 hash, const Key& key) {
-        if (disabled) return false; // Observe demand even while work credit refills.
+        if (disabled) return false; // CodexAstraLocal: Observe demand even while work credit refills.
         ++stats.observations;
         if (Failed(hash, key)) { ++stats.failed_keys; return false; }
         auto& entry = observations[ObservationIndex(hash, key)];
@@ -130,16 +130,16 @@ public:
         return qualified;
     }
 
-    // Ready lookup is independent of bounded new-work admission;
+    // CodexAstraLocal: Ready lookup is independent of bounded new-work admission;
     // lifetime attempts remain observable without permanently blocking a session.
     bool AcceptingDemand(std::size_t combined_attempts) const {
-        return !disabled; // Attempts are telemetry, not a permanent admission gate.
+        return !disabled; // CodexAstraLocal: Attempts are telemetry, not a permanent admission gate.
     }
-    // Exhaustion of one tier stops only its new demand; ready
+    // CodexAstraLocal: Exhaustion of one tier stops only its new demand; ready
     // lookup and the other tier remain usable while work credit replenishes.
     bool AcceptingDemand(std::size_t combined_attempts, std::size_t partition) {
         if (disabled || partition >= Partitions::Count) return false;
-        // Keep recurring misses observable while credits refill,
+        // CodexAstraLocal: Keep recurring misses observable while credits refill,
         // without copying large exact keys on every throttled draw.
         return DemandBudget(partition) || (++throttled_observations[partition] & 63) == 0;
     }
@@ -157,7 +157,7 @@ public:
             (!last_admission || swap - *last_admission >= Interval);
     }
 
-    // Count in-flight, failed and retiring owners against their
+    // CodexAstraLocal: Count in-flight, failed and retiring owners against their
     // original partition until physical destruction publishes completion.
     bool CanCreate(std::size_t other_owned, std::size_t combined_attempts,
                    bool external_pending, const Key& key) {
@@ -167,7 +167,7 @@ public:
                CanCreate(other_owned, combined_attempts, external_pending);
     }
 
-    // Reserve counts the slot and renewable work token before
+    // CodexAstraLocal: Reserve counts the slot and renewable work token before
     // allocation. Allocation/queue failures cannot create an unaccounted owner.
     Slot* Reserve(u64 hash, const Key& key, bool lit, std::size_t other_owned,
                   std::size_t& combined_attempts, bool external_pending) {
@@ -192,7 +192,7 @@ public:
             slot.state = State::Reserved;
             slot.attempt = attempts;
             ledger[attempts % CpuAttempts] = Attempt{key, hash, false};
-            // Owner counts stay bounded; lifetime diagnostics may grow.
+            // CodexAstraLocal: Owner counts stay bounded; lifetime diagnostics may grow.
             shared_credit.Spend();
             partition_credit[Partitions::Index(key)].Spend();
             ++attempts;
@@ -214,7 +214,7 @@ public:
         slot.compiler_released.store(slot.generation, std::memory_order_release);
     }
 
-    // The stable slot's release generation is the final access
+    // CodexAstraLocal: The stable slot's release generation is the final access
     // after Build/failed completion, so early IsDone publication cannot free an
     // owner still read by logging/caller epilogues. No owning capture can unwind
     // on a caller after a failed enqueue.
@@ -247,7 +247,7 @@ public:
         }
     }
 
-    // Caller invokes only immediately after its existing command
+    // CodexAstraLocal: Caller invokes only immediately after its existing command
     // worker drain. Invalidation is at that boundary; GPU completion and compiler
     // release remain independent. At most one destroy job exists, and its owner
     // remains in the fixed slot until the worker publishes completion.
@@ -275,7 +275,7 @@ public:
             }
         }
         if (disabled) return;
-        // Retire only to make a physically necessary replacement
+        // CodexAstraLocal: Retire only to make a physically necessary replacement
         // while creation tokens remain. One in-flight retirement prevents one miss
         // from emptying the bank before its first replacement can be admitted.
         const bool pressure = owned == active_slots || other_owned >= CombinedLimit - owned ||
@@ -295,7 +295,7 @@ public:
                     oldest = &slot;
             }
             if (oldest) {
-                // Removal from lookup precedes any later queued draw.
+                // CodexAstraLocal: Removal from lookup precedes any later queued draw.
                 oldest->state = State::Retired;
                 invalidate(oldest->owner.get());
                 ++stats.retirements;
@@ -322,7 +322,7 @@ public:
         }
     }
 
-    // Only the inherited complete title/shutdown drains permit
+    // CodexAstraLocal: Only the inherited complete title/shutdown drains permit
     // unconditional teardown. Runtime capacity reuse never calls this method.
     void ResetAfterDrain() {
         for (auto& slot : ActiveSlots()) {
@@ -342,7 +342,7 @@ public:
         for (auto& credit : partition_credit) credit.Reset();
         stats = {};
     }
-    // Final bounded census reads producer-owned attempt
+    // CodexAstraLocal: Final bounded census reads producer-owned attempt
     // metadata only, never the unique_ptr being destroyed on the worker.
     template<class Visitor> void VisitAttempts(Visitor visitor) const {
         for (std::size_t i = attempts > CpuAttempts ? attempts - CpuAttempts : 0; i < attempts; ++i) {
@@ -350,7 +350,7 @@ public:
             visitor(i + 1, *entry.key, entry.hash, entry.failed);
         }
     }
-    // Shared GPU/CPU optional work has one renewable allowance.
+    // CodexAstraLocal: Shared GPU/CPU optional work has one renewable allowance.
     // The caller charges before allocating a GPU owner; failure keeps its cost.
     bool ExternalWorkAvailable() const { return !disabled && shared_credit.Available(); }
     bool SpendExternalWork() { return !disabled && shared_credit.Spend(); }
@@ -365,7 +365,7 @@ public:
     std::size_t Capacity() const { return active_slots; }
     std::size_t Capacity(std::size_t partition) const { return partitions.Owners(partition); }
     std::size_t Attempts() const { return attempts; }
-    // Reports and pressure checks use owner-thread counters,
+    // CodexAstraLocal: Reports and pressure checks use owner-thread counters,
     // never the unique_ptr concurrently released by the optional worker.
     std::size_t Owned(std::size_t partition) const {
         if constexpr (Partitions::Count == 1) return owned;
@@ -410,7 +410,7 @@ private:
             if (ledger[i].failed && ledger[i].hash == hash && *ledger[i].key == key) return true;
         return false;
     }
-    // Preserve all 64 full-tier probation slots. A stable draw
+    // CodexAstraLocal: Preserve all 64 full-tier probation slots. A stable draw
     // observes both tiers consecutively; a shared modulo bucket would otherwise
     // let their exact, different keys erase each other's history forever.
     static std::size_t ObservationIndex(u64 hash, const Key& key) {
@@ -430,7 +430,7 @@ private:
         }
         return false;
     }
-    // A ninth full owner must be able to replace an idle full
+    // CodexAstraLocal: A ninth full owner must be able to replace an idle full
     // owner even when the partial half is empty. Conversely, partial pressure
     // cannot evict a full owner. Both demand and victim belong to the same tier.
     bool AnyTierCredit() const {
@@ -454,7 +454,7 @@ private:
                (Owned(partition) >= partitions.Owners(partition) ||
                 other_owned >= CombinedLimit - owned);
     }
-    // Preserve startup burst capacity; subsequently admit at
+    // CodexAstraLocal: Preserve startup burst capacity; subsequently admit at
     // most two shared builds/sec, two full PSOs/sec and one partial PSO/sec.
     CompileBudget shared_credit{CombinedLimit, 500};
     std::array<CompileBudget, Partitions::Count> partition_credit = [] {

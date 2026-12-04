@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="900" height="374" viewBox="0 0 106.60137 44.261589" role="img" aria-labelledby="uberhar-title uberhar-desc">
   <title id="uberhar-title">Uberhar Emulator</title>
-  <desc id="uberhar-desc">Uberhar wordmark beside the Azahar flower. Adapted for Uberhar from the Azahar Emu Logo, copyright 2024 angyartanddraw and PabloMK7, CC BY 4.0. The fork wordmark and typography are modified; no endorsement is implied.</desc>
-  <!-- Repository-local, self-contained SVG branding; preserve the licensed upstream flower and replace the wordmark with Uberhar. Source: https://azahar-emu.org/resources/images/logo/azahar-name-and-logo.svg ; license: https://creativecommons.org/licenses/by/4.0/ -->
+  <desc id="uberhar-desc">Uberhar wordmark beside the Azahar flower. Adapted by CodexAstraLocal from the Azahar Emu Logo, copyright 2024 angyartanddraw and PabloMK7, CC BY 4.0. The fork wordmark and typography are modified; no endorsement is implied.</desc>
+  <!-- CodexAstraLocal: Repository-local, self-contained SVG branding; preserve the licensed upstream flower and replace the wordmark with Uberhar. Source: https://azahar-emu.org/resources/images/logo/azahar-name-and-logo.svg ; license: https://creativecommons.org/licenses/by/4.0/ -->
   <defs id="defs1">
     <linearGradient id="linearGradient6">
       <stop style="stop-color:#feffe8;stop-opacity:1;" offset="0" id="stop6" />

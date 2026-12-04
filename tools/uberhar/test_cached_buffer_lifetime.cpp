@@ -1,4 +1,4 @@
-// Exercise production ring and cached-upload methods with real
+// CodexAstraLocal: Exercise production ring and cached-upload methods with real
 // PICA data types. The scheduler deliberately holds consumers until a checked
 // tick wait; this is a lifetime/control proof, not Vulkan execution or timing.
 #include <algorithm>
@@ -21,7 +21,7 @@
 #include "video_core/renderer_vulkan/vk_stream_buffer.h"
 #undef private
 
-// Named failures let the driver distinguish a sensitive
+// CodexAstraLocal: Named failures let the driver distinguish a sensitive
 // lifetime/invalidation defect from compilation failures and unrelated crashes.
 static unsigned checks{};
 static void Require(bool value, const char* reason) {
@@ -40,7 +40,7 @@ public:
     u64 NonCoherentAtomSize() const { return 16; }
 };
 
-// Execute queued readers before a successful wait returns.
+// CodexAstraLocal: Execute queued readers before a successful wait returns.
 // Current-tick waits model the real scheduler's submit-before-wait behavior.
 class Scheduler {
 public:
@@ -60,7 +60,7 @@ public:
     }
 };
 
-// Only allocation and Vulkan visibility endpoints are replaced;
+// CodexAstraLocal: Only allocation and Vulkan visibility endpoints are replaced;
 // Map/Commit/MarkDrawUse/watches are exact extracted production definitions.
 StreamBuffer::StreamBuffer(const Instance& i, Scheduler& s, vk::BufferUsageFlags u,
                            u64 n, BufferType t)
@@ -80,7 +80,7 @@ constexpr u32 UniformSize = Common::AlignUp<u32>(sizeof(VSPicaUniformData), Unif
 constexpr u32 ProcSize = sizeof(Common::Vec2f) * 128 * 3 + sizeof(Common::Vec4f) * 256 * 2;
 constexpr u32 LightFogSize = sizeof(Common::Vec2f) * (256 * Pica::LightingRegs::NumLightingSampler + 128);
 
-// Cache the actual three UBO offsets and real prepared LUT
+// CodexAstraLocal: Cache the actual three UBO offsets and real prepared LUT
 // offsets. A wrap must refresh every block, even when only one was dirty.
 struct RasterizerVulkan {
     struct State {
@@ -112,7 +112,7 @@ struct RasterizerVulkan {
 };
 #include "uploads.inc"
 
-// A read list snapshots exact consumed ranges without retaining
+// CodexAstraLocal: A read list snapshots exact consumed ranges without retaining
 // a second implementation of register conversion or changing production offsets.
 struct Range {
     StreamBuffer* ring;
@@ -149,7 +149,7 @@ static void CheckRanges(const std::vector<Range>& ranges) {
                             range.expected.size()) == 0, "queued cached draw bytes overwritten");
 }
 static void Seed(RasterizerVulkan& r, u32 value) {
-    // Distinct nonzero table members expose partial refreshes;
+    // CodexAstraLocal: Distinct nonzero table members expose partial refreshes;
     // use real source encodings and unchanged upload conversions.
     for (unsigned t = 0; t < r.pica.lighting.luts.size(); ++t)
         for (unsigned i = 0; i < 256; ++i) r.pica.lighting.luts[t][i].raw = (value + t * 19 + i) & 0xffffff;
@@ -178,7 +178,7 @@ static void Lifetime(unsigned kind, bool pass_flush, bool already_complete) {
     RasterizerVulkan r{instance, scheduler};
     Seed(r, 57); Upload(r);
     auto& ring = kind == 0 ? r.uniform_buffer : kind == 1 ? r.texture_buffer : r.texture_lf_buffer;
-    // Fill unused space at the original upload tick so the
+    // CodexAstraLocal: Fill unused space at the original upload tick so the
     // later dirty upload must wrap, but has no newer ordinary watch to save it.
     auto [unused, unused_offset, invalidated] = ring.Map(ring.stream_buffer_size - ring.offset, 1);
     Require(!invalidated, "nonwrap filler");
@@ -199,7 +199,7 @@ static void Lifetime(unsigned kind, bool pass_flush, bool already_complete) {
     scheduler.Record([original] { CheckRanges(original); });
     r.MarkCachedShaderBuffersUsed();
     if (already_complete) scheduler.Wait(consume_tick);
-    // Change only one member; wrap must reproduce all other
+    // CodexAstraLocal: Change only one member; wrap must reproduce all other
     // cached blocks. Compare with a fresh full upload of the same logical state.
     if (kind == 0) { r.fs_data.alphatest_ref = 211; r.fs_data_dirty = true; }
     if (kind == 1) { r.pica.proctex.color_table[0].raw ^= 0x777; r.pica.proctex.lut_dirty.Assign(1); }
@@ -210,7 +210,7 @@ static void Lifetime(unsigned kind, bool pass_flush, bool already_complete) {
     expected.pica.fog.lut_dirty = true; expected.pica.proctex.table_dirty = expected.pica.proctex.TableAllDirty;
     expected.pica.vs_setup.uniforms_dirty = true;
     Upload(r);
-    // A missing last-use wait deterministically exposes the
+    // CodexAstraLocal: A missing last-use wait deterministically exposes the
     // overwritten bytes to the still-queued reader, not a timing-sensitive race.
     scheduler.Wait(consume_tick);
     Upload(expected);
@@ -231,7 +231,7 @@ static void NonWrap() {
     auto [next, offset, wrap] = ring.Map(16, 16);
     Require(!wrap && s.waits.empty() && offset == 16, "nonwrap map adds no lifetime wait");
     ring.Commit(16);
-    // Unmarked geometry/staging retain their original waits.
+    // CodexAstraLocal: Unmarked geometry/staging retain their original waits.
     StreamBuffer ordinary{i, s, 0, 32};
     ordinary.Map(32, 1); ordinary.Commit(32); const auto original_tick = s.tick;
     s.tick += 10; const auto before = s.waits.size(); ordinary.Map(1, 1);

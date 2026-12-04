@@ -149,7 +149,7 @@ class SettingsAdapter(private val fragmentView: SettingsFragmentView, public val
     override fun onBindViewHolder(holder: SettingViewHolder, position: Int) {
         getItem(position)?.let { item ->
             holder.bind(item)
-            // Make inheritance visible beside the real setting label;
+            // CodexAstraLocal: Make inheritance visible beside the real setting label;
             // profile-only wrappers retain their saved key and synthetic switches unwrap.
             val model = fragmentView.activityView!!.settings
             val original = item.setting
@@ -175,7 +175,7 @@ class SettingsAdapter(private val fragmentView: SettingsFragmentView, public val
     override fun getItemViewType(position: Int): Int = getItem(position)?.type ?: -1
 
     fun setSettingsList(newSettings: ArrayList<SettingsItem>?) {
-        // Mutable enum-backed rows cannot retain an old inheritance
+        // CodexAstraLocal: Mutable enum-backed rows cannot retain an old inheritance
         // snapshot for DiffUtil; rebind this small editor after edits and confirmed resets.
         if (fragmentView.activityView!!.settings.isPerGame) {
             settings = newSettings ?: arrayListOf()
@@ -253,7 +253,7 @@ class SettingsAdapter(private val fragmentView: SettingsFragmentView, public val
     }
 
     fun onBooleanClick(item: SwitchSetting, position: Int, checked: Boolean) {
-        // Recheck profile locks even if a stale view delivers a click.
+        // AstraEH: Recheck profile locks even if a stale view delivers a click.
         if (!item.isActive) return
         val setting = item.setChecked(checked)
         fragmentView.putSetting(setting)
@@ -263,7 +263,7 @@ class SettingsAdapter(private val fragmentView: SettingsFragmentView, public val
         if (fragmentView.activityView != null) {
             // Reload the settings list to update the UI
             fragmentView.loadSettingsList()
-            // Sibling switches share a mutable mode; DiffUtil cannot see old values.
+            // AstraEH: Sibling switches share a mutable mode; DiffUtil cannot see old values.
             if (setting is UberharTestModeSwitch) notifyDataSetChanged()
         }
     }
@@ -631,7 +631,7 @@ class SettingsAdapter(private val fragmentView: SettingsFragmentView, public val
     }
 
     fun onLongClick(setting: AbstractSetting, position: Int): Boolean {
-        // Per-title reset inherits the current global value only after
+        // CodexAstraLocal: Per-title reset inherits the current global value only after
         // confirmation; it does not substitute a factory default or clear other titles.
         val model = fragmentView.activityView!!.settings
         if (model.isPerGame) {
@@ -677,7 +677,7 @@ class SettingsAdapter(private val fragmentView: SettingsFragmentView, public val
 
                     is AbstractShortSetting -> setting.short = setting.defaultValue as Short
                 }
-                // Resetting a test switch also persists its underlying mode.
+                // AstraEH: Resetting a test switch also persists its underlying mode.
                 fragmentView.putSetting(setting)
                 notifyItemChanged(position)
                 fragmentView.onSettingChanged()
@@ -690,7 +690,7 @@ class SettingsAdapter(private val fragmentView: SettingsFragmentView, public val
         return true
     }
 
-    // Reset follows the same resource lifetime as ordinary editing;
+    // CodexAstraLocal: Reset follows the same resource lifetime as ordinary editing;
     // Testing resolution precedence no longer blocks changes to the saved title preference.
     private fun isRuntimeResetBlocked(setting: AbstractSetting): Boolean =
         EmulationActivity.isRunning() && !setting.isRuntimeEditable

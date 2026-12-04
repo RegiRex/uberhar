@@ -44,17 +44,17 @@ RasterizerCache<T>::RasterizerCache(Memory::MemorySystem& memory_,
       filter{Settings::values.texture_filter.GetValue()},
       dump_textures{Settings::values.dump_textures.GetValue()},
       use_custom_textures{Settings::values.custom_textures.GetValue()},
-      // Freeze the independent experiment for this session;
+      // CodexAstraLocal: Freeze the independent experiment for this session;
       // retain serial codecs in Custom, Software, Calculated and other APIs.
       texture_decoder{Settings::values.uberhar_parallel_texture_decode.GetValue() &&
                       Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Vulkan &&
                       (Settings::values.uberhar_test_mode.GetValue() == Settings::UberharTestMode::Native ||
                        Settings::UsesReadyGpuVertices(Settings::values.uberhar_test_mode.GetValue())),
                       Common::Uberhar::AvailableProcessors(),
-                      // Identify helpers once at startup so
+                      // CodexAstraLocal: Identify helpers once at startup so
                       // thread CPU samples cannot misclassify them as the owner.
                       [] { Common::SetCurrentThreadName("Texture decode"); },
-                      // OFF bypasses adaptive cohort work;
+                      // CodexAstraLocal: OFF bypasses adaptive cohort work;
                       // the established static texture worker pool remains.
                       Settings::values.uberhar_adaptive_cpu_workers.GetValue()} {
     using TextureConfig = Pica::TexturingRegs::TextureConfig;
@@ -114,14 +114,14 @@ RasterizerCache<T>::RasterizerCache(Memory::MemorySystem& memory_,
 template <class T>
 RasterizerCache<T>::~RasterizerCache() {
     ClearAll(false);
-    texture_decoder.Report(true); // TEST-ONLY LOG: Final sampled decode costs.
+    texture_decoder.Report(true); // CodexAstraLocal TEST-ONLY LOG: Final sampled decode costs.
 }
 
 template <class T>
 void RasterizerCache<T>::TickFrame() {
     custom_tex_manager.TickFrame();
     RunGarbageCollector();
-    texture_decoder.Report(); // TEST-ONLY LOG: Bounded decode cadence, no per-tile logs.
+    texture_decoder.Report(); // CodexAstraLocal TEST-ONLY LOG: Bounded decode cadence, no per-tile logs.
 
     const auto new_filter = Settings::values.texture_filter.GetValue();
     if (filter != new_filter) [[unlikely]] {
@@ -1070,7 +1070,7 @@ void RasterizerCache<T>::UploadSurface(Surface& surface, SurfaceInterval interva
     }
 
     const auto upload_data = source_ptr.GetWriteBytes(load_info.end - load_info.addr);
-    // FlushRegion above completed GPU writes; MemoryRef pins the
+    // CodexAstraLocal: FlushRegion above completed GPU writes; MemoryRef pins the
     // source through the join. DSP/RPC/async guest writers refuse parallel reads.
     // Upload, hashing and validation stay on this owner after all tiles finish.
     texture_decoder.Decode(load_info, upload_data, staging.mapped,

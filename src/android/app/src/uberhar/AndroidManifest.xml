@@ -6,7 +6,7 @@
     <application
         android:label="${uberharLabel}"
         tools:replace="android:label">
-        <!-- Allow the connected development shell to sample the
+        <!-- CodexAstraLocal: Allow the connected development shell to sample the
              optimized Uberhar build with Android's system profiler. This flavor
              remains non-debuggable; profiling starts only when explicitly run. -->
         <profileable android:shell="true" />

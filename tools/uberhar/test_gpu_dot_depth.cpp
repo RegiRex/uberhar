@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Public synthetic programs/data exercise production CPU engines
+// CodexAstraLocal: Public synthetic programs/data exercise production CPU engines
 // and the real GLSL generator. No title code, device artifact or copied oracle.
 #include <array>
 #include <bit>
@@ -22,7 +22,7 @@
 #include "video_core/shader/shader_interpreter.h"
 #include "video_core/shader/shader_jit_x64_compiler.h"
 
-// Only logging and the unused settings include are replaced.
+// CodexAstraLocal: Only logging and the unused settings include are replaced.
 namespace Common::Log {
 void Stop() {}
 void FmtLogMessageImpl(Class, Level level, const char*, unsigned, const char*,
@@ -53,7 +53,7 @@ void Write(std::ofstream& file, const T& value) {
     Check(bool(file), "fixture write failed");
 }
 
-// Freeze a small reproducible finite corpus, plus explicit
+// CodexAstraLocal: Freeze a small reproducible finite corpus, plus explicit
 // signed-zero/nonfinite cases; generation does not search for a passing witness.
 std::vector<Row> Inputs(bool depth) {
     std::vector<Row> rows;
@@ -98,7 +98,7 @@ std::vector<Row> Inputs(bool depth) {
     return rows;
 }
 
-// The unsanitized option intentionally retains IEEE products;
+// CodexAstraLocal: The unsanitized option intentionally retains IEEE products;
 // this scalar reference checks that policy separately from the always-sanitized
 // production JIT. Volatile separates products and each pairwise rounding step.
 float UnsanitizedReference(O opcode, const Row& row) {
@@ -122,11 +122,11 @@ float UnsanitizedReference(O opcode, const Row& row) {
     return result;
 }
 
-// Emit paired production engine/source witnesses; raw
+// CodexAstraLocal: Emit paired production engine/source witnesses; raw
 // IEEE policy uses its explicit reference instead of sanitized JIT values.
 Json Emit(const std::filesystem::path& directory, std::string id, O opcode, bool depth,
           bool sanitize) {
-    // DPHI uses the actual inverse source fields and relative
+    // CodexAstraLocal: DPHI uses the actual inverse source fields and relative
     // uniform addressing, which the minimal inline assembler does not encode.
     const nihstro::InlineAsm move{O::MOV, D::MakeOutput(0), "xyw", S::MakeInput(0)};
     const nihstro::InlineAsm address{O::MOVA, D{}, "x", S::MakeInput(3), "x", S{}, "",
@@ -195,7 +195,7 @@ Json Emit(const std::filesystem::path& directory, std::string id, O opcode, bool
     Check((assignment(legacy) == assignment(precise)) == (opcode == O::DP3),
           "DP3 changed or a four-lane dot did not adopt precise generation");
 #endif
-    // Export actual semantic UBO fields; no uninitialized ABI padding.
+    // CodexAstraLocal: Export actual semantic UBO fields; no uninitialized ABI padding.
     std::array<float, 404> uniforms{};
     for (u32 uniform = 0; uniform < 96; ++uniform)
         for (u32 lane = 0; lane < 4; ++lane)
@@ -235,7 +235,7 @@ Json Emit(const std::filesystem::path& directory, std::string id, O opcode, bool
         Write(raw_file, unsanitized);
     }
     if (depth) {
-        // Two fixed old-path failures have opposite depth order.
+        // CodexAstraLocal: Two fixed old-path failures have opposite depth order.
         const std::array<u32, 4> a{0x3f1e9e50, 0xbe65070d, 0x3e10fce0, 0xbf84cde2};
         const std::array<u32, 4> b{0x3f2dfbe1, 0xbd9e41e5, 0xbec05531, 0xbf3a090c};
         for (u32 lane = 0; lane < 4; ++lane) {

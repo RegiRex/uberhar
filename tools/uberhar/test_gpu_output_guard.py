@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the real output guard, CPU interpreter and GLSL generator.
+"""CodexAstraLocal: Run the real output guard, CPU interpreter and GLSL generator.
 
 The required phase executes production admission with modeled device/cache plumbing.
 --render additionally demonstrates zero-versus-one output W in generated shaders on
@@ -14,7 +14,7 @@ import subprocess
 
 
 def render(directory: Path) -> None:
-    # Execute the emitted vertex shader unchanged; transform feedback
+    # CodexAstraLocal: Execute the emitted vertex shader unchanged; transform feedback
     # observes its semantic output without modeling a game's fragment stage or GPU.
     import moderngl
 
@@ -52,7 +52,7 @@ def render(directory: Path) -> None:
 
 
 def main() -> None:
-    # --source allows the same behavioral regression against the
+    # CodexAstraLocal: --source allows the same behavioral regression against the
     # pre-guard production method; no rewritten policy is substituted in the test.
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", type=Path,
@@ -72,12 +72,12 @@ def main() -> None:
     start = source.index("bool RasterizerVulkan::AccelerateDrawBatchReady(bool is_indexed)")
     end = source.index("\n}\n", start) + 3
     (directory / "gpu_output_admission.inc").write_text(source[start:end])
-    # shader_gen.cpp does not use its settings include. Keep all
+    # CodexAstraLocal: shader_gen.cpp does not use its settings include. Keep all
     # generator, bytecode, hash, interpreter and output-conversion definitions real.
     stubs = directory / "stubs"
     (stubs / "common").mkdir(parents=True, exist_ok=True)
     (stubs / "common/settings.h").write_text(
-        "// Unused settings interface in the production generator.\n#pragma once\n")
+        "// CodexAstraLocal: Unused settings interface in the production generator.\n#pragma once\n")
     flags = ["-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer"] \
         if args.sanitize else ["-O2"]
     subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", *flags,

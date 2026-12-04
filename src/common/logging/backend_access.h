@@ -10,7 +10,7 @@
 namespace Common::Log {
 
 #ifdef CITRA_LINUX_GCC_BACKTRACE
-// The existing Linux fatal handler cannot wait on a helper when
+// CodexAstraUlt: The existing Linux fatal handler cannot wait on a helper when
 // the faulting thread may own a sink lock. Signal-safe thread-local state covers
 // both mutex acquisition and ownership without adding Android hot-path tracking.
 inline thread_local volatile std::sig_atomic_t backend_access_active = 0;
@@ -29,13 +29,13 @@ private:
 };
 #endif
 
-// Member construction marks the scope before waiting for the lock;
+// CodexAstraUlt: Member construction marks the scope before waiting for the lock;
 // reverse destruction releases the lock before clearing the mark, even on exceptions.
 class BackendAccessGuard {
 public:
     explicit BackendAccessGuard(std::mutex& mutex) : lock{mutex} {}
 
-    // The signal mark belongs to this stack scope, never a moved guard.
+    // CodexAstraUlt: The signal mark belongs to this stack scope, never a moved guard.
     BackendAccessGuard(const BackendAccessGuard&) = delete;
     BackendAccessGuard& operator=(const BackendAccessGuard&) = delete;
 

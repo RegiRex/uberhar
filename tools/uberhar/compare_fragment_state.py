@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare complete production fragment color/depth and discard behavior.
+"""AstraEH: Compare complete production fragment color/depth and discard behavior.
 
 Mesa OpenGL provides the offscreen execution environment. Only descriptor-set,
 push-constant and texel-buffer transport are adapted; fragment math and real
@@ -38,13 +38,13 @@ void main() {
 
 
 def adapt(source):
-    # Keep production calculations intact while replacing Vulkan-only transport.
+    # AstraEH: Keep production calculations intact while replacing Vulkan-only transport.
     source = source.replace("#extension GL_EXT_control_flow_attributes : require", "")
     source = source.replace("[[dont_unroll]] ", "")
     source = re.sub(r"set\s*=\s*\d+\s*,\s*", "", source)
     source = source.replace("layout(push_constant) uniform UberTev",
                             "layout(std430, binding=1) readonly buffer UberTev")
-    # A one-row 2D texture substitutes for each texel buffer, preserving
+    # AstraEH: A one-row 2D texture substitutes for each texel buffer, preserving
     # integer indexing and texelFetch (no filtering). Regular game textures are real samplers.
     for name in ("texture_buffer_lut_lf", "texture_buffer_lut_rg", "texture_buffer_lut_rgba"):
         source = source.replace(f"uniform samplerBuffer {name};", f"uniform sampler2D {name};")
@@ -55,7 +55,7 @@ def adapt(source):
     return source
 
 
-# Nonconstant texels exercise actual coordinates, projected lookup,
+# AstraEH: Nonconstant texels exercise actual coordinates, projected lookup,
 # interpolation, border returns and alpha-test thresholds in the complete shader.
 textures = []
 for unit in range(3):
@@ -67,7 +67,7 @@ for unit in range(3):
     tex.filter = (moderngl.LINEAR_MIPMAP_LINEAR, moderngl.LINEAR)
     tex.use(unit)
     textures.append(tex)
-# Separate table contents reveal incorrect physical-light LUT selection.
+# AstraEH: Separate table contents reveal incorrect physical-light LUT selection.
 lut_values = [v for table in range(24) for i in range(256) for v in
               (0.05 + (table + 1) / 32 * i / 255, (table + 1) / (32 * 255), 0.4, 0.6)]
 lut = ctx.texture((24 * 256, 1), 4, struct.pack(f"<{len(lut_values)}f", *lut_values), dtype="f4")
@@ -83,7 +83,7 @@ target = ctx.framebuffer([color], depth_attachment=depth)
 target.use()
 ctx.enable(moderngl.DEPTH_TEST)
 ctx.depth_func = "<="
-# Bound the oracle's driver objects so the complete corpus can run on
+# AstraPro: Bound the oracle's driver objects so the complete corpus can run on
 # memory-limited workers. Eviction changes only host test-object lifetime, never
 # shader source, state cases, expected pixels, or the pass/fail comparison.
 programs = OrderedDict()
@@ -127,7 +127,7 @@ for i in range(1056):
         print(f"Compared {i + 1} full fragment states", flush=True)
 print(f"PASS: {count} exact RGBA8 pixels and {count} depth/discard comparisons across 1056 states", flush=True)
 
-# Explicitly release remaining test objects after the full comparison.
+# AstraPro: Explicitly release remaining test objects after the full comparison.
 for program, vao in programs.values():
     vao.release()
     program.release()

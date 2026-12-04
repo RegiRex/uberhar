@@ -1,6 +1,6 @@
 // Copyright 2026 Uberhar contributors
 // Licensed under GPLv2 or any later version; see license.txt.
-// Synthetic A32 guest code on the actual ARM64 Dynarmic backend.
+// CodexAstraLocal: Synthetic A32 guest code on the actual ARM64 Dynarmic backend.
 // This fixture isolates host incidental FPSR from guest status; it is not timing.
 #include <array>
 #include <cstdio>
@@ -22,7 +22,7 @@ static u64 HostControls() {
     u64 value; asm volatile("mrs %0, fpcr" : "=r"(value)); return value;
 }
 
-// Every tested callback may leave arbitrary host exception bits,
+// CodexAstraLocal: Every tested callback may leave arbitrary host exception bits,
 // while the ending SVC only requests a clean guest block exit.
 struct Env final : ArmTestEnv {
     Dynarmic::A32::Jit* jit = nullptr;
@@ -45,7 +45,7 @@ struct Env final : ArmTestEnv {
         Require(vaddr == 0x4000 && width == bits, "memory write route");
         stored = value; ++callbacks; SetHostStatus(poison);
     }
-    // Materialize narrow storage so the callback's actual return
+    // CodexAstraLocal: Materialize narrow storage so the callback's actual return
     // carrier is zero extended, as an actual byte/half load. The inherited JIT
     // assumes clean upper return bits; arbitrary narrow-return carriers need a
     // separate ABI check. This fixture isolates the FP-status boundary.
@@ -60,7 +60,7 @@ struct Env final : ArmTestEnv {
 };
 
 int main() {
-    // LLVM assembled these exact words in guest.S. Fresh guest FP
+    // CodexAstraLocal: LLVM assembled these exact words in guest.S. Fresh guest FP
     // precedes the callback and follows an immediate VMRS. A second Run exercises
     // exit/reentry with changed host flags while preserving accumulated guest state.
     const std::array<u32, 9> access = {0xef0001ee, 0xe5d12000, 0xe5c12000,

@@ -5,11 +5,11 @@
 
 #include <atomic>
 #include <condition_variable>
-#include <chrono> // Sparse owner-only CPU feature costs.
+#include <chrono> // CodexAstraLocal: Sparse owner-only CPU feature costs.
 #include <cstring>
 #include <exception>
 #include <limits>
-#include <system_error> // Optional worker startup keeps serial progress.
+#include <system_error> // CodexAstraLocal: Optional worker startup keeps serial progress.
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -20,11 +20,11 @@
 namespace Pica {
 namespace {
 using Environment = Common::Uberhar::ParallelFloatEnvironment;
-// Charge the prior smallest admitted draw once per grouped
+// CodexAstraLocal: Charge the prior smallest admitted draw once per grouped
 // packet. The proxy bounds expansion; it does not predict a device speedup.
 constexpr u64 GroupWorkUnit = CpuDrawWorkPolicy::WorkUnit;
 
-// TEST-ONLY LOG: Sparse disjoint feature spans never count as
+// CodexAstraLocal TEST-ONLY LOG: Sparse disjoint feature spans never count as
 // saved time or GPU execution; remove after CPU-only .48 qualification. No shared atomics.
 struct ScopedCost {
     bool enabled; u64& samples; u64& nanoseconds;
@@ -41,7 +41,7 @@ struct ScopedCost {
     }
 };
 
-// Credit follows the last CPU/renderer reference, not merely
+// CodexAstraLocal: Credit follows the last CPU/renderer reference, not merely
 // completion. Canceled command captures release safely without waiting, and
 // completed tickets held by a slow command queue cannot evade the byte bound.
 struct Budget {
@@ -60,7 +60,7 @@ struct Credit {
         }
     }
 };
-// Resolve only caller-owned capture ranges. Byte-wise index
+// CodexAstraLocal: Resolve only caller-owned capture ranges. Byte-wise index
 // decoding avoids alignment assumptions and preserves original FIFO identities
 // while later owned attribute copies rebase the address domain.
 std::span<const u8> Map(const CpuDrawCapture& source, PAddr address) {
@@ -97,14 +97,14 @@ struct CpuDrawPacket::Impl {
     bool indexed{}, fused_packing{};
     u64 guaranteed_work{};
     bool requires_group{};
-    bool cost_qualified_seed{}; // Publication evidence only.
+    bool cost_qualified_seed{}; // CodexAstraLocal: Publication evidence only.
     std::shared_ptr<Credit> credit;
     mutable std::mutex mutex;
     mutable std::condition_variable completion;
     std::atomic<bool> submitted{}, ready{};
     std::exception_ptr error;
 
-    // A complete draw runs one fresh unit and its original FIFO
+    // CodexAstraLocal: A complete draw runs one fresh unit and its original FIFO
     // serially. Only different packets run concurrently, including carried shader
     // values. The stateless writer receives complete owned output and no renderer.
     void Execute() noexcept {
@@ -115,7 +115,7 @@ struct CpuDrawPacket::Impl {
             const auto context = lease.Bind(uniforms);
             NativeVertexSamples samples;
             u32 out{}, chunk_size{}, packed{};
-            // A 96-vertex scratch holds 32 complete triangles.
+            // CodexAstraLocal: A 96-vertex scratch holds 32 complete triangles.
             // The unchanged writer consumes each chunk while cache-hot; FIFO
             // entries still own their OutputVertex values. OFF keeps one full
             // converted array and the original one-call writer path.
@@ -146,10 +146,10 @@ struct CpuDrawPacket::Impl {
         } catch (...) {
             error = std::current_exception();
         }
-        // The admitted backend isolates guest FP status; only
+        // CodexAstraLocal: The admitted backend isolates guest FP status; only
         // restoring this worker's incoming environment has a runtime consumer.
         incoming.Apply();
-        // Publish only after all packet writes and FP restoration.
+        // CodexAstraLocal: Publish only after all packet writes and FP restoration.
         // Existing pool borrowers still own the packet until the full wave joins.
         {
             std::lock_guard lock{mutex};
@@ -172,7 +172,7 @@ CpuDrawPacket::CpuDrawPacket(std::unique_ptr<Impl> state) : impl{std::move(state
 CpuDrawPacket::~CpuDrawPacket() = default;
 
 void CpuDrawPacket::Wait() const {
-    // Waiting on an unpublished packet would deadlock the
+    // CodexAstraLocal: Waiting on an unpublished packet would deadlock the
     // scheduler. Refuse it through the same contained terminal type as failure.
     if (!impl->submitted.load(std::memory_order_acquire))
         throw VideoCore::ShaderRecoveryError{"Uberhar CPU draw was not published"};
@@ -201,15 +201,15 @@ struct CpuDrawExecutor::Impl {
         u16 booleans{};
         bool valid{}, accepted{};
         u32 minimum_arithmetic{};
-        u64 identity{}; // Saturating exact proof generation.
+        u64 identity{}; // CodexAstraLocal: Saturating exact proof generation.
     };
-    // This new coordinator owns the unchanged synchronous pool.
+    // CodexAstraLocal: This new coordinator owns the unchanged synchronous pool.
     // It can run without the emulator/Vulkan owners, closing the Record/Map/wait
     // cycle. Idle queue and workers sleep; no collection delay or polling exists.
-    // Capacity reservation guarantees coordinator progress but
+    // CodexAstraLocal: Capacity reservation guarantees coordinator progress but
     // holds no active permit while idle or joining. Without a reserved lane,
     // Submit keeps its existing synchronous forward-progress path.
-    // Rejected policy lookups create no helpers or reserved lane;
+    // CodexAstraLocal: Rejected policy lookups create no helpers or reserved lane;
     // the first accepted packet starts progress before it becomes worker-visible.
     std::optional<Common::Uberhar::AuxiliaryBudget::ProgressLane> progress_lane;
     std::unique_ptr<Common::Uberhar::ParallelWork> pool;
@@ -233,13 +233,13 @@ struct CpuDrawExecutor::Impl {
     std::exception_ptr terminal;
     std::thread coordinator;
     Statistics statistics;
-    // Refusal/proof accounting has only one owner writer and
+    // CodexAstraLocal: Refusal/proof accounting has only one owner writer and
     // cannot contend with coordinator completion; snapshot merges under its lock.
     Statistics owner_statistics;
     std::array<Effect, 16> effects{};
     u32 next_effect{};
     mutable std::size_t last_effect{};
-    // A slot token avoids another shared ownership copy but
+    // CodexAstraLocal: A slot token avoids another shared ownership copy but
     // validates generation, code owner, entry and Boolean state before reuse.
     struct Approval { std::size_t slot{}; u64 generation{}; };
     std::optional<Approval> approved_effect;
@@ -251,13 +251,13 @@ struct CpuDrawExecutor::Impl {
           max_bytes{bytes}, worker_start{start} {
         if (!max_packets || max_packets > std::numeric_limits<u32>::max() || !max_bytes)
             throw std::invalid_argument{"invalid CPU draw queue limits"};
-        // Both queues reserve their fixed credit cap before the
+        // CodexAstraLocal: Both queues reserve their fixed credit cap before the
         // thread starts; Submit and the coordinator exchange cannot allocate.
         pending.reserve(max_packets);
         wave.reserve(max_packets);
         grains.reserve(max_packets);
     }
-    // All allocations and optional thread startup precede packet
+    // CodexAstraLocal: All allocations and optional thread startup precede packet
     // publication. Exhausted progress capacity or startup failure stays serial.
     void StartProgress() {
         if (start_attempted) return;
@@ -270,7 +270,7 @@ struct CpuDrawExecutor::Impl {
             pool = std::make_unique<Common::Uberhar::ParallelWork>(
                 std::max(1U, processors - 1), worker_start,
                 Common::Uberhar::AuxiliaryBudget::Global(), &*progress_lane,
-                // A wave mixes unrelated programs and packet
+                // CodexAstraLocal: A wave mixes unrelated programs and packet
                 // costs; no cheap stable identity means static admission only.
                 false);
             statistics.scheduling = pool->Scheduling();
@@ -293,7 +293,7 @@ struct CpuDrawExecutor::Impl {
         if (coordinator.joinable()) coordinator.join();
     }
 
-    // Exact retained leases prevent code-address reuse from
+    // CodexAstraLocal: Exact retained leases prevent code-address reuse from
     // aliasing another program; the common last-hit layout skips a 16-slot scan.
     static bool Matches(const Effect& effect, const ShaderRunLease& lease, u16 booleans) {
         return effect.valid && effect.lease.OwnerIdentity() == lease.OwnerIdentity() &&
@@ -309,7 +309,7 @@ struct CpuDrawExecutor::Impl {
         return nullptr;
     }
     const Effect& Effects(const ShaderRunLease& lease, u16 booleans) {
-        // Immutable lease ownership prevents address ABA. The
+        // CodexAstraLocal: Immutable lease ownership prevents address ABA. The
         // same graph first proves acyclic, valid, effect-free shader flow; only
         // its later per-vertex carry refusals are irrelevant to whole-draw work.
         if (const auto* effect = FindEffect(lease, booleans)) {
@@ -328,7 +328,7 @@ struct CpuDrawExecutor::Impl {
         }
         last_effect = next_effect++ % effects.size();
         auto& cached = effects[last_effect];
-        // Exhaustion disables token reuse instead of wrapping
+        // CodexAstraLocal: Exhaustion disables token reuse instead of wrapping
         // a generation into an approval for an overwritten cache slot.
         const u64 generation = effect_generation == std::numeric_limits<u64>::max()
             ? 0 : ++effect_generation;
@@ -337,7 +337,7 @@ struct CpuDrawExecutor::Impl {
         return cached;
     }
 
-    // Call only with mutex held. Executing waves cannot fund a
+    // CodexAstraLocal: Call only with mutex held. Executing waves cannot fund a
     // new small packet: the seed and all admitted members must be picked up in
     // the same pending exchange. No fill timer or future packet is assumed.
     bool PendingGroupFits(u64 work) const {
@@ -349,7 +349,7 @@ struct CpuDrawExecutor::Impl {
         return PendingGroupFits(work);
     }
 
-    // Keep .48's shape/arithmetic/pending-work eligibility
+    // CodexAstraLocal: Keep .48's shape/arithmetic/pending-work eligibility
     // unchanged. This shared owner path only reuses its exact immutable proof.
     bool AllowsEffect(const Effect* effect, u32 count) {
         ScopedCost cost{sampled_costs && (++eligibility_calls % 1024 == 0),
@@ -388,7 +388,7 @@ struct CpuDrawExecutor::Impl {
                     pending_seed = false;
                     pending_seed_hint.store(false, std::memory_order_relaxed);
                 }
-                // Dispatch contiguous cost-qualified ranges,
+                // CodexAstraLocal: Dispatch contiguous cost-qualified ranges,
                 // retaining one fresh unit/FIFO per packet. Merge a short tail
                 // into the preceding range instead of scheduling tiny claims.
                 grains.clear();
@@ -437,7 +437,7 @@ struct CpuDrawExecutor::Impl {
                 drained.notify_all();
             }
         } catch (...) {
-            // Pool Run drains its borrowers before throwing.
+            // CodexAstraLocal: Pool Run drains its borrowers before throwing.
             // A coordinator failure completes every unstarted ticket as terminal
             // so an ordered scheduler wait cannot hang. No failed work is retried.
             std::vector<std::shared_ptr<CpuDrawPacket>> canceled;
@@ -447,7 +447,7 @@ struct CpuDrawExecutor::Impl {
                 canceled.swap(pending);
                 pending_seed_hint.store(false, std::memory_order_relaxed);
             }
-            // Include the active wave, not only pending tasks.
+            // CodexAstraLocal: Include the active wave, not only pending tasks.
             // Publication stays terminal until every ticket has a completion.
             for (const auto& packet : wave) packet->impl->Fail(terminal);
             for (const auto& packet : canceled) packet->impl->Fail(terminal);
@@ -479,13 +479,13 @@ bool CpuDrawExecutor::HasPendingSeed() const noexcept {
 
 bool CpuDrawExecutor::AllowsShaderWork(const ShaderRunLease& lease, u16 booleans, u32 count) {
     impl->capture_at_capacity = false;
-    // Invalid shapes retain .48's no-analysis refusal path.
+    // CodexAstraLocal: Invalid shapes retain .48's no-analysis refusal path.
     const bool shape = count && count <= 65535 && count % 3 == 0;
     return impl->AllowsEffect(lease && shape ? &impl->Effects(lease, booleans) : nullptr, count);
 }
 std::optional<bool> CpuDrawExecutor::CachedShaderWork(const ShaderRunLease& lease, u16 booleans,
                                                    u32 count) {
-    // Unknown code preserves full setup; no proof is created or
+    // CodexAstraLocal: Unknown code preserves full setup; no proof is created or
     // guest pointer borrowed by the early cached-only lookup.
     if (!lease) return std::nullopt;
     ++impl->owner_statistics.cached_checks;
@@ -507,13 +507,13 @@ std::shared_ptr<CpuDrawPacket> CpuDrawExecutor::Capture(const CpuDrawCapture& so
                                                       CpuDrawHardwareWriter writer, u32 stride) {
     const auto refuse = [&](bool capacity = false, bool work = false) -> std::shared_ptr<CpuDrawPacket> {
         impl->capture_at_capacity = capacity;
-        // This refusal path has no coordinator writer.
+        // CodexAstraLocal: This refusal path has no coordinator writer.
         ++impl->owner_statistics.refused;
         impl->owner_statistics.work_refused += work; return {};
     };
-    ++impl->owner_statistics.captures; // Same emulation-owner counter.
+    ++impl->owner_statistics.captures; // CodexAstraLocal: Same emulation-owner counter.
     impl->capture_at_capacity = false;
-    // Complete nonempty List/Shader triples are the first seam.
+    // CodexAstraLocal: Complete nonempty List/Shader triples are the first seam.
     // Root's adapter additionally establishes backend/observer/memory/renderer
     // guards; this class never authorizes guest command execution by itself.
     if (!source.shader_lease || !writer || stride != 88 || source.count == 0 ||
@@ -525,7 +525,7 @@ std::shared_ptr<CpuDrawPacket> CpuDrawExecutor::Capture(const CpuDrawCapture& so
             u64(source.count) * source.index_width > source.index_bytes.size())) ||
         (!source.indexed && u64(source.base_vertex) + source.count - 1 > std::numeric_limits<u32>::max()))
         return refuse();
-    // Reuse only the accepted immutable same-code/entry/boolean
+    // CodexAstraLocal: Reuse only the accepted immutable same-code/entry/boolean
     // proof; standalone captures and changed keys still perform normal lookup.
     const auto booleans = ParallelVertexBooleanUniforms(source.uniforms);
     const Impl::Effect* selected_effect{};
@@ -543,12 +543,12 @@ std::shared_ptr<CpuDrawPacket> CpuDrawExecutor::Capture(const CpuDrawCapture& so
         impl->owner_statistics.effect_reuses += selected_effect != nullptr;
         if (!selected_effect) selected_effect = &impl->Effects(source.shader_lease, booleans);
     }
-    // No cache mutation follows before the packet captures its
+    // CodexAstraLocal: No cache mutation follows before the packet captures its
     // own source lease; no mutable cache reference crosses publication.
     const auto& effect = *selected_effect;
     if (!effect.accepted)
         return refuse();
-    // The finite complete-path control lost on tiny/light
+    // CodexAstraLocal: The finite complete-path control lost on tiny/light
     // packets. This conservative arithmetic floor excludes those cohorts; it is
     // a workload policy, not an estimate or guarantee of target execution time.
     if (effect.minimum_arithmetic < CpuDrawWorkPolicy::MinimumArithmetic) return refuse(false, true);
@@ -557,7 +557,7 @@ std::shared_ptr<CpuDrawPacket> CpuDrawExecutor::Capture(const CpuDrawCapture& so
     u32 misses{};
     for (u32 n = 0; n < source.count; ++n) {
         const u32 vertex = Vertex(source, n); minimum = std::min(minimum, vertex); maximum = std::max(maximum, vertex);
-        // Reuse the original FIFO rules and identities. Input
+        // CodexAstraLocal: Reuse the original FIFO rules and identities. Input
         // count or unique-index count is not the number of actual shader calls.
         if (!source.indexed || fifo.Find(static_cast<u16>(vertex)) < 0) {
             ++misses;
@@ -569,7 +569,7 @@ std::shared_ptr<CpuDrawPacket> CpuDrawExecutor::Capture(const CpuDrawCapture& so
     if (!seed) {
         if (!impl->CanJoinPending(guaranteed_work)) return refuse(false, true);
     }
-    // This temporary validates guest mappings only; it never
+    // CodexAstraLocal: This temporary validates guest mappings only; it never
     // loads vertices or reports recipe use. Skip its unused recipe selection,
     // retaining every range check and the executed packet's complete recipe.
     NativeVertexInputPlan checked;
@@ -591,13 +591,13 @@ std::shared_ptr<CpuDrawPacket> CpuDrawExecutor::Capture(const CpuDrawCapture& so
         raw_size += (dense[n].stride ? u64(maximum) - minimum + 1 : 1) * bytes;
         if (raw_size > std::numeric_limits<u32>::max()) return refuse();
     }
-    // Dense snapshots still charge unused sparse holes. Bound
+    // CodexAstraLocal: Dense snapshots still charge unused sparse holes. Bound
     // their raw copy volume by the largest tested qualifying input layout.
     if (raw_size > u64(misses) * 70) {
-        ++impl->owner_statistics.copy_refused; // Owner-only refusal.
+        ++impl->owner_statistics.copy_refused; // CodexAstraLocal: Owner-only refusal.
         return refuse(false, true);
     }
-    // Exact credit includes the actually allocated conversion
+    // CodexAstraLocal: Exact credit includes the actually allocated conversion
     // scratch. The fast-conversion experiment also fuses complete-triangle packing;
     // original OFF packets retain their full array, byte/FIFO/order contracts.
     const u32 converted_count = source.fast_conversion ? std::min<u32>(source.count, 96) : source.count;
@@ -627,7 +627,7 @@ std::shared_ptr<CpuDrawPacket> CpuDrawExecutor::Capture(const CpuDrawCapture& so
     packet->vertices.resize(source.count); packet->converted.resize(converted_count);
     packet->hardware.resize(u64(source.count) * stride); packet->raw.resize(raw_size);
     for (u32 n = 0; n < source.count; ++n) packet->vertices[n] = Vertex(source, n);
-    // Rebase only owned loader addresses; FIFO identities stay
+    // CodexAstraLocal: Rebase only owned loader addresses; FIFO identities stay
     // original. Zero-stride attributes copy one value, and high unindexed bases
     // do not copy an unused prefix. Sparse index holes remain charged/bounded.
     for (u32 n = 0; n <= source.shader.max_input_attribute_index; ++n) {
@@ -648,7 +648,7 @@ std::shared_ptr<CpuDrawPacket> CpuDrawExecutor::Capture(const CpuDrawCapture& so
         source.fast_conversion)
         != NativeVertexInputPlan::Result::Ready) return refuse();
     if (packet->requires_group) {
-        ++impl->owner_statistics.group_candidates; // Owner-only capture.
+        ++impl->owner_statistics.group_candidates; // CodexAstraLocal: Owner-only capture.
     }
     return std::shared_ptr<CpuDrawPacket>{new CpuDrawPacket{std::move(packet)}};
 }
@@ -657,13 +657,13 @@ bool CpuDrawExecutor::LastCaptureAtCapacity() const noexcept { return impl->capt
 
 bool CpuDrawExecutor::Submit(const std::shared_ptr<CpuDrawPacket>& packet) {
     if (!packet || packet->impl->credit->budget != impl->budget) return false;
-    // Accepted owned work alone pays startup; no task is visible
+    // CodexAstraLocal: Accepted owned work alone pays startup; no task is visible
     // before optional startup or synchronous fallback is fully established.
     impl->StartProgress();
     {
         std::lock_guard lock{impl->mutex};
         if (impl->stopping || impl->terminal || packet->impl->submitted.load(std::memory_order_relaxed)) return false;
-        // This is the last reversible boundary. A coordinator
+        // CodexAstraLocal: This is the last reversible boundary. A coordinator
         // exchange during capture cannot leave an underqualified tiny packet
         // published alone; the caller still owns its untouched serial fallback.
         if (packet->impl->requires_group && !impl->PendingGroupFits(packet->impl->guaranteed_work)) {
@@ -706,7 +706,7 @@ CpuDrawExecutor::Statistics CpuDrawExecutor::GetStatistics() const {
     std::scoped_lock lock{impl->mutex, impl->budget->mutex};
     auto result = impl->statistics;
     result.cost_seed_enabled = impl->cost_seed_enabled;
-    // The reporting owner merges its uncontended counters;
+    // CodexAstraLocal: The reporting owner merges its uncontended counters;
     // asynchronous publication and resident-credit fields retain their locks.
     const auto& owner = impl->owner_statistics;
     result.captures = owner.captures; result.refused = owner.refused;

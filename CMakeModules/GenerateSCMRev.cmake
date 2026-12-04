@@ -3,7 +3,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/CMakeModules")
 include(GenerateBuildInfo)
 generate_build_info()
 
-# Match Gradle's ../../UBERHAR_VERSION source; stale Testing files
+# CodexAstraLocal: Match Gradle's ../../UBERHAR_VERSION source; stale Testing files
 # are inert outside alpha releases, regardless of Debug/Release or product flavor.
 include(ReadUberharVersion)
 read_uberhar_alpha_version("${CMAKE_SOURCE_DIR}/UBERHAR_VERSION" UBERHAR_ALPHA_TESTING)
@@ -48,7 +48,7 @@ set(HASH_FILES
     "${VIDEO_CORE}/pica/regs_texturing.h"
     "${VIDEO_CORE}/pica/regs_internal.cpp"
     "${VIDEO_CORE}/pica/regs_internal.h"
-    # Full-shader pruning depends on this shared liveness plan;
+    # CodexAstraLocal: Full-shader pruning depends on this shared liveness plan;
     # invalidate persisted modules when its generated-code decisions change.
     "${VIDEO_CORE}/pica/uberhar_tev_liveness.h"
 )

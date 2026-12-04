@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check production ordered CPU overlap once on both wait transports."""
+"""CodexAstraLocal: Check production ordered CPU overlap once on both wait transports."""
 import argparse
 import hashlib
 import json
@@ -16,7 +16,7 @@ def main():
     text=source.read_text()
     parts=[function(text,'RasterizerAccelerated::HardwareVertex::HardwareVertex('),
            function(text,'static bool AreQuaternionsOpposite(')]
-    # Substitute only the owner name. Reservation, rollback,
+    # CodexAstraLocal: Substitute only the owner name. Reservation, rollback,
     # quaternion conversion and all 88 output bytes use the production bodies.
     for signature in ['bool RasterizerAccelerated::BeginVertexAppend(',
                       'void RasterizerAccelerated::RollbackVertexAppend(',
@@ -30,13 +30,13 @@ def main():
         'video_core/pica/primitive_assembly.h','video_core/pica/primitive_assembly.cpp',
         'video_core/pica/uberhar_vertex_view.h','video_core/rasterizer_interface.h',
         'video_core/rasterizer_accelerated.h']]
-    proof={'author':'Uberhar','inputs':{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs},'runs':[]}
+    proof={'author':'CodexAstraLocal','inputs':{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs},'runs':[]}
     try:
         for name,defines in [('native',[]),('condition-variable',['-DPREFIX_FORCE_CV'])]:
             binary=out/name
             includes=[]
             if defines:
-                # Select the actual CV branch in a retained
+                # CodexAstraLocal: Select the actual CV branch in a retained
                 # header shadow. Undefining SYS_futex before standard headers
                 # breaks GCC13's atomic waits even though the pool itself compiles.
                 original=(root/'src/common/uberhar_parallel_work.h').read_text()

@@ -188,7 +188,7 @@ ResultStatus Apploader_Artic::LoadExecImpl(std::shared_ptr<Kernel::Process>& pro
     codeset->DataSegment().size =
         exheader.codeset_info.data.num_max_pages * Memory::CITRA_PAGE_SIZE + bss_page_size;
 
-    // Artic currently loads this code without NCCH overlay patches.
+    // CodexAstraLocal: Artic currently loads this code without NCCH overlay patches.
 
     codeset->entrypoint = codeset->CodeSegment().addr;
     codeset->memory = std::move(code);

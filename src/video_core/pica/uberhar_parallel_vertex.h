@@ -14,7 +14,7 @@
 
 namespace Pica {
 
-// This certificate only permits splitting one no-GS draw's
+// CodexAstraLocal: This certificate only permits splitting one no-GS draw's
 // shader invocations into grains with identical initial ShaderUnit state. The
 // caller preserves live input mapping, immutable code/uniforms, FP environment,
 // FIFO miss order and ordered output assembly. It does not certify GPU arithmetic,
@@ -35,18 +35,18 @@ enum class ParallelVertexStatus : u8 {
     ConditionCarry,
     OutputCarry,
     MissingEnd,
-    // Size the caller's bounded rejection counters without a
+    // CodexAstraLocal: Size the caller's bounded rejection counters without a
     // separate numeric copy of this certificate result vocabulary.
     Count,
 };
 
-// Preserve the published arithmetic-read contract by
+// CodexAstraLocal: Preserve the published arithmetic-read contract by
 // default. SelectedOutputValues requires a no-GS A64 caller with no observers,
 // traps disabled, immutable exact source/uniforms, and proved host-status
 // isolation. The contract must participate in any cached certificate identity.
 enum class ParallelVertexContract : u8 { FullArithmeticReads, SelectedOutputValues };
 
-// Optional whole-draw scheduling evidence counts the fewest
+// CodexAstraLocal: Optional whole-draw scheduling evidence counts the fewest
 // non-move arithmetic instructions on any validated terminating path. It is an
 // exact instruction floor, never a host-time or available-concurrency estimate.
 struct ParallelVertexWork {
@@ -66,7 +66,7 @@ struct ParallelVertexCertificate {
     }
 };
 
-// Uniform flow is constant only within this draw. This complete
+// CodexAstraLocal: Uniform flow is constant only within this draw. This complete
 // Boolean snapshot must participate in a certificate cache key, together with
 // code/swizzles, entry and output mask; changing uniforms requires revalidation.
 inline u16 ParallelVertexBooleanUniforms(const Uniforms& uniforms) {
@@ -85,7 +85,7 @@ inline constexpr u32 MaxCalls = 3;
 inline constexpr u32 MaxIfs = 8;
 inline constexpr u32 MaxRegions = 256;
 
-// Separate possible writes from definite writes. Lanes never
+// CodexAstraLocal: Separate possible writes from definite writes. Lanes never
 // written by any reachable invocation retain the identical draw-initial value;
 // every mutable consumed lane must instead be defined in this invocation.
 struct Definitions {
@@ -116,7 +116,7 @@ inline void Intersect(Definitions& to, const Definitions& from) {
     to.conditions &= from.conditions;
 }
 
-// Exact return/IF contexts allow reused or overlapping subroutine
+// CodexAstraLocal: Exact return/IF contexts allow reused or overlapping subroutine
 // ranges without treating guest PC alone as a join. Limits reject rather than
 // emulate stack overflow; LOOP/EMIT and ambiguous cross-scope transfers stay serial.
 struct Call {
@@ -144,7 +144,7 @@ struct Region {
     u32 instruction{}, otherwise{}, end{};
 };
 
-// Check reads before writes, with exact swizzles and relative
+// CodexAstraLocal: Check reads before writes, with exact swizzles and relative
 // uniform addressing. FullArithmeticReads requires every loaded operand lane,
 // including discarded SIMD arithmetic, so grain resets cannot change FP flags via
 // a masked-away carry value. This is stricter than output-only dependence; inputs
@@ -248,7 +248,7 @@ inline ParallelVertexStatus Decode(nihstro::Instruction instruction,
     }
     return ParallelVertexStatus::Independent;
 }
-// Propagate value dependence, independently of discarded SIMD
+// CodexAstraLocal: Propagate value dependence, independently of discarded SIMD
 // host status. This certificate has a distinct caller contract: no-GS A64 JIT,
 // exact immutable source/uniforms, copied FPCR, traps off, observer off, and a
 // separately established absence of post-draw host-FPSR consumers. The original
@@ -270,7 +270,7 @@ inline void TransferObservable(nihstro::Instruction instruction,
                           instruction.mad.GetSrc3(inverted)};
     else registers = {instruction.common.GetSrc1(inverted), instruction.common.GetSrc2(inverted), {}};
     const u32 count = mad ? 3 : (info.subtype & Op::Info::Src2) ? 2 : 1;
-    // Read every swizzled source before an aliased destination
+    // CodexAstraLocal: Read every swizzled source before an aliased destination
     // write. Inputs/uniforms are invocation-local/immutable; relative addressing
     // has already been checked separately for carried address dependencies.
     std::array<std::array<bool, 4>, 3> source{};
@@ -295,7 +295,7 @@ inline void TransferObservable(nihstro::Instruction instruction,
             state.addresses = (state.addresses & ~(1U << lane)) | (u8(source[0][lane]) << lane);
         return;
     }
-    // Reduction/scalar dependencies match the actual unchanged
+    // CodexAstraLocal: Reduction/scalar dependencies match the actual unchanged
     // A64 result path. DP3 discards W after multiplication; DPH replaces src1.W
     // with one. Their discarded status is outside this certificate's contract.
     if (op == Op::Id::DP3 || op == Op::Id::DP4 || op == Op::Id::DPH || op == Op::Id::DPHI) {
@@ -319,7 +319,7 @@ inline void TransferObservable(nihstro::Instruction instruction,
 
 } // namespace ParallelVertexDetail
 
-// Build a bounded acyclic graph for this exact Boolean-uniform
+// CodexAstraLocal: Build a bounded acyclic graph for this exact Boolean-uniform
 // snapshot. FullArithmeticReads intersects definite writes at joins; the qualified
 // SelectedOutputValues contract unions carried value taint instead. Unsupported
 // flow retains serial execution. Containers exist only during certificate creation;
@@ -333,8 +333,8 @@ inline ParallelVertexCertificate AnalyzeParallelVertex(std::span<const u32> prog
                                                        ParallelVertexWork* work = nullptr) {
     using namespace ParallelVertexDetail;
     ParallelVertexCertificate result;
-    if (work) *work = {}; // Refusal cannot leak a prior work bound.
-    // Invalid contract values never widen admission.
+    if (work) *work = {}; // CodexAstraLocal: Refusal cannot leak a prior work bound.
+    // CodexAstraLocal: Invalid contract values never widen admission.
     if (contract != ParallelVertexContract::FullArithmeticReads &&
         contract != ParallelVertexContract::SelectedOutputValues) return result;
     if (program.empty() || program.size() > MAX_PROGRAM_CODE_LENGTH ||
@@ -347,7 +347,7 @@ inline ParallelVertexCertificate AnalyzeParallelVertex(std::span<const u32> prog
         result.status = status; result.pc = pc; result.reg = reg; result.lanes = lanes;
         return result;
     };
-    // JIT IF bodies contain implicit branches even when reached
+    // CodexAstraLocal: JIT IF bodies contain implicit branches even when reached
     // by another label. Require the matching active true-IF frame, preventing an
     // interpreter-only certificate for jumps/calls into those compiled bodies.
     std::vector<Region> regions;
@@ -451,7 +451,7 @@ inline ParallelVertexCertificate AnalyzeParallelVertex(std::span<const u32> prog
             next.pc = pc + 1;
             const bool closes_call = context.calls && context.call[context.calls - 1].end == pc + 1;
             const bool closes_if = context.ifs && context.branch[context.ifs - 1].otherwise == pc + 1;
-            // Interpreter postinstruction closure can override
+            // CodexAstraLocal: Interpreter postinstruction closure can override
             // a taken transfer, whereas JIT labels bypass its return/IF epilogue.
             // Reject those mixed semantics instead of choosing one backend.
             if ((branch || ((call || jump) && taken)) && (closes_call || closes_if)) {
@@ -503,7 +503,7 @@ inline ParallelVertexCertificate AnalyzeParallelVertex(std::span<const u32> prog
             }
         }
     }
-    // Complete all predecessor joins before testing reads.
+    // CodexAstraLocal: Complete all predecessor joins before testing reads.
     // A backward jump is acceptable only if this exact context graph is acyclic;
     // no guessed iteration limit or truncated loop becomes an independence proof.
     std::vector<u32> order;
@@ -516,7 +516,7 @@ inline ParallelVertexCertificate AnalyzeParallelVertex(std::span<const u32> prog
         }
     }
     if (order.size() != nodes.size()) return fail(ParallelVertexStatus::CyclicFlow, entry);
-    // Reuse the fully validated graph before carry checks can
+    // CodexAstraLocal: Reuse the fully validated graph before carry checks can
     // return. Shortest paths include repeated call contexts and exact Boolean
     // choices; dynamic condition branches use the smaller arithmetic total.
     // Existing certificate callers pass null and allocate no new work storage.
@@ -544,7 +544,7 @@ inline ParallelVertexCertificate AnalyzeParallelVertex(std::span<const u32> prog
         if (terminal_minimum != Unknown) *work = {terminal_minimum, true};
     }
     if (contract == ParallelVertexContract::SelectedOutputValues) {
-        // Initial mutable fields represent values produced by a
+        // CodexAstraLocal: Initial mutable fields represent values produced by a
         // preceding invocation. Never-written fields retain identical draw-initial
         // bytes and need no taint. Union joins preserve every predecessor influence.
         std::vector<Definitions> taint(nodes.size());

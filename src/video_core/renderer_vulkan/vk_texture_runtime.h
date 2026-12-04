@@ -222,7 +222,7 @@ public:
     }
 
     /// Returns a copy of the upscaled image handle, used for feedback loops.
-    // Supported graphics feedback reads the sampled color snapshot.
+    // CodexAstraLocal: Supported graphics feedback reads the sampled color snapshot.
     // FableAi: Not noexcept. It records scheduler commands, and Record throws once a
     // worker failure is latched; that must reach the clean renderer-recovery stop
     // instead of terminating the process.
@@ -317,7 +317,7 @@ public:
           res_scale(std::exchange(other.res_scale, 1)) {}
 
     Framebuffer& operator=(Framebuffer&& other) noexcept {
-        // Retire only independently owned overwritten views.
+        // CodexAstraLocal: Retire only independently owned overwritten views.
         if (this == &other)
             return *this;
         RetireOwnedViews();
@@ -348,7 +348,7 @@ public:
     [[nodiscard]] vk::Framebuffer Handle() const noexcept {
         return framebuffer;
     }
-    // Actual VkFramebuffer dimensions for opt-in work attribution.
+    // CodexAstraLocal: Actual VkFramebuffer dimensions for opt-in work attribution.
     [[nodiscard]] vk::Extent2D Extent() const noexcept { return {width, height}; }
 
     [[nodiscard]] std::array<vk::Image, 2> Images() const noexcept {
@@ -373,7 +373,7 @@ private:
     std::array<vk::ImageView, 2> image_views{};
     vk::Framebuffer framebuffer{};
     vk::RenderPass render_pass{};
-    // Conservative lifetime hook for independently owned views.
+    // CodexAstraLocal: Conservative lifetime hook for independently owned views.
     void RetireOwnedViews();
     std::vector<vk::UniqueImageView> framebuffer_views;
     std::array<vk::ImageAspectFlags, 2> aspects{};
@@ -392,7 +392,7 @@ public:
     Sampler(const Sampler&) = delete;
     Sampler& operator=(const Sampler&) = delete;
 
-    // Preserve descriptor identity across ownership moves.
+    // CodexAstraLocal: Preserve descriptor identity across ownership moves.
     Sampler(Sampler&& o) noexcept;
     Sampler& operator=(Sampler&& o) noexcept;
 
@@ -401,7 +401,7 @@ public:
     }
 
 private:
-    // Owner survives through sampler destruction/move replacement.
+    // CodexAstraLocal: Owner survives through sampler destruction/move replacement.
     const Instance* descriptor_instance{};
     vk::UniqueSampler sampler;
 };

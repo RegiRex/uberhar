@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execute production optional-fragment gates and fallback preparation.
+"""CodexAstraUlt: Execute production optional-fragment gates and fallback preparation.
 
 Real preset/fragment policies and extracted PipelineCache bodies are used. Device,
 shader compiler and FSConfig payloads are small boundary adapters, so this proves
@@ -12,7 +12,7 @@ import subprocess
 
 
 def extract(source, signature):
-    # Existing production method formatting gives an unambiguous outer close.
+    # CodexAstraUlt: Existing production method formatting gives an unambiguous outer close.
     start = source.index(signature)
     return source[start:source.index('\n}\n', start) + 3]
 
@@ -27,25 +27,25 @@ def main():
         'bool PipelineCache::PreferReadySpecializedFragment(',
         'bool PipelineCache::ReadyGpuFragmentPreflight(',
         'void PipelineCache::UseFragmentShader(',
-        # Exercise the real deferred consumer as well as setup;
+        # CodexAstraLocal: Exercise the real deferred consumer as well as setup;
         # adding only its pending member would retain obsolete eager assertions.
         'void PipelineCache::EnsureDynamicTevState()'))
-    # Supplement execution with integration checks that the same gate
+    # CodexAstraUlt: Supplement execution with integration checks that the same gate
     # reaches binding/preparation and both Combo modes allocate their optional worker.
     for signature in ('bool PipelineCache::BindPipeline(',
                       'GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex('):
         assert 'PreferReadySpecializedFragment(' in extract(source, signature), signature
-    # Bind the adapter's mode-derived immutable capabilities and
+    # CodexAstraLocal: Bind the adapter's mode-derived immutable capabilities and
     # optional-worker presence to the real constructor, rather than granting a
     # worker or GPU permission unconditionally to make the fixture compile.
     constructor = ''.join(extract(source, 'PipelineCache::PipelineCache(').split())
-    # Bind Native's saved full-fragment control as well as mode;
+    # CodexAstraLocal: Bind Native's saved full-fragment control as well as mode;
     # the single-argument default would silently ignore the OFF comparison.
     native_control = ',Settings::values.uberhar_native_full_fragments.GetValue()'
     for field, policy, prefix, extra_argument in (
             ('allow_specialized_fragments', 'AllowsSpecializedFragments', '', ''),
             ('allow_static_cpu_tev', 'AllowsStaticCpuTev', 'hybrid_tev&&', ''),
-            # Native CPU full fragments must not inherit the
+            # CodexAstraLocal: Native CPU full fragments must not inherit the
             # different ready-GPU permission tested below.
             ('allow_full_cpu_fragments', 'AllowsFullCpuFragments', 'hybrid_tev&&', native_control),
             ('allow_ready_gpu_vertices', 'UsesReadyGpuVertices', 'hybrid_tev&&', '')):
@@ -62,9 +62,9 @@ def main():
 #include "common/uberhar_test_profile.h"
 #include "video_core/renderer_vulkan/uberhar_fragment_policy.h"
 Settings::Values Settings::values;
-// Model shader payload/device boundaries only; routing methods below are extracted.
+// CodexAstraUlt: Model shader payload/device boundaries only; routing methods below are extracted.
 namespace Pica {
-// A distinct payload per draw exposes stale retry snapshots.
+// CodexAstraLocal: A distinct payload per draw exposes stale retry snapshots.
 struct RegsInternal { bool supported{true}; int transport{128}; };
 namespace Shader {
 struct UserConfig { bool cacheable{true}; bool IsCacheable() const { return cacheable; } };
@@ -85,7 +85,7 @@ inline DynamicTevSupport CheckDynamicTevSupport(const FSConfig& config, const Pi
 }
 inline int MakeDynamicTevState(const FSConfig& config, int) { return config.transport; }
 }
-// Model only the pure producer endpoint. Exact full-config
+// CodexAstraLocal: Model only the pure producer endpoint. Exact full-config
 // cache equality is covered by the separate production-cache fixture; real
 // EnsureDynamicTevState below owns consumption, reset and accounting here.
 struct DynamicTevPreparation {
@@ -103,7 +103,7 @@ struct Disk {
     bool ready{};
     std::optional<std::pair<u64,Shader*>> UseReadyFragmentShader(const FSConfig&, const Pica::Shader::UserConfig&,
                                                              bool allow_build) {
-        // Distinguish existing-module probes from new demand;
+        // CodexAstraLocal: Distinguish existing-module probes from new demand;
         // downstream credit must prevent only builds, never ready reuse.
         ++optional_calls;
         optional_build_calls += allow_build;
@@ -116,19 +116,19 @@ struct Disk {
 };
 struct PipelineCache {
     bool force_tev{}, hybrid_tev{true};
-    // Model the real constructor's immutable mode capabilities.
+    // CodexAstraLocal: Model the real constructor's immutable mode capabilities.
     // Native owns a CPU-FS worker, which must not authorize guest GPU vertices.
     const bool allow_specialized_fragments, allow_static_cpu_tev,
                allow_full_cpu_fragments, allow_ready_gpu_vertices;
     bool ready_vertex_worker;
-    // Model the downstream lane endpoint; separate worker and
+    // CodexAstraLocal: Model the downstream lane endpoint; separate worker and
     // retirement fixtures exercise its production accounting and lifetime.
     bool optional_capacity{true};
     bool OptionalGpuAdmissionAvailable() const { return optional_capacity; }
     explicit PipelineCache(Settings::UberharTestMode mode)
         : allow_specialized_fragments{Settings::AllowsSpecializedFragments(mode)},
           allow_static_cpu_tev{hybrid_tev && Settings::AllowsStaticCpuTev(mode)},
-          // Match the checked production initializer, freezing
+          // CodexAstraLocal: Match the checked production initializer, freezing
           // the saved Native control without changing the Combo capabilities.
           allow_full_cpu_fragments{hybrid_tev && Settings::AllowsFullCpuFragments(
               mode, Settings::values.uberhar_native_full_fragments.GetValue())},
@@ -139,13 +139,13 @@ struct PipelineCache {
     bool tev_supported{};
     GLSL::DynamicTevSupport tev_support_reason{};
     std::optional<FSConfig> tev_family_config, virtual_fs_config;
-    // Match .46's draw-owned deferred transport obligation.
+    // CodexAstraLocal: Match .46's draw-owned deferred transport obligation.
     std::optional<FSConfig> pending_tev_transport;
-    // Production pure-config generation cache; readiness stays live.
+    // CodexAstraLocal: Production pure-config generation cache; readiness stays live.
     std::optional<FSConfig> cached_fragment_config;
     u64 cached_fragment_generation{}, fragment_config_builds{}, fragment_config_reuses{};
     DynamicTevPreparation dynamic_tev_preparation;
-    // UseFragmentShader must clear this borrowed previous-draw
+    // CodexAstraLocal: UseFragmentShader must clear this borrowed previous-draw
     // pointer before either supported generic setup or mandatory recovery.
     const FSConfig* prepared_cpu_family{};
     Pica::Shader::UserConfig tev_user;
@@ -160,17 +160,17 @@ struct PipelineCache {
 };
 '''
     tests = r'''
-} // Vulkan boundary adapter.
+} // CodexAstraUlt: Vulkan boundary adapter.
 void Check(bool ok, const char* reason) { if (!ok) throw std::runtime_error(reason); }
-// Preserve exact assertion diagnostics for finite defect
+// CodexAstraLocal: Preserve exact assertion diagnostics for finite defect
 // controls instead of an unqualified abort or timeout.
 int main() try {
     using namespace Settings;
     using namespace Vulkan;
-    // Execute both ready/missing optional cases for both Combo presets.
-    // Native's saved ON/OFF choice must leave each Combo policy
+    // CodexAstraUlt: Execute both ready/missing optional cases for both Combo presets.
+    // CodexAstraLocal: Native's saved ON/OFF choice must leave each Combo policy
     // and its complete generic/mandatory recovery behavior unchanged.
-    // Preserve both full and generic consumers through Combo's force flag after mode retirement.
+    // CodexAstraLocal: Preserve both full and generic consumers through Combo's force flag after mode retirement.
     for (bool force_generic : {false, true})
     for (const auto [mode, native_full] : {
              std::pair{UberharTestMode::Automatic, false},
@@ -202,7 +202,7 @@ int main() try {
             Check(!cache.prepared_cpu_family, "stale CPU family survived new fragment setup");
             Check(cache.virtual_fs_config && !cache.current_shaders[FS],
                   "covered setup lost generic recovery snapshot");
-            // Setup defers work; specialized GPU preparation
+            // CodexAstraLocal: Setup defers work; specialized GPU preparation
             // drops a stale obligation, while generic preparation keeps its own.
             Check(bool(cache.pending_tev_transport) == !specialized &&
                   cache.tev_transport_prepared == 0 && cache.dynamic_tev_preparation.calls == 0,
@@ -213,9 +213,9 @@ int main() try {
                   cache.dynamic_tev_preparation.calls == unsigned(!specialized) &&
                   cache.tev_constants == (specialized ? 0 : 128),
                   "generic GPU consumer lacks current transport");
-            // A failed/pending GPU attempt re-enters this actual CPU setup;
+            // CodexAstraUlt: A failed/pending GPU attempt re-enters this actual CPU setup;
             // it must retain the generic snapshot without enqueueing specialization.
-            // Change the input before retry and materialize only
+            // CodexAstraLocal: Change the input before retry and materialize only
             // at the consumer; a repeated consume must perform no further work.
             const auto optional_before = disk.optional_calls;
             regs.transport = 257;
@@ -244,12 +244,12 @@ int main() try {
             Check(!cache.virtual_fs_config && disk.mandatory_calls == 1 &&
                   cache.current_shaders[FS] == &disk.shader && cache.shader_hashes[FS] == 9,
                   "mandatory unsupported-state specialization disabled");
-            // Non-cacheable user state never enters optional fragment work.
+            // CodexAstraUlt: Non-cacheable user state never enters optional fragment work.
             user.cacheable = false;
             Check(!cache.PreferReadySpecializedFragment(user), "uncacheable optional shader selected");
         }
     }
-    // The same real preflight must keep ready reuse available
+    // CodexAstraLocal: The same real preflight must keep ready reuse available
     // at exhausted downstream capacity while avoiding futile missing-module jobs.
     {
         Disk disk;
@@ -262,14 +262,14 @@ int main() try {
         Check(limited.ReadyGpuFragmentPreflight({}, {}) && disk.optional_calls == 2 &&
               disk.optional_build_calls == 0, "exhausted capacity blocked already-ready module");
     }
-    // Forced generic rendering still refuses optional full preparation.
+    // CodexAstraLocal: Forced generic rendering still refuses optional full preparation.
     PipelineCache guarded{UberharTestMode::Automatic};
     guarded.force_tev = true;
     Check(!guarded.PreferReadySpecializedFragment({}), "mode capability bypassed by force flag");
-    // Actual Native mode creates the optional CPU-fragment lane.
+    // CodexAstraLocal: Actual Native mode creates the optional CPU-fragment lane.
     // Neither module readiness, unsupported state nor a later global mode edit
     // may turn that worker's presence into immutable GPU-vertex eligibility.
-    // Both saved Native settings use the real policy helper;
+    // CodexAstraLocal: Both saved Native settings use the real policy helper;
     // mutating the globals later must not change the constructed capabilities.
     for (const auto [native_full, ready] : {
              std::pair{false, false}, std::pair{false, true},
@@ -303,7 +303,7 @@ int main() try {
             native.pending_tev_transport = previous;
             native.UseFragmentShader(regs, user, false);
             Check(!native.prepared_cpu_family, "Native setup retained a stale CPU family");
-            // Native has the same deferred-consumer contract;
+            // CodexAstraLocal: Native has the same deferred-consumer contract;
             // unsupported recovery must clear the deliberately seeded stale input.
             Check(bool(native.pending_tev_transport) == supported &&
                   native.tev_transport_prepared == 0,
@@ -317,7 +317,7 @@ int main() try {
                   native.tev_constants == (supported ? regs.transport : 0) &&
                   disk.mandatory_calls == unsigned(!supported) && disk.optional_calls == 0,
                   "Native CPU generic/mandatory recovery changed");
-            // Reuse decoding while still entering mandatory
+            // CodexAstraLocal: Reuse decoding while still entering mandatory
             // recovery/selection, then rebuild when the owner's generation changes.
             const auto before = native.fragment_config_builds;
             native.UseFragmentShader(regs, user, false, 7);

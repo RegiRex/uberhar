@@ -8,7 +8,7 @@
 
 #include "common/assert.h"
 #include "common/settings.h"
-#include "common/uberhar_tuning_sample.h" // Actual driver identity for scene trials.
+#include "common/uberhar_tuning_sample.h" // CodexAstraLocal: Actual driver identity for scene trials.
 #include "core/frontend/emu_window.h"
 #include "video_core/custom_textures/custom_format.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
@@ -16,7 +16,7 @@
 
 #include <vk_mem_alloc.h>
 
-// PID joins native ownership samples to the existing Android health
+// CodexAstraUlt: PID joins native ownership samples to the existing Android health
 // record. No platform service or diagnostic permission is required.
 #include <unistd.h>
 
@@ -24,7 +24,7 @@ namespace Vulkan {
 
 namespace {
 
-// Process-local allocator generations distinguish repeated games and
+// CodexAstraUlt: Process-local allocator generations distinguish repeated games and
 // orderly teardown; PID plus the text-log process identity disambiguate relaunches.
 std::atomic<u64> next_memory_generation{};
 
@@ -180,9 +180,9 @@ Instance::Instance(Frontend::EmuWindow& window, u32 physical_device_index)
 }
 
 Instance::~Instance() {
-    // A later renderer must provide its own actual identity.
+    // CodexAstraLocal: A later renderer must provide its own actual identity.
     Common::UberharTuningSample::Instance().SetDriver({});
-    // Renderer members (including VMA images and raw stream buffers)
+    // CodexAstraUlt: Renderer members (including VMA images and raw stream buffers)
     // have already been destroyed. VMA may still retain empty blocks until its own
     // destruction; report allocation counts separately instead of calling that a leak.
     if (allocator) {
@@ -191,7 +191,7 @@ Instance::~Instance() {
     vmaDestroyAllocator(allocator);
 }
 
-// O(heap count), at most VK_MAX_MEMORY_HEAPS atomic VMA snapshots.
+// CodexAstraUlt: O(heap count), at most VK_MAX_MEMORY_HEAPS atomic VMA snapshots.
 // The allocator does not enable EXT_memory_budget, so VMA usage/budget would be
 // heuristics. Only actual explicit-allocation statistics are reported. Driver
 // pipelines, descriptors, imported host screenshots and process RSS are not bytes
@@ -215,7 +215,7 @@ void Instance::ReportMemoryUsage(std::string_view kind, u64 title_id, u64 sessio
     const auto commands = command_buffers.Read();
     const auto delivery = kind == "progress" ? Common::Log::Delivery::Diagnostic
                                               : Common::Log::Delivery::Reliable;
-    // Log line: One bounded aggregate on the existing render thread,
+    // CodexAstraUlt Log Line: One bounded aggregate on the existing render thread,
     // periodic delivery may be omitted under logger pressure; lifecycle remains reliable.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
         "Uberhar Vulkan memory {}: schema=1 pid={} generation={} session={} title={:016X} "
@@ -531,7 +531,7 @@ bool Instance::CreateDevice() {
                       "it is broken on Qualcomm drivers");
     const bool has_portability_subset = add_extension(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
     const bool has_extended_dynamic_state =
-        // Retire the regressive Turnip static-state experiment;
+        // CodexAstraLocal: Retire the regressive Turnip static-state experiment;
         // preserve inherited driver exclusions and border-color policy.
         add_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME,
                       is_arm || is_qualcomm,
@@ -679,7 +679,7 @@ bool Instance::CreateDevice() {
                  min_imported_host_pointer_alignment);
     }
 
-    // Probe future pipeline strategies without enabling extensions or
+    // AstraEH: Probe future pipeline strategies without enabling extensions or
     // bypassing inherited driver blacklists. Log once per Vulkan device creation.
     const auto advertised = [&](std::string_view name) {
         return std::find(available_extensions.begin(), available_extensions.end(), name) !=
@@ -710,7 +710,7 @@ bool Instance::CreateDevice() {
         shader_object_feature =
             object_features.get<vk::PhysicalDeviceShaderObjectFeaturesEXT>().shaderObject;
     }
-    // Log line: bounded capability evidence; advertised support is not enabled support.
+    // AstraEH Log Line: bounded capability evidence; advertised support is not enabled support.
     LOG_INFO(Render_Vulkan,
              "Uberhar capabilities: gpl_advertised={} gpl_feature={} gpl_fast_linking={} "
              "gpl_enabled=false "
@@ -781,13 +781,13 @@ void Instance::CreateAllocator() {
     if (result != VK_SUCCESS) {
         UNREACHABLE_MSG("Failed to initialize VMA with error {}", result);
     }
-    // Assign only after successful creation; no stale generation is
+    // CodexAstraUlt: Assign only after successful creation; no stale generation is
     // reused by a later renderer lifetime in the same Android process.
     memory_generation = next_memory_generation.fetch_add(1, std::memory_order_relaxed) + 1;
 }
 
 void Instance::CollectToolingInfo() {
-    // Device identity is mandatory for tuning even when the
+    // CodexAstraLocal: Device identity is mandatory for tuning even when the
     // optional tooling-info extension is absent. Include cache compatibility
     // UUID as additional identity, not as a hash of the loaded library binary.
     Common::UberharTuningSample::Instance().SetDriver(fmt::format(

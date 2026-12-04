@@ -109,7 +109,7 @@ public:
         ErrorSavestateBuildMismatch, ///< Tried to load savestate from a different Azahar version
         ShutdownRequested,           ///< Emulated program requested a system shutdown
         ErrorUnknown,                ///< Any other error
-        // Appended to preserve all existing frontend result-code values.
+        // AstraEH: Appended to preserve all existing frontend result-code values.
         ErrorRendererRecovery ///< No valid shader route; emulation must stop
     };
 
@@ -137,7 +137,7 @@ public:
     /// Shutdown the emulated system.
     void Shutdown(bool is_deserializing = false);
 
-    // Return reload failures so frontends cannot resume an
+    // CodexAstraLocal: Return reload failures so frontends cannot resume an
     // unpowered core after an isolated renderer refuses the selected backend.
     [[nodiscard]] ResultStatus Reset();
 
@@ -238,11 +238,11 @@ public:
         return *dsp_core;
     }
 
-    // Owner-thread draw admission uses actual engine/job state,
+    // CodexAstraLocal: Owner-thread draw admission uses actual engine/job state,
     // not settings or buffer pinning, before borrowing guest input across workers.
     [[nodiscard]] bool HasConcurrentGuestMemoryWriters() const;
 
-    // Query the constructed guest backend, not a mutable setting,
+    // CodexAstraLocal: Query the constructed guest backend, not a mutable setting,
     // before allowing a renderer contract that leaves unused host flags unequal.
     [[nodiscard]] bool IsHostFpStatusIsolated() const;
 

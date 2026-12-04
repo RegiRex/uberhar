@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare production CPU ABI/trivial VS with complete fragment routes.
+"""CodexAstraLocal: Compare production CPU ABI/trivial VS with complete fragment routes.
 
 This synthetic host OpenGL gate covers finite normal OutputVertex fixtures, exact
 CPU quaternion correction and both clipping interfaces. SanitizeVertex epsilon
@@ -13,7 +13,7 @@ from pathlib import Path
 from collections import OrderedDict
 import ast,ctypes,ctypes.util,hashlib,json,math,os,re,struct,sys
 import moderngl
-# Resolve only generated host artifacts; preserve each complete validation run.
+# CodexAstraLocal: Resolve only generated host artifacts; preserve each complete validation run.
 import argparse
 import shutil
 import subprocess
@@ -31,7 +31,7 @@ for name, expected_hash in manifest['fixture_sha256'].items():
     assert hashlib.sha256((out / name).read_bytes()).hexdigest() == expected_hash, name
 for name, expected_hash in manifest['corpus_sha256'].items():
     assert hashlib.sha256((out / 'corpus-false' / name).read_bytes()).hexdigest() == expected_hash, name
-# A requested partial corpus cannot silently fall back to two-route validation.
+# CodexAstraLocal: A requested partial corpus cannot silently fall back to two-route validation.
 static_tev = manifest.get('static_tev', False)
 assert isinstance(static_tev, bool)
 assert len(manifest['corpus_sha256']) == (5280 if static_tev else 4224)
@@ -44,21 +44,21 @@ gl=ctypes.CDLL(ctypes.util.find_library('GL'))
 U,I,P,B=ctypes.c_uint,ctypes.c_int,ctypes.c_void_p,ctypes.c_ubyte
 sigs={'glClipControl':(None,[U,U]),'glGetError':(U,[]),'glEnable':(None,[U]),'glDisable':(None,[U]),'glUseProgram':(None,[U]),'glGenVertexArrays':(None,[I,ctypes.POINTER(U)]),'glBindVertexArray':(None,[U]),'glBindBuffer':(None,[U,U]),'glEnableVertexAttribArray':(None,[U]),'glVertexAttribPointer':(None,[U,I,U,B,I,P]),'glDrawArrays':(None,[U,I,I]),'glBindBufferBase':(None,[U,U,U]),'glBeginTransformFeedback':(None,[U]),'glEndTransformFeedback':(None,[]),'glDeleteVertexArrays':(None,[I,ctypes.POINTER(U)]),'glDepthMask':(None,[B])}
 for n,(r,a) in sigs.items():f=getattr(gl,n);f.restype=r;f.argtypes=a
-gl.glClipControl(0x8CA1,0x935F) # Lower-left host coordinates, Vulkan zero-to-one depth.
-# Reuse the existing tested transport-only adapter verbatim through AST extraction.
+gl.glClipControl(0x8CA1,0x935F) # CodexAstraLocal: Lower-left host coordinates, Vulkan zero-to-one depth.
+# CodexAstraLocal: Reuse the existing tested transport-only adapter verbatim through AST extraction.
 base=(ROOT / 'tools/uberhar/compare_fragment_state.py').read_text()
 node=next(x for x in ast.parse(base).body if isinstance(x,ast.FunctionDef) and x.name=='adapt')
 exec(compile(ast.Module(body=[node],type_ignores=[]),'<retained adapt>','exec'))
-setup=base[base.index('# Nonconstant texels'):base.index('# Bound the oracle')]
+setup=base[base.index('# AstraEH: Nonconstant texels'):base.index('# AstraPro: Bound the oracle')]
 exec(compile(setup,'<retained texture/LUT setup>','exec'))
-# Independent aligned rings expose actual per-draw binding offsets without carrying pointers.
+# CodexAstraLocal: Independent aligned rings expose actual per-draw binding offsets without carrying pointers.
 uniforms.release();state.release()
 fs_stride=0x600;vs_stride=64;state_stride=256
 uniforms=ctx.buffer(reserve=3*fs_stride);extra=ctx.buffer(reserve=3*vs_stride);state=ctx.buffer(reserve=3*state_stride)
 fixtures=out/'fixtures';cases=out/'corpus-false';abi=json.loads((fixtures/'abi.json').read_text())
 assert abi['stride']==88 and [a['offset'] for a in abi['attributes']]==[0,16,32,40,48,56,60,76]
 vertex={clip:adapt((fixtures/('trivial-clip.vert' if clip else 'trivial.vert')).read_text()) for clip in (False,True)}
-# A distinct texture bank makes descriptor reuse observable; it is bounded to the same six units.
+# CodexAstraLocal: A distinct texture bank makes descriptor reuse observable; it is bounded to the same six units.
 texture_banks=[textures,[]]
 for unit in range(3):
     data=bytes(v for y in range(16) for x in range(16) for v in ((255-x*13+unit*17)%256,(255-y*11+unit*37)%256,((x+2*y)*29+unit*41)%256,(255,0,128,127)[(2*x+y+unit)%4]))
@@ -83,7 +83,7 @@ def program(i,route,clip):
     programs.move_to_end(key);return programs[key]
 
 def bind(i,u,slot,bank,stale_state=None):
-    # Data and dynamic ranges are rebound for every draw, including S→G.
+    # CodexAstraLocal: Data and dynamic ranges are rebound for every draw, including S→G.
     ub=(cases/f'{i}-uniforms.bin').read_bytes();st=(cases/f'{i if stale_state is None else stale_state}-state.bin').read_bytes();vs=(fixtures/f'vs-uniform-{u}.bin').read_bytes()
     assert len(ub)==0x530 and len(st)==128 and len(vs)==32
     uniforms.write(ub,slot*fs_stride);uniforms.bind_to_uniform_block(2,offset=slot*fs_stride,size=0x530)
@@ -103,7 +103,7 @@ def draw(i,route,fixture,clip,u,slot=0,bank=0,stale_state=None,wrong_program=Non
     assert gl.glGetError()==0
     return target.read(components=4,alignment=1),depth.read(alignment=1)
 
-# Finite fixtures must never let NaN/Inf bypass an ordered tolerance comparison.
+# CodexAstraLocal: Finite fixtures must never let NaN/Inf bypass an ordered tolerance comparison.
 def require_finite(values, label):
     if not all(math.isfinite(value) for value in values):
         raise AssertionError(f'Nonfinite numeric output in {label}')
@@ -117,7 +117,7 @@ def comparison(a,b):
     require_finite(actual_depth, 'actual depth')
     delta=max(abs(x-y) for x,y in zip(expected_depth,actual_depth))
     return {'rgba_components_different':sum(x!=y for x,y in zip(ac,bc)),'max_depth_delta':delta,'equal':ac==bc and delta<=1e-6}
-# Exercise the rejection through the real comparison and shared TF finite predicate.
+# CodexAstraLocal: Exercise the rejection through the real comparison and shared TF finite predicate.
 nonfinite_controls = []
 for invalid in (float('nan'), float('inf'), -float('inf')):
     for side in ('reference', 'actual'):
@@ -138,7 +138,7 @@ for invalid in (float('nan'), float('inf'), -float('inf')):
     else:
         raise AssertionError('Nonfinite TF mutant escaped')
 
-# Transform feedback independently checks every transported lane before fragment liveness hides one.
+# CodexAstraLocal: Transform feedback independently checks every transported lane before fragment liveness hides one.
 tf_rows=[];negative=[]
 for clip in (False,True):
     names=['gl_Position','primary_color','texcoord0','texcoord1','texcoord2','texcoord0_w','normquat','view']+(['gl_ClipDistance'] if clip else [])
@@ -171,7 +171,7 @@ for clip in (False,True):
     p.release()
 print('PASS 32 actual software/trivial-VS transform controls',flush=True)
 
-# Compare actual TF bits before/after an intentional wrong binding; no modeled shader result.
+# CodexAstraLocal: Compare actual TF bits before/after an intentional wrong binding; no modeled shader result.
 names=['gl_Position','primary_color','texcoord0','texcoord1','texcoord2','texcoord0_w','normquat','view']
 p=ctx.program(vertex_shader=vertex[False],varyings=names)
 fixture=1;n=6
@@ -197,9 +197,9 @@ for name,stride,offsets in [('wrong_stride84',84,[a['offset'] for a in abi['attr
 extra.write((fixtures/'vs-uniform-0.bin').read_bytes(),0);wrong=capture();assert wrong!=reference
 mutations.append({'mutation':'stale_vertex_flip_UBO','different_tf_bytes':sum(a!=b for a,b in zip(reference,wrong)),'rejected':True})
 p.release()
-# Reference renders complete before the actual contiguous mixed sequence; reads do not insert other draws.
+# CodexAstraLocal: Reference renders complete before the actual contiguous mixed sequence; reads do not insert other draws.
 sequences=[]
-# Retain all original G/S/G sequences and add G/partial/G,
+# CodexAstraLocal: Retain all original G/S/G sequences and add G/partial/G,
 # preparing references before each uninterrupted actual sequence.
 for middle in (['specialized','partial'] if static_tev else ['specialized']):
     for trio in [(192,416,928),(1055,143,700),(49,415,927),(416,700,700)]:
@@ -209,7 +209,7 @@ for middle in (['specialized','partial'] if static_tev else ['specialized']):
         actual=[draw(i,route,f,c,u,slot,bank) for (i,f,c,u,slot,bank),route in zip(draw_specs,routes)]
         comparisons=[comparison(e,a) for e,a in zip(expected,actual)];assert all(c['equal'] for c in comparisons)
         sequences.append({'states':trio,'routes':routes,'draws_contiguous':True,'readback_after_every_draw':True,'clear_before_each_draw':True,'comparisons':comparisons})
-# The generic after specialized must use the current constants even when the FS identity did not change.
+# CodexAstraLocal: The generic after specialized must use the current constants even when the FS identity did not change.
 # This is a bad-resource witness, not an execution model of the candidate's dirty-state owner.
 witness=None
 for a,b in [(416,700),(192,416),(416,928),(49,415),(1055,700)]:
@@ -218,7 +218,7 @@ for a,b in [(416,700),(192,416),(416,928),(49,415),(1055,700)]:
     diff=comparison(expected,wrong)
     if not diff['equal']:witness={'sequence':[a,b,b],'last_draw_stale_state_from':a,'same_final_FS_state':True,**diff};break
 assert witness is not None
-# Independent framebuffer coverage witnesses prevent vacuous both-routes-empty success.
+# CodexAstraLocal: Independent framebuffer coverage witnesses prevent vacuous both-routes-empty success.
 target.use();target.clear(.37,.19,.53,.71,depth=1.);clear=target.read(components=4,alignment=1);clear_depth=depth.read(alignment=1)
 coverage=[]
 for fixture,clip,u in [(0,False,0),(3,True,3)]:
@@ -227,7 +227,7 @@ for fixture,clip,u in [(0,False,0),(3,True,3)]:
     assert touched==1024 if fixture==0 else 0<touched<1024,(fixture,touched)
     coverage.append({'case':192,'fixture':fixture,'clip':clip,'ubo':u,'touched_framebuffer_pixels':touched,'untouched_pixels':1024-touched})
 
-# Full corpus sees changing nonconstant CPU outputs, both trivial variants and real clip/flip controls.
+# CodexAstraLocal: Full corpus sees changing nonconstant CPU outputs, both trivial variants and real clip/flip controls.
 rows=[];failures=[];stale_witness=None;wrong_fs_witness=None
 limit=1056
 for i in range(limit):
@@ -237,7 +237,7 @@ for i in range(limit):
         actual=draw(i,'generic',fixture,clip,u,(i+1)%3,i%2)
         row={'case':i,'fixture':fixture,'clip':clip,'ubo':u,**comparison(expected,actual),'specialized_color_sha256':hashlib.sha256(expected[0]).hexdigest(),'generic_color_sha256':hashlib.sha256(actual[0]).hexdigest()}
         if static_tev:
-            # Keep specialized tolerance unchanged; partial must
+            # CodexAstraLocal: Keep specialized tolerance unchanged; partial must
             # additionally match generic color and raw depth bytes exactly.
             partial=draw(i,'partial',fixture,clip,u,(i+2)%3,i%2)
             row['partial_color_sha256']=hashlib.sha256(partial[0]).hexdigest()
@@ -255,9 +255,9 @@ for i in range(limit):
             if not diff['equal']:wrong_fs_witness={'current_case':i,'stale_case':i-1,'fixture':fixture,**diff}
     if i%48==47:print(f'Compared {i+1}/{limit} states; differences={len(failures)}',flush=True)
 
-# Count compared framebuffer locations, including untouched regions, and retain all exclusions.
+# CodexAstraLocal: Count compared framebuffer locations, including untouched regions, and retain all exclusions.
 report = {
-    'author': 'Uberhar', 'renderer': ctx.info['GL_RENDERER'],
+    'author': 'CodexAstraLocal', 'renderer': ctx.info['GL_RENDERER'],
     'complete_state_cases': limit, 'paired_draws': len(rows),
     'static_tev': static_tev, 'actual_matrix_draws': (3 if static_tev else 2)*len(rows),
     'partial_generic_depth_comparison': 'exact bytes' if static_tev else None,
@@ -283,7 +283,7 @@ print(f'PASS {len(rows)} paired CPU ABI draws, 32 transform controls and {len(se
 
 if args.require_spirv:
     assert 'GL_ARB_gl_spirv' in ctx.extensions
-    # CI uses installed official tools; a local source build is an explicit fallback.
+    # CodexAstraLocal: CI uses installed official tools; a local source build is an explicit fallback.
     def tool(name, fallback):
         found = shutil.which(name)
         if found:
@@ -295,9 +295,9 @@ if args.require_spirv:
     compiler = tool('glslangValidator', 'build/uberhar-validators/glslang/StandAlone/glslang')
     validator = tool('spirv-val', 'build/uberhar-validators/spirv-tools/tools/spirv-val')
     modules=run/'modules';modules.mkdir();compiled_modules={};module_rows=[]
-    # Match actual optional FS optimization separately from required trivial VS/generic policy.
+    # CodexAstraLocal: Match actual optional FS optimization separately from required trivial VS/generic policy.
     def compile_module(text,stage,optimized,environment):
-        # glslang -V supplies its own VULKAN macro; retain the identical enabled branch.
+        # CodexAstraLocal: glslang -V supplies its own VULKAN macro; retain the identical enabled branch.
         if environment=='vulkan':text=text.replace('#define VULKAN 1\n','')
         sha=hashlib.sha256(text.encode()).hexdigest();key=(sha,stage,optimized,environment)
         if key in compiled_modules:return compiled_modules[key]
@@ -312,7 +312,7 @@ if args.require_spirv:
     sigs2={'glCreateShader':(U,[U]),'glShaderBinary':(None,[I,ctypes.POINTER(U),U,P,I]),'glSpecializeShader':(None,[U,ctypes.c_char_p,U,ctypes.POINTER(U),ctypes.POINTER(U)]),'glGetShaderiv':(None,[U,U,ctypes.POINTER(I)]),'glGetShaderInfoLog':(None,[U,I,ctypes.POINTER(I),ctypes.c_char_p]),'glCreateProgram':(U,[]),'glAttachShader':(None,[U,U]),'glLinkProgram':(None,[U]),'glGetProgramiv':(None,[U,U,ctypes.POINTER(I)]),'glGetProgramInfoLog':(None,[U,I,ctypes.POINTER(I),ctypes.c_char_p]),'glDeleteShader':(None,[U]),'glDeleteProgram':(None,[U])}
     for n,(r,a) in sigs2.items():f=getattr(gl,n);f.restype=r;f.argtypes=a
     raw_programs=OrderedDict();max_raw=0
-    # Import and specialize compiled SPIR-V itself; never substitute regenerated GLSL for this result.
+    # CodexAstraLocal: Import and specialize compiled SPIR-V itself; never substitute regenerated GLSL for this result.
     def raw_program(i,route,clip):
         global max_raw
         vs=(fixtures/('trivial-clip.vert' if clip else 'trivial.vert')).read_text();fs=(cases/f'{i}-{route}.frag').read_text();key=(vs,fs,route)
@@ -346,7 +346,7 @@ if args.require_spirv:
             specialized=binary_draw(i,'specialized',fixture,clip,u,0,k%2);generic=binary_draw(i,'generic',fixture,clip,u,1,k%2)
             row={'case':i,'fixture':fixture,'clip':clip,'ubo':u,**comparison(specialized,generic),'specialized_color_sha256':hashlib.sha256(specialized[0]).hexdigest(),'generic_color_sha256':hashlib.sha256(generic[0]).hexdigest()};rows.append(row)
             if static_tev:
-                # Import the optimized partial binary itself;
+                # CodexAstraLocal: Import the optimized partial binary itself;
                 # preserve original specialized/generic checks and strict partial depth.
                 partial=binary_draw(i,'partial',fixture,clip,u,2,k%2)
                 row['partial_color_sha256']=hashlib.sha256(partial[0]).hexdigest()
@@ -356,7 +356,7 @@ if args.require_spirv:
                 row['equal']=row['equal'] and row['partial_vs_generic_color_exact'] and row['partial_vs_generic_depth_bytes_exact'] and row['partial_vs_specialized']['equal']
             if not row['equal']:failures.append(row)
         print(f'Executed optimized binary states {k+1}/{len(selected)}; differences={len(failures)}',flush=True)
-    report={'author':'Uberhar','renderer':ctx.info['GL_RENDERER'],'selected_states':selected,'paired_draws':len(rows),'compared_framebuffer_pixels_including_clear_discard':len(rows)*1024,'max_resident_linked_programs':max_raw,'module_validation':module_rows,'comparisons':rows,'failures':failures,'scope':'Actual Mesa GL_ARB_gl_spirv binary specialization/link/draw: optimized specialized FS versus unoptimized generic FS, required trivial VS unoptimized. Vulkan1.1 sibling modules validated only. All32 selected states use actual CPU88B data and production trivialVS; no Vulkan/Adreno pixel or timing proof.'}
+    report={'author':'CodexAstraLocal','renderer':ctx.info['GL_RENDERER'],'selected_states':selected,'paired_draws':len(rows),'compared_framebuffer_pixels_including_clear_discard':len(rows)*1024,'max_resident_linked_programs':max_raw,'module_validation':module_rows,'comparisons':rows,'failures':failures,'scope':'Actual Mesa GL_ARB_gl_spirv binary specialization/link/draw: optimized specialized FS versus unoptimized generic FS, required trivial VS unoptimized. Vulkan1.1 sibling modules validated only. All32 selected states use actual CPU88B data and production trivialVS; no Vulkan/Adreno pixel or timing proof.'}
     report['static_tev']=static_tev
     report['actual_matrix_draws']=(3 if static_tev else 2)*len(rows)
     report['partial_generic_depth_comparison']='exact bytes' if static_tev else None
@@ -367,11 +367,11 @@ if args.require_spirv:
     assert not failures,f'{len(failures)} optimized binary mismatches'
     print(f'PASS {len(rows)} binary pairs and {len(module_rows)} validated modules', flush=True)
 
-# Release bounded driver objects and fingerprint the durable gate actually executed.
+# CodexAstraLocal: Release bounded driver objects and fingerprint the durable gate actually executed.
 for vao in vaos.values():
     gl.glDeleteVertexArrays(1, ctypes.byref(vao))
 proof = {
-    'author': 'Uberhar', 'gate_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+    'author': 'CodexAstraLocal', 'gate_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
     'artifact_manifest_sha256': hashlib.sha256((out / 'manifest.json').read_bytes()).hexdigest(),
     'results': {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
                 for path in run.glob('*.json')},

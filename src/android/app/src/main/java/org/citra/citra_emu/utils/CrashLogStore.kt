@@ -12,16 +12,16 @@ import java.time.format.DateTimeFormatter
 import java.util.Properties
 import java.util.UUID
 
-// One small marker accompanies the existing rotating log. Only interrupted runs
+// AstraEH: One small marker accompanies the existing rotating log. Only interrupted runs
 // and recorded errors create retained text; detection and cleanup need no OS exit history.
 class CrashLogStore(val root: File) {
     private val marker get() = File(root, "pending.properties")
     private var current: Properties? = null
-    // Keep retry metadata until the old lifecycle marker is replaced, or a
+    // CodexAstraUlt-2: Keep retry metadata until the old lifecycle marker is replaced, or a
     // failed startup followed by publication could reuse its incident ID for appended bytes.
     @Volatile private var recoveryBlockedId: String? = null
 
-    // Snapshot by provider rename before native rotation. Only tiny metadata
+    // CodexAstraUlt-2: Snapshot by provider rename before native rotation. Only tiny metadata
     // is synced on startup; the existing recovery worker copies the immutable incident later.
     // A provider that cannot snapshot leaves the original marker/log intact for append mode.
     @Synchronized
@@ -59,7 +59,7 @@ class CrashLogStore(val root: File) {
                         }.also { writeProperties(recovery, it) }
                     }
                     if (state.getProperty("captured") != "true") {
-                        // A restart between rename and this commit reuses the
+                        // CodexAstraUlt-2: A restart between rename and this commit reuses the
                         // deterministic snapshot instead of renaming a subsequent current log.
                         val available = stageLog(state.getProperty("tree"), snapshotName(id))
                         state.setProperty("log_available", available.toString())
@@ -81,7 +81,7 @@ class CrashLogStore(val root: File) {
         return true
     }
 
-    // Recovery never holds the lifecycle-marker monitor during bulk IO.
+    // CodexAstraUlt-2: Recovery never holds the lifecycle-marker monitor during bulk IO.
     // Failed copies retain their sidecar/snapshot; cleanup follows the committed internal copy.
     fun recoverStaged(
         openLog: (String, String) -> InputStream?,
@@ -124,7 +124,7 @@ class CrashLogStore(val root: File) {
                             )
                         }
                     }
-                    // Publishing can retire the internal report even when
+                    // CodexAstraUlt-2: Publishing can retire the internal report even when
                     // cleanup fails. Commit that copy before deleting its provider snapshot.
                     state.setProperty("saved", "true")
                     writeProperties(recovery, state)
@@ -132,14 +132,14 @@ class CrashLogStore(val root: File) {
                 if (available) deleteLog(tree, name)
                 if (!recovery.delete()) throw IOException("Cannot remove recovered marker")
             } catch (error: Exception) {
-                // One unavailable provider must not block other incidents.
+                // CodexAstraUlt-2: One unavailable provider must not block other incidents.
                 failure = error
             }
         }
         failure?.let { throw it }
     }
 
-    // IDs come only from validated markers, keeping snapshot paths local.
+    // CodexAstraUlt-2: IDs come only from validated markers, keeping snapshot paths local.
     private fun reportFile(id: String) = File(root, "uberhar_interrupted_start_$id.txt")
     private fun snapshotName(id: String) = "uberhar_interrupted_start_$id.txt.pending"
 
@@ -154,7 +154,7 @@ class CrashLogStore(val root: File) {
     @Synchronized
     fun noteFailure(message: String) {
         val state = current ?: throw IOException("Previous log recovery is pending")
-        // Bound exception text even if several errors precede a restart.
+        // AstraEH: Bound exception text even if several errors precede a restart.
         state.setProperty(
             "failure",
             (
@@ -165,7 +165,7 @@ class CrashLogStore(val root: File) {
         writeProperties(marker, state)
     }
 
-    // Retain a preexisting private report until its old lifecycle ID retires;
+    // CodexAstraUlt-2: Retain a preexisting private report until its old lifecycle ID retires;
     // verified publication deletes private copies and must not reopen that ID for reuse.
     fun reports(): List<File> = root.listFiles().orEmpty().filter {
         it.name != recoveryBlockedId?.let { id -> reportFile(id).name } &&
@@ -183,7 +183,7 @@ class CrashLogStore(val root: File) {
         if (!report.delete()) throw IOException("Cannot delete crash log")
     }
 
-    // Upgrade old folders once. Remove ordinary duplicate logs; retain incident text.
+    // AstraEH: Upgrade old folders once. Remove ordinary duplicate logs; retain incident text.
     // Move already-collected binary traces separately without creating new traces or ZIPs.
     fun migrateLegacy(legacyRoot: File) {
         legacyRoot.listFiles().orEmpty().filter {
@@ -248,7 +248,7 @@ class CrashLogStore(val root: File) {
                     }
                 }
             }
-            // Unknown files from a different layout are never silently discarded.
+            // AstraEH: Unknown files from a different layout are never silently discarded.
             val known = setOf(
                 "session.properties",
                 "run.properties",
@@ -275,7 +275,7 @@ class CrashLogStore(val root: File) {
                 write(output)
                 output.fd.sync()
             }
-            // Never replace committed evidence on a recovery retry.
+            // AstraEH: Never replace committed evidence on a recovery retry.
             if (target.exists() ||
                 !temporary.renameTo(target)
             ) {
@@ -297,11 +297,11 @@ class CrashLogStore(val root: File) {
         private fun optionalProperties(file: File) = runCatching { readProperties(file) }
             .getOrDefault(Properties())
 
-        // Replace a synced tiny marker atomically on the app's own filesystem.
+        // AstraEH: Replace a synced tiny marker atomically on the app's own filesystem.
         private fun writeProperties(file: File, state: Properties) {
             val temporary = File(file.parentFile, file.name + ".tmp")
             FileOutputStream(temporary).use { output ->
-                state.store(output, "Uberhar run marker")
+                state.store(output, "AstraEH: Uberhar run marker")
                 output.fd.sync()
             }
             if (!temporary.renameTo(file)) throw IOException("Cannot replace run marker")

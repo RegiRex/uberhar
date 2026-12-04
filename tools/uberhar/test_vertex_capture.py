@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile the real bounded capture owner with modeled host IO.
+"""CodexAstraLocal: Compile the real bounded capture owner with modeled host IO.
 
 PICA state, capture policy, snapshots, serialization and phase/submission handling
 remain production code. File-provider and Vulkan mapping plumbing are modeled;
@@ -17,7 +17,7 @@ def main():
     stubs = root / "stubs"
     (stubs / "common").mkdir(parents=True, exist_ok=True)
     (stubs / "video_core/renderer_vulkan").mkdir(parents=True, exist_ok=True)
-    # Real local files permit independent artifact inspection and
+    # CodexAstraLocal: Real local files permit independent artifact inspection and
     # injected provider failures; counters expose unintended disabled-path reads.
     (stubs / "common/file_util.h").write_text(r'''
 #pragma once
@@ -66,7 +66,7 @@ private:
 };
 }
 ''')
-    # The production owner must read exactly the selected UBO
+    # CodexAstraLocal: The production owner must read exactly the selected UBO
     # semantic ranges, including reused offsets; no Map/Commit API is provided.
     (stubs / "video_core/renderer_vulkan/vk_stream_buffer.h").write_text(r'''
 #pragma once
@@ -97,7 +97,7 @@ public:
     subprocess.run(command, check=True, timeout=120)
     with tempfile.TemporaryDirectory(prefix="fixtures-", dir=root) as fixtures:
         subprocess.run([str(root / "test-session"), fixtures], check=True, timeout=30)
-        # Validate actual production Writer output using the
+        # CodexAstraLocal: Validate actual production Writer output using the
         # independent Python protocol reader, not only matching synthetic JSON.
         artifacts = sorted((Path(fixtures) / "dump/uberhar_vertex_capture").glob("*.uvc"))
         for artifact in artifacts:

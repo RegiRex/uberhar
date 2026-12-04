@@ -21,13 +21,13 @@ plugins {
  * next 680 years.
  */
 val autoVersion = (((System.currentTimeMillis() / 1000) - 1451606400) / 10).toInt()
-// The owner's release.beta.alpha version is shared with APK names and GitHub releases.
+// AstraEH: The owner's release.beta.alpha version is shared with APK names and GitHub releases.
 val uberharVersion = rootProject.file("../../UBERHAR_VERSION").readText().trim()
 require(uberharVersion.matches(Regex("[0-9]+\\.[0-9]+\\.[0-9]+")))
-// Explicit CI handoff builds remain unsigned until the owner's
+// CodexAstraUlt-2: Explicit CI handoff builds remain unsigned until the owner's
 // local signature/pin gates run; absence of a key alone must retain normal behavior.
 val uberharUnsigned = providers.gradleProperty("uberharUnsigned").orNull == "true"
-// Constrain both compilation and bundled JNI libraries for the Thor alpha.
+// AstraEH: Constrain both compilation and bundled JNI libraries for the Thor alpha.
 val abiFilter = if (providers.gradleProperty("uberharArm64Only").orNull == "true") {
     listOf("arm64-v8a")
 } else {
@@ -121,9 +121,9 @@ android {
     buildTypes {
         // Signed by release key, allowing for upload to Play Store.
         release {
-            // Preserve matching native function symbols separately from the installed APK.
+            // AstraEH: Preserve matching native function symbols separately from the installed APK.
             ndk.debugSymbolLevel = "SYMBOL_TABLE"
-            // A deliberate handoff must not silently receive
+            // CodexAstraUlt-2: A deliberate handoff must not silently receive
             // the default debug certificate and be mislabeled as unsigned.
             signingConfig = if (uberharUnsigned) {
                 null
@@ -192,12 +192,12 @@ android {
     productFlavors {
         // FableAi: Uberhar is the only product. Azahar's "vanilla" and "googlePlay"
         // flavors carried Azahar's application IDs and were never built here.
-        // A distinct application ID allows installation alongside Azahar.
+        // AstraEH: A distinct application ID allows installation alongside Azahar.
         register("uberhar") {
             isDefault = true
             dimension = "version"
             applicationId = "org.uberhar.uberhar_emu"
-            // Keep the display version exactly numeric; versionCode still increases by time.
+            // AstraEH: Keep the display version exactly numeric; versionCode still increases by time.
             versionName = uberharVersion
             // FableAi: The launcher label comes from this placeholder (see the flavor
             // manifest) so a side-by-side build is distinguishable on the home screen.
@@ -230,7 +230,7 @@ android {
 }
 
 dependencies {
-    // JVM-only regression tests for exported dates, titles and portable filenames.
+    // AstraEH: JVM-only regression tests for exported dates, titles and portable filenames.
     testImplementation("junit:junit:4.13.2")
     implementation("androidx.activity:activity-ktx:1.9.2")
     implementation("androidx.appcompat:appcompat:1.7.0")

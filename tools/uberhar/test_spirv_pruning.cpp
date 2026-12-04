@@ -1,6 +1,6 @@
 // Copyright 2026 Azahar Emulator Project
 // Licensed under GPLv2 or any later version; see license.txt.
-// Validate actual generated modules and execute actual extracted
+// CodexAstraLocal: Validate actual generated modules and execute actual extracted
 // TEV instruction emitters through a finite scalar/vector arithmetic recorder.
 // This is not a Vulkan/Adreno pixel or performance claim.
 #include <cmath>
@@ -23,7 +23,7 @@ void FmtLogMessageImpl(Class, Level level, const char*, unsigned, const char*,
 }
 using namespace Pica::Shader;
 using TevStageConfig = Pica::TexturingRegs::TevStageConfig;
-// Extracted production serialization proves the toggle changes
+// CodexAstraLocal: Extracted production serialization proves the toggle changes
 // warm optional identities, not merely source text or a same-build version tag.
 #include "actual_profile_words.inc"
 

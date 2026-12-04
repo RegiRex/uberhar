@@ -8,17 +8,17 @@
 #include <mutex>
 #include <numeric>
 #include <sstream>
-#include <string_view> // Settings snapshot event labels.
+#include <string_view> // AstraEH: Settings snapshot event labels.
 #include <thread>
 #include <fmt/chrono.h>
 #include <fmt/format.h>
 #include "common/file_util.h"
-#include "common/logging/log.h" // Bounded run/frame diagnostics.
-#include "common/logging/backend.h" // Cap-independent compact evidence.
-#include "common/scm_rev.h" // Identify the exact build in each run snapshot.
+#include "common/logging/log.h" // AstraEH: Bounded run/frame diagnostics.
+#include "common/logging/backend.h" // CodexAstraLocal: Cap-independent compact evidence.
+#include "common/scm_rev.h" // AstraEH: Identify the exact build in each run snapshot.
 #include "common/settings.h"
-#include "common/uberhar_test_profile.h" // Report effective route capabilities.
-#include "common/uberhar_tuning_sample.h" // Independent scene trial evidence.
+#include "common/uberhar_test_profile.h" // CodexAstraUlt: Report effective route capabilities.
+#include "common/uberhar_tuning_sample.h" // CodexAstraLocal: Independent scene trial evidence.
 #include "core/core_timing.h"
 #include "core/perf_stats.h"
 #include "video_core/gpu.h"
@@ -35,7 +35,7 @@ constexpr std::size_t IgnoreFrames = 5;
 
 namespace Core {
 
-// Bind recommendations to the actual launch configuration.
+// CodexAstraLocal: Bind recommendations to the actual launch configuration.
 // Candidate flags are carried separately; quality, driver and mode never drift
 // silently between baseline and trial. No persistent preference is changed here.
 static std::string TuningContext() {
@@ -112,12 +112,12 @@ static u32 TuningFeatures() {
 
 bool PerfStats::game_frames_updated = true;
 
-// Process-local run numbers join all new performance records within one log.
+// AstraEH: Process-local run numbers join all new performance records within one log.
 static std::atomic<u64> uberhar_next_session{0};
 PerfStats::PerfStats(u64 title_id) : uberhar_session{++uberhar_next_session}, title_id(title_id) {
-    Common::UberharActivity::Reset(uberhar_session); // No cross-game annotations.
-    // Log line: One effective-settings snapshot per emulation run.
-    // Frame-accounting schema is independent of the renderer diagnostics version.
+    Common::UberharActivity::Reset(uberhar_session); // AstraEH: No cross-game annotations.
+    // AstraEH Log Line: One effective-settings snapshot per emulation run.
+    // AstraEH: Frame-accounting schema is independent of the renderer diagnostics version.
     LOG_INFO(
         Core,
         "Uberhar run: session={} title={:016X} frame_diagnostics=3 mode={} api={} resolution={} "
@@ -132,7 +132,7 @@ PerfStats::PerfStats(u64 title_id) : uberhar_session{++uberhar_next_session}, ti
         Settings::values.uberhar_cpu_vertex_bridge.GetValue(),
         Settings::values.use_disk_shader_cache.GetValue(), Settings::GetFrameLimit(),
         Settings::values.cpu_clock_percentage.GetValue());
-    LogUberharSettings("start"); // Human-readable context after the run header.
+    LogUberharSettings("start"); // AstraEH: Human-readable context after the run header.
     Common::UberharTuningSample::Instance().BeginRun(
         uberhar_session, fmt::format("{:016X}", title_id), TuningContext(), TuningFeatures(),
         Settings::values.resolution_factor.GetValue(), Common::g_uberhar_alpha_testing &&
@@ -142,15 +142,15 @@ PerfStats::PerfStats(u64 title_id) : uberhar_session{++uberhar_next_session}, ti
 }
 
 PerfStats::~PerfStats() {
-    // Completed scene evidence remains readable after a normal exit.
+    // CodexAstraLocal: Completed scene evidence remains readable after a normal exit.
     Common::UberharTuningSample::Instance().EndRun(uberhar_session);
-    // Final completed-frame evidence survives even when CSV/overlay options are off.
+    // AstraEH: Final completed-frame evidence survives even when CSV/overlay options are off.
     EndUberharPause();
-    LogUberharSettings("final"); // Final settings survive incomplete change detail.
+    LogUberharSettings("final"); // AstraEH: Final settings survive incomplete change detail.
     LogUberharFrames("final_window", uberhar_frames.Window());
     LogFrameTelemetry(Common::FrameTelemetry::Final, true);
     LogUberharFrames("totals", uberhar_frames.Total());
-    // At most three summaries; a 400% request is distinct from achieved
+    // AstraEH: At most three summaries; a 400% request is distinct from achieved
     // guest speed, and changing the speed limit does not mix the normal/fast totals.
     constexpr std::array band_names{"normal", "fast", "uncapped"};
     for (std::size_t i = 0; i < band_names.size(); ++i) {
@@ -159,7 +159,7 @@ PerfStats::~PerfStats() {
             continue;
         }
         const double seconds = band.wall_ns / 1e9;
-        // Log line: Fixed-size lifetime speed bands, emitted only on normal shutdown.
+        // AstraEH Log Line: Fixed-size lifetime speed bands, emitted only on normal shutdown.
         LOG_INFO(Core,
                  "Uberhar speed band: session={} band={} frames={} game_submissions={} "
                  "observed_wall_ms={:.3f} speed_percent={:.3f} system_fps={:.3f} "
@@ -171,12 +171,12 @@ PerfStats::~PerfStats() {
                  band.limit_min, band.limit_max, band.temporary_limit_frames,
                  uberhar_frames.LimitTransitions());
     }
-    // Five fixed summaries separate confirmed loading from unknown/mixed time.
+    // AstraEH: Five fixed summaries separate confirmed loading from unknown/mixed time.
     for (std::size_t i = 0; i < uberhar_frames.Phases().size(); ++i) {
         const auto& data = uberhar_frames.Phases()[i];
         if (!data.frames)
             continue;
-        // Log line: At most five lifetime phase records per normal shutdown.
+        // AstraEH Log Line: At most five lifetime phase records per normal shutdown.
         LOG_INFO(Core,
                  "Uberhar phase totals: session={} phase={} frames={} wall_ms={:.3f} "
                  "speed_percent={:.3f} max_interval_ms={:.3f} reads={} requested_bytes={}",
@@ -187,7 +187,7 @@ PerfStats::~PerfStats() {
     for (const auto& frame : uberhar_frames.Worst()) {
         if (frame.interval_ns == 0)
             break;
-        // Log line: At most eight frame hitches at shutdown, including late-session stalls.
+        // AstraEH Log Line: At most eight frame hitches at shutdown, including late-session stalls.
         LOG_INFO(Core,
                  "Uberhar worst frame: session={} frame={} end_ms={:.3f} interval_ms={:.3f} "
                  "work_ms={:.3f} phase={} evidence={} reads={} requested_bytes={} "
@@ -198,12 +198,12 @@ PerfStats::~PerfStats() {
                                                    frame.interval_ns),
                  frame.reads, frame.bytes, frame.submissions);
     }
-    // These overlap global worst records; never sum them as additional hitches.
+    // AstraEH: These overlap global worst records; never sum them as additional hitches.
     for (const auto& bank : uberhar_frames.PhaseWorst()) {
         for (const auto& frame : bank) {
             if (!frame.interval_ns)
                 break;
-            // Log line: At most four events per phase, preserving gameplay after long
+            // AstraEH Log Line: At most four events per phase, preserving gameplay after long
             // loads.
             LOG_INFO(Core,
                      "Uberhar phase worst: session={} phase={} frame={} end_ms={:.3f} "
@@ -214,7 +214,7 @@ PerfStats::~PerfStats() {
                                                        frame.interval_ns));
         }
     }
-    // Log line: Always close the run, including an exit before the first sampled frame.
+    // AstraEH Log Line: Always close the run, including an exit before the first sampled frame.
     LOG_INFO(
         Core,
         "Uberhar run end: session={} lifetime_ms={:.3f} observed_frames={} pauses={} "
@@ -297,10 +297,10 @@ void PerfStats::EndSystemFrame(std::chrono::microseconds guest_time, s64 guest_t
     previous_frame_length = frame_end - previous_frame_end;
     previous_frame_end = frame_end;
 
-    // One monotonic clock read per system frame; no dynamic storage or per-frame text.
+    // AstraEH: One monotonic clock read per system frame; no dynamic storage or per-frame text.
     const auto now = std::chrono::steady_clock::now();
     const u64 now_ns = duration_cast<std::chrono::nanoseconds>(now - uberhar_start).count();
-    // Dormant tuner costs one relaxed flag read. During an opt-in
+    // CodexAstraLocal: Dormant tuner costs one relaxed flag read. During an opt-in
     // trial, record real guest progress independently of resettable overlay stats.
     auto& tuning = Common::UberharTuningSample::Instance();
     if (tuning.Observing()) {
@@ -311,7 +311,7 @@ void PerfStats::EndSystemFrame(std::chrono::microseconds guest_time, s64 guest_t
     const u64 work_ns =
         std::max<s64>(0, duration_cast<std::chrono::nanoseconds>(frame_time).count());
     const auto activity = Common::UberharActivity::Capture();
-    // Share the existing monotonic observation; ticks retain paired
+    // CodexAstraLocal: Share the existing monotonic observation; ticks retain paired
     // guest progress rather than inferring speed from nominal frame duration.
     if (telemetry_observed_generation != telemetry_generation.load(std::memory_order_relaxed))
         LogFrameTelemetryContext();
@@ -323,7 +323,7 @@ void PerfStats::EndSystemFrame(std::chrono::microseconds guest_time, s64 guest_t
     if (activity.token != uberhar_phase_token) {
         uberhar_phase_token = activity.token;
         if (++uberhar_phase_details <= 64) {
-            // Log line: Bound transitions; all intervals still enter lifetime phase totals.
+            // AstraEH Log Line: Bound transitions; all intervals still enter lifetime phase totals.
             LOG_INFO(Core, "Uberhar phase: session={} phase={} generation={} observed_at_ms={:.3f}",
                      uberhar_session, Common::UberharActivity::Name(activity.GetPhase()),
                      activity.token >> 3, now_ns / 1e6);
@@ -331,12 +331,12 @@ void PerfStats::EndSystemFrame(std::chrono::microseconds guest_time, s64 guest_t
     }
     uberhar_frames.Observe(now_ns, guest_time.count(), uberhar_game_frames, work_ns,
                            Settings::GetFrameLimit(), Settings::is_temporary_frame_limit, activity,
-                           // Two small setting samples disambiguate live 2x/4x
+                           // AstraPro: Two small setting samples disambiguate live 2x/4x
                            // changes without per-frame text or altered speed accounting.
                            {static_cast<u32>(Settings::values.uberhar_test_mode.GetValue()),
                             Settings::values.resolution_factor.GetValue()});
     if (uberhar_frames.Window().wall_ns >= 5'000'000'000ULL) {
-        LogUberharSettings("sample"); // No additional per-frame settings work.
+        LogUberharSettings("sample"); // AstraEH: No additional per-frame settings work.
         LogUberharFrames("window", uberhar_frames.Window());
         LogFrameTelemetry(Common::FrameTelemetry::FiveSecondEnd);
         uberhar_frames.ResetWindow();
@@ -347,27 +347,27 @@ void PerfStats::EndGameFrame() {
     std::scoped_lock lock{object_mutex};
 
     game_frames += 1;
-    ++uberhar_game_frames; // Not reset by overlay polling.
+    ++uberhar_game_frames; // AstraEH: Not reset by overlay polling.
     Common::UberharActivity::submissions.fetch_add(1, std::memory_order_relaxed);
     PerfStats::game_frames_updated = true;
 }
 
-// Include completed work only. Explicit waits and the crossing frame are excluded.
+// AstraEH: Include completed work only. Explicit waits and the crossing frame are excluded.
 void PerfStats::BeginUberharPause(const char* reason) {
     std::scoped_lock lock{object_mutex};
-    Common::UberharTuningSample::Instance().Pause(); // No idle score pollution.
+    Common::UberharTuningSample::Instance().Pause(); // CodexAstraLocal: No idle score pollution.
     if (uberhar_pause_start != std::chrono::steady_clock::time_point{})
         return;
     uberhar_pause_start = std::chrono::steady_clock::now();
     ++uberhar_pause_count;
-    // Timing boundaries remain truthful after the optional pause
+    // CodexAstraLocal: Timing boundaries remain truthful after the optional pause
     // detail quota. One-second sections nest inside the same completed frame window.
     LogUberharFrames("before_pause", uberhar_frames.Window());
     LogFrameTelemetry(Common::FrameTelemetry::Pause);
     uberhar_frames.ResetWindow();
     frame_telemetry.Break(Common::FrameTelemetry::Pause);
     if (uberhar_pause_count <= 32) {
-        // Log line: First 32 actual waits; totals retain every pause and its duration.
+        // AstraEH Log Line: First 32 actual waits; totals retain every pause and its duration.
         LOG_INFO(Core, "Uberhar pause: session={} event=begin ordinal={} reason={}",
                  uberhar_session, uberhar_pause_count, reason);
     }
@@ -386,7 +386,7 @@ void PerfStats::LogFrameTelemetryContext() {
         std::chrono::steady_clock::now().time_since_epoch()).count();
     record.wall_clock_ns = duration_cast<std::chrono::nanoseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count();
-    // TEST-ONLY LOG: Resolved numeric context is serialized only
+    // CodexAstraLocal TEST-ONLY LOG: Resolved numeric context is serialized only
     // at launch/application boundaries. Remove with the compact telemetry feature.
     const auto text = TuningContext() + "feature_mask=" + std::to_string(TuningFeatures()) +
                       ";context_scope=resolved_values_not_backend_activation;";
@@ -407,7 +407,7 @@ void PerfStats::LogFrameTelemetry(u32 reason, bool final) {
     record.context_generation = telemetry_observed_generation;
     frame_telemetry.Finish(record, reason);
     if (!Common::Log::SubmitFrameTelemetry(record)) ++telemetry_submit_failures;
-    // TEST-ONLY LOG: Final enqueue is not a durability claim; the
+    // CodexAstraLocal TEST-ONLY LOG: Final enqueue is not a durability claim; the
     // compact worker emits a separate written-and-flushed acknowledgment.
     if (final) LOG_INFO(Core, "Uberhar frame telemetry final: session={} sequence={} "
                        "submit_failures={} delivery=worker_ack_required",
@@ -423,25 +423,25 @@ void PerfStats::EndUberharPause() {
                        .count();
     uberhar_paused_ns += ns;
     uberhar_pause_start = {};
-    LogUberharSettings("resume"); // Catch changes made in the paused settings menu.
+    LogUberharSettings("resume"); // AstraEH: Catch changes made in the paused settings menu.
     if (uberhar_pause_count <= 32) {
-        // Log line: End of the observed wait, which can also end because of shutdown.
+        // AstraEH Log Line: End of the observed wait, which can also end because of shutdown.
         LOG_INFO(Core, "Uberhar pause: session={} event=end ordinal={} duration_ms={:.3f}",
                  uberhar_session, uberhar_pause_count, ns / 1e6);
     }
 }
 
-// Record effective settings values, not a claim that every setting is
+// AstraEH: Record effective settings values, not a claim that every setting is
 // hot-reloaded by its backend. Between-sample changes may be missed. Existing
 // per-frame limit accounting remains authoritative for fast-forward transitions.
-// The ready-GPU policy is independent of the legacy hw_vertex setting.
+// AstraPro: The ready-GPU policy is independent of the legacy hw_vertex setting.
 void PerfStats::LogUberharSettings(const char* event) {
     const auto& values = Settings::values;
     const auto mode = values.uberhar_test_mode.GetValue();
     const auto api = Settings::GetWorkingGraphicsAPI();
-    // Append the persisted diagnostic mode without relabeling older log modes.
-    // Identify explicit CPU graphics in ordinary run evidence.
-    // IDs remain stable; migrations run before session settings are logged.
+    // CodexAstraUlt: Append the persisted diagnostic mode without relabeling older log modes.
+    // CodexAstraLocal: Identify explicit CPU graphics in ordinary run evidence.
+    // CodexAstraLocal: IDs remain stable; migrations run before session settings are logged.
     const std::array mode_names{"Custom", "Native", "Retired", "Automatic", "Retired", "Retired"};
     const std::array api_names{"Software", "OpenGL", "Vulkan"};
     const auto mode_index = static_cast<std::size_t>(mode);
@@ -470,26 +470,26 @@ void PerfStats::LogUberharSettings(const char* event) {
         static_cast<u32>(values.texture_sampling.GetValue()), values.custom_textures.GetValue(),
         values.preload_textures.GetValue(), values.use_skip_duplicate_frames.GetValue(),
         values.delay_game_render_thread_us.GetValue(), values.simulate_3ds_gpu_timings.GetValue(),
-        // Replace the earlier Automatic-only labels with the shared policies;
+        // CodexAstraUlt: Replace AstraPro's Automatic-only labels with the shared policies;
         // ID4 retains GPU vertices but cannot warm/select optional specialized fragments.
         Settings::UsesReadyGpuVertices(mode) ? "independent_lists_v2" : "disabled",
         Settings::UsesReadyGpuVertices(mode)
             ? (Settings::AllowsSpecializedFragments(mode) && !values.uberhar_force_tev.GetValue()
                    ? "specialized_ready_v1" : "generic_control")
             : "disabled",
-        // Record the configured CPU-fragment policy separately
+        // CodexAstraLocal: Record the configured CPU-fragment policy separately
         // from GPU vertex admission. This instant settings sample does not prove
         // compatible ready PSOs or draw coverage; renderer counters report those.
         api == Settings::GraphicsAPI::Vulkan && values.uberhar_hybrid_tev.GetValue() &&
                 Settings::AllowsFullCpuFragments(mode, values.uberhar_native_full_fragments.GetValue())
             ? "software_specialized_ready_v1" : "disabled",
-        // Native's new static-TEV tier is independent of full
+        // CodexAstraLocal: Native's new static-TEV tier is independent of full
         // specialization and GPU vertices. Log configured eligibility separately;
         // only renderer selections establish actual execution or performance.
         api == Settings::GraphicsAPI::Vulkan && values.uberhar_hybrid_tev.GetValue() &&
                 Settings::AllowsStaticCpuTev(mode)
             ? "software_static_tev_ready_v1" : "disabled",
-        // Existing budget startup record identifies whether a restart applied this request.
+        // CodexAstraLocal: Existing budget startup record identifies whether a restart applied this request.
         values.uberhar_cpu_execution_census.GetValue());
     const bool changed = text != uberhar_settings;
     if (changed && !uberhar_settings.empty())
@@ -498,7 +498,7 @@ void PerfStats::LogUberharSettings(const char* event) {
     const bool final = std::string_view{event} == "final";
     if (!final && (!changed || uberhar_settings_changes > 32))
         return;
-    // Log line: Startup, first 32 observed changes and final; no per-frame text.
+    // AstraEH Log Line: Startup, first 32 observed changes and final; no per-frame text.
     LOG_INFO(Core,
              "Uberhar settings: schema=1 session={} title={:016X} event={} "
              "observed_changes={} build={} sample_scope=instant {}",
@@ -511,8 +511,8 @@ void PerfStats::LogUberharFrames(const char* kind,
         return;
     const double seconds = data.wall_ns / 1e9;
     const auto& h = data.intervals;
-    // Log line: Once per five observed seconds, bounded pause details, and normal shutdown.
-    // Log line: Frame-end setting ranges reveal mixed scale/mode windows;
+    // AstraEH Log Line: Once per five observed seconds, bounded pause details, and normal shutdown.
+    // AstraPro Log Line: Frame-end setting ranges reveal mixed scale/mode windows;
     // these are not backend surface sizes or physical-display measurements.
     LOG_INFO(
         Core,
@@ -533,7 +533,7 @@ void PerfStats::LogUberharFrames(const char* kind,
         data.render_context.mode_max, data.render_context.resolution_min,
         data.render_context.resolution_max, data.render_context.changes,
         data.render_context.unknown_frames);
-    // Log line: Same bounded cadence; I/O is evidence, never confirmation of
+    // AstraEH Log Line: Same bounded cadence; I/O is evidence, never confirmation of
     // non-interactivity.
     const auto& phases = data.phase_frames;
     LOG_INFO(Core,
@@ -543,7 +543,7 @@ void PerfStats::LogUberharFrames(const char* kind,
              data.read_requests, data.requested_bytes,
              Common::UberharActivity::Evidence(data.read_requests, data.requested_bytes,
                                                data.game_frames, data.wall_ns));
-    // Log line: Same report cadence; identifies windows that include fast-forward changes.
+    // AstraEH Log Line: Same report cadence; identifies windows that include fast-forward changes.
     LOG_INFO(Core, "Uberhar frame limits {}: session={} min={} max={} temporary_frames={}", kind,
              uberhar_session, data.limit_min, data.limit_max, data.temporary_limit_frames);
 }

@@ -31,7 +31,7 @@ std::unique_ptr<MasterSemaphore> MakeMasterSemaphore(const Instance& instance) {
 void Scheduler::CommandChunk::ExecuteAll(vk::CommandBuffer cmdbuf) {
     while (first != nullptr) {
         auto* command = first;
-        // Leave the throwing command linked for cancellation.
+        // CodexAstraUlt-2: Leave the throwing command linked for cancellation.
         command->Execute(cmdbuf);
         first = command->GetNext();
         command->~Command();
@@ -55,7 +55,7 @@ void Scheduler::CommandChunk::Discard() noexcept {
 Scheduler::Scheduler(const Instance& instance)
     : master_semaphore{MakeMasterSemaphore(instance)},
       command_pool{instance, master_semaphore.get()}, use_worker_thread{true} {
-    // Leave Custom-mode scheduler costs unchanged.
+    // CodexAstraLocal: Leave Custom-mode scheduler costs unchanged.
     diagnostics_enabled = Settings::IsUberharTestProfile(Settings::values.uberhar_test_mode.GetValue());
     AllocateWorkerCommandBuffers();
     if (use_worker_thread) {
@@ -89,7 +89,7 @@ void Scheduler::WaitWorker() {
     const auto measured_wait = worker_wait.Measure(diagnostics_enabled);
 
     MICROPROFILE_SCOPE(Vulkan_WaitForWorker);
-    // Drain captures even after failure; report only after the
+    // CodexAstraUlt-2: Drain captures even after failure; report only after the
     // worker no longer references them. Shutdown leaves the latch terminal.
     if (shader_failure.Failed())
         chunk->Discard();
@@ -109,7 +109,7 @@ void Scheduler::WaitWorker() {
 }
 
 void Scheduler::Wait(u64 tick) {
-    // Shared submission cancellation remains after retiring
+    // CodexAstraLocal: Shared submission cancellation remains after retiring
     // the independent compute observer; ordinary waits keep their original order.
     shader_failure.Check();
     if (master_semaphore->IsFree(tick)) {
@@ -119,14 +119,14 @@ void Scheduler::Wait(u64 tick) {
         // Make sure we are not waiting for the current tick without signalling
         Flush();
     }
-    // Split command submission readiness from actual GPU
+    // CodexAstraLocal: Split command submission readiness from actual GPU
     // fence completion; sampled nested durations are not additive frame costs.
     bool submitted{};
     {
         const auto measured_wait = submission_wait.Measure(diagnostics_enabled);
         submitted = shader_failure.WaitSubmitted(tick);
     }
-    // A canceled submission never signals its Vulkan tick.
+    // CodexAstraUlt-2: A canceled submission never signals its Vulkan tick.
     if (submitted) {
         const auto measured_wait = gpu_wait.Measure(diagnostics_enabled);
         master_semaphore->Wait(tick);
@@ -134,7 +134,7 @@ void Scheduler::Wait(u64 tick) {
 }
 
 void Scheduler::DispatchWork() {
-    // During shutdown, discard instead of submitting a partial draw.
+    // CodexAstraUlt-2: During shutdown, discard instead of submitting a partial draw.
     if (shader_failure.Failed()) {
         chunk->Discard();
         return;
@@ -147,7 +147,7 @@ void Scheduler::DispatchWork() {
 
     {
         std::scoped_lock ql{queue_mutex};
-        // Use the existing lock; only sampled chunks read a
+        // CodexAstraLocal: Use the existing lock; only sampled chunks read a
         // clock, and the worker observes its own immutable queue timestamp.
         chunk->MarkQueued(diagnostics_enabled && (++diagnostic_dispatches & 63U) == 1);
         work_queue.push(std::move(chunk));
@@ -194,7 +194,7 @@ void Scheduler::WorkerThread(std::stop_token stop_token) {
 
             // Perform the work, tracking whether the chunk was a submission
             // before executing.
-            // Sparse worker-side queue latency is independent
+            // CodexAstraLocal: Sparse worker-side queue latency is independent
             // of command execution/GPU time; no clock on unsampled chunks.
             if (work->QueuedAt() != std::chrono::steady_clock::time_point{}) {
                 const auto ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -203,12 +203,12 @@ void Scheduler::WorkerThread(std::stop_token stop_token) {
                 diagnostic_queue_samples.fetch_add(1, std::memory_order_relaxed);
             }
             const bool has_submit = work->HasSubmit();
-            // Stop the entire stream; the producer reports this
+            // CodexAstraUlt-2: Stop the entire stream; the producer reports this
             // typed failure. No draw or submission after it may execute.
             VideoCore::ExecuteShaderCommands(shader_failure,
                 [&] {
                     work->ExecuteAll(current_cmdbuf);
-                    // The next command-buffer allocation is
+                    // CodexAstraLocal: The next command-buffer allocation is
                     // still worker-owned work. Capture its typed failure before
                     // it can escape the thread; already submitted ticks remain
                     // drainable and subsequent chunks are canceled by the latch.
@@ -247,7 +247,7 @@ void Scheduler::SubmitExecution(vk::Semaphore signal_semaphore, vk::Semaphore wa
 
     on_submit();
 
-    // Retain the original submit lock and success watermark
+    // CodexAstraLocal: Retain the original submit lock and success watermark
     // without the retired independent compute packet observer.
     Record([signal_semaphore, wait_semaphore, signal_value, this](vk::CommandBuffer cmdbuf) {
         MICROPROFILE_SCOPE(Vulkan_Submit);
@@ -279,7 +279,7 @@ void Scheduler::AcquireNewChunk() {
 
 void Scheduler::ReportDiagnostics(bool final) {
     if (!diagnostics_enabled) return;
-    // TEST-ONLY LOG: Separate sampled owner waits and worker
+    // CodexAstraLocal TEST-ONLY LOG: Separate sampled owner waits and worker
     // queue latency; known tick lag is a backlog count, not elapsed GPU time.
     // Remove after driver/pass and KI ground wait attribution is qualified.
     LOG_INFO(Render_Vulkan,

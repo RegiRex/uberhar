@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real Z3DS finalization and metadata-save failure regression fixture."""
+"""CodexAstraLocal: Real Z3DS finalization and metadata-save failure regression fixture."""
 import argparse
 import hashlib
 import json
@@ -29,7 +29,7 @@ def main():
     repo = args.source_root.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix="run-", dir=args.output.resolve()))
-    proof = {"author": "Uberhar", "status": "INCOMPLETE", "inputs": {}, "variants": []}
+    proof = {"author": "CodexAstraLocal", "status": "INCOMPLETE", "inputs": {}, "variants": []}
 
     def read(relative):
         data = (repo / relative).read_bytes()

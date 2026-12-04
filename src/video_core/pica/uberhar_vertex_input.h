@@ -12,7 +12,7 @@
 
 namespace Pica {
 
-// A value-only description from the inherited loader, not another decoder
+// AstraEH: A value-only description from the inherited loader, not another decoder
 // for the guest register layout. Defaults and unconfigured attributes never read
 // the inherited loader's uninitialized format slots.
 struct NativeInputAttribute {
@@ -21,7 +21,7 @@ struct NativeInputAttribute {
     bool is_default{};
 };
 
-// Fuse attribute conversion and VS-register transport on validated no-GS
+// AstraEH: Fuse attribute conversion and VS-register transport on validated no-GS
 // draws. Resolve bounded, pinned memory once per draw, never across draws/frames.
 // The caller supplies a conservative maximum index and retains mapped MemoryRefs.
 // Any uncertain shape/range falls back before a shader invocation or input write.
@@ -34,7 +34,7 @@ public:
     Result Prepare(const ShaderRegs& shader, u32 available_attributes, PAddr base, u64 last_vertex,
                    Describe&& describe, Map&& map, bool complete_recipe = false,
                    bool fast_conversion = false) {
-        // A retry or rejected mapping must never retain an
+        // CodexAstraLocal: A retry or rejected mapping must never retain an
         // executor selected from a different prepared plan.
         recipe = nullptr;
         recipe_slot = 0;
@@ -60,7 +60,7 @@ public:
             const u64 address = static_cast<u64>(base) + desc.offset;
             const u64 bytes = static_cast<u64>(desc.elements) * FormatBytes(desc.format);
             const u64 required = static_cast<u64>(desc.stride) * last_vertex + bytes;
-            // Preserve the original unsigned-address behavior by declining
+            // AstraEH: Preserve the original unsigned-address behavior by declining
             // wraparound cases; do not turn them into out-of-bounds host arithmetic.
             if (address > std::numeric_limits<u32>::max() ||
                 required > (u64{1} << 32) - address)
@@ -74,31 +74,31 @@ public:
             op.read = Reader(desc.format, desc.elements);
         }
         count = requested;
-        // Select only after all original range/reader checks;
+        // CodexAstraLocal: Select only after all original range/reader checks;
         // the caller disables this bounded work for empty draws.
         if (complete_recipe)
             recipe = SelectRecipe(fast_conversion);
-        // Retain the validated bound for live-index checks after a retry.
+        // AstraPro: Retain the validated bound for live-index checks after a retry.
         admitted_maximum = static_cast<u32>(last_vertex);
         ready = true;
         return Result::Ready;
     }
 
     bool Ready() const { return ready; }
-    // Index memory is live, not frozen by a preceding maximum scan.
+    // AstraPro: Index memory is live, not frozen by a preceding maximum scan.
     bool CanLoad(u32 vertex) const { return ready && vertex <= admitted_maximum; }
     u32 MappedAttributes() const { return mapped_attributes; }
     u32 AttributeCount() const { return count; }
-    // Slot zero is generic prepared transport; the other four
+    // CodexAstraLocal: Slot zero is generic prepared transport; the other four
     // tags identify the current complete recipe for once-per-draw usage counts.
     u32 RecipeSlot() const { return recipe_slot; }
     bool SharedStrideRecipe() const { return shared_stride_recipe; }
 
-    // Caller only invokes after Ready, for indices <= the admitted bound.
+    // AstraEH: Caller only invokes after Ready, for indices <= the admitted bound.
     // Retain ascending writes (including aliases), live defaults, exact f24
     // conversion, and untouched shader registers. No JIT math or FIFO policy changes.
     void Load(ShaderUnit& unit, const AttributeBuffer& defaults, u32 vertex) const {
-        // A complete recipe removes repeated reader dispatch
+        // CodexAstraLocal: A complete recipe removes repeated reader dispatch
         // while preserving exact conversion order and live per-miss reads.
         if (recipe) {
             recipe(*this, unit, vertex);
@@ -126,7 +126,7 @@ private:
         return format == PipelineRegs::VertexAttributeFormat::FLOAT ? 4 :
                format == PipelineRegs::VertexAttributeFormat::SHORT ? 2 : 1;
     }
-    // Select both format and element count once, allowing unrolled scalar
+    // AstraEH: Select both format and element count once, allowing unrolled scalar
     // conversions without unaligned typed-pointer dereferences. This is not SIMD
     // approximation; use exactly the inherited f24::FromFloat32 operation.
     template <typename T, u32 N>
@@ -153,7 +153,7 @@ private:
         }
         return nullptr; // Prepare rejected every out-of-range format above.
     }
-    // Match complete reader/default/count sequences only.
+    // CodexAstraLocal: Match complete reader/default/count sequences only.
     // Destinations, addresses and strides stay in this draw's validated plan.
     template <typename T_, u32 N_>
     struct Element { using T = T_; static constexpr u32 N = N_; };
@@ -175,7 +175,7 @@ private:
                 return false;
         return true;
     }
-    // The comma fold sequences every original typed conversion;
+    // CodexAstraLocal: The comma fold sequences every original typed conversion;
     // aliased destination registers keep ascending-attribute last-write behavior.
     template <class E>
     static void ConvertRecipeElement(const Op& op, ShaderUnit& unit, u32 vertex) {
@@ -187,9 +187,9 @@ private:
         u32 index = 0;
         (ConvertRecipeElement<E>(plan.ops[index++], unit, vertex), ...);
     }
-    // Publish the tag only with its exact matching executor.
+    // CodexAstraLocal: Publish the tag only with its exact matching executor.
     // Early rejection and every retry retain the Prepare entry's generic tag.
-    // Equal validated strides share only numeric address
+    // CodexAstraLocal: Equal validated strides share only numeric address
     // arithmetic, never guest contents or mappings. Preserve ascending writes
     // even when multiple attributes alias one input register.
     template <class E>
@@ -245,13 +245,13 @@ private:
         }
         return nullptr;
     }
-    // This value is valid only for the currently prepared ops;
+    // CodexAstraLocal: This value is valid only for the currently prepared ops;
     // no extra owner, guest-data cache, generation lookup or allocation is added.
     Recipe recipe{};
     std::array<Op, 16> ops{};
     u32 count{}, mapped_attributes{}, admitted_maximum{};
     bool ready{};
-    // Reset with the same prepared ops, never a cross-draw key.
+    // CodexAstraLocal: Reset with the same prepared ops, never a cross-draw key.
     u8 recipe_slot{};
     bool shared_stride_recipe{};
 };

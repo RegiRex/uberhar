@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preserve prepared-TEV identity, emitted math and finite pixel controls.
+"""CodexAstraLocal: Preserve prepared-TEV identity, emitted math and finite pixel controls.
 
 The host phase emits synthetic cases from the actual generator. Optional rendering
 compares three extracted TEV bodies on host OpenGL; complete CPU-vertex/fragment
@@ -32,7 +32,7 @@ def write_json(path, value):
 
 
 def checked(command, log, timeout=180):
-    # Preserve exact commands, wall duration and failed diagnostics.
+    # CodexAstraLocal: Preserve exact commands, wall duration and failed diagnostics.
     start = time.monotonic()
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=timeout)
     log.write_text(result.stdout + result.stderr)
@@ -62,7 +62,7 @@ def prepare(parent):
         "tools/uberhar/test_static_tev_generator.py", "tools/uberhar/compare_static_tev.py",
         "tools/uberhar/compare_tev.py"))
     before = {path: digest(path) for path in source_paths}
-    # Compile shared production objects once and retain dependencies
+    # CodexAstraLocal: Compile shared production objects once and retain dependencies
     # per translation unit so reuse cannot accept a changed included header.
     for name, source in sources.items():
         command = flags + (["-DUBERHAR_STATIC_TEV_TEST"] if name == "tev" else [])
@@ -86,20 +86,20 @@ def prepare(parent):
     assert {p.name for p in (directory / "tev-cases").iterdir()} == expected
     assert {p.name for p in (directory / "families").iterdir()} == {f"{i}.frag" for i in range(64)}
     assert "PASS 805 key/prefix/runtime/compiler-ownership controls" in (directory / "emit-key-family.log").read_text()
-    # Require the new full-only pruning witnesses alongside the
+    # CodexAstraLocal: Require the new full-only pruning witnesses alongside the
     # existing partial controls; the numerical corpus below still runs unchanged.
     assert "PASS full GLSL pruning boundaries, dead operands and live lighting controls" in (
         directory / "emit-key-family.log").read_text()
     assert all(digest(path) == value for path, value in before.items()), "Source changed while compiling"
     hashes = {str(path.relative_to(ROOT)): digest(path) for path in sorted(source_paths)}
-    # Retain exact source bytes and corpus identities before any
+    # CodexAstraLocal: Retain exact source bytes and corpus identities before any
     # optional graphics execution; repeated runs get separate directories.
     for name in hashes:
         target = directory / "sources" / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((ROOT / name).read_bytes())
     manifest = {
-        "author": "Uberhar", "source_sha256": hashes, "commands": commands,
+        "author": "CodexAstraLocal", "source_sha256": hashes, "commands": commands,
         "key_controls": 805, "tev_cases": 816, "nonempty_family_modules": 64,
         "family_accurate_mul_equalities": 64,
         "full_glsl_pruning_boundary_controls": True,
@@ -114,7 +114,7 @@ def prepare(parent):
 
 
 def reuse(parent):
-    # Reuse is exact-source/artifact validation, never a cached PASS.
+    # CodexAstraLocal: Reuse is exact-source/artifact validation, never a cached PASS.
     pointer = json.loads((parent / "latest.json").read_text())
     directory = Path(pointer["directory"])
     assert directory.parent.resolve() == parent.resolve()
@@ -146,7 +146,7 @@ def render(directory, require_spirv):
     assert report["cases"] == 816 and report["three_way_rgba_vectors"] == 208896
     assert report["fetch_vectors_per_candidate"] == 208896
     controls = []
-    # Defects must reach an actual output/fetch mismatch, not
+    # CodexAstraLocal: Defects must reach an actual output/fetch mismatch, not
     # succeed because compilation failed or because the mutant was never exercised.
     for defect in ("wrong_plan", "missing_buffer_advance", "duplicate_fetch"):
         output = run / defect
@@ -167,7 +167,7 @@ def render(directory, require_spirv):
         validator = shader_tool("spirv-val", "build/uberhar-validators/spirv-tools/tools/spirv-val")
         target = run / "modules"
         target.mkdir()
-        # Both frontend policies compile the same nonempty
+        # CodexAstraLocal: Both frontend policies compile the same nonempty
         # cube/procedural/lighting families; this is validation, not pixel coverage.
         for index in range(64):
             source = directory / "families" / f"{index}.frag"
@@ -182,13 +182,13 @@ def render(directory, require_spirv):
                 modules.append({"case": index, "optimized": optimized, "source_sha256": digest(source),
                                 "binary_sha256": digest(output), "compile": compile_row, "validate": validate_row})
         assert len(modules) == 128
-    report = {"author": "Uberhar", "manifest_sha256": digest(directory / "manifest.json"),
+    report = {"author": "CodexAstraLocal", "manifest_sha256": digest(directory / "manifest.json"),
               "commands": commands, "tev_report_sha256": digest(run / "positive/report.json"),
               "controls": controls, "vulkan_validation_required": require_spirv, "modules": modules,
               "scope": "Finite host GL extracted TEV parity/fetch controls; Vulkan family compilation only. Real CPU88B/full fragment ABI is a separate gate."}
     write_json(run / "report.json", report)
     write_json(run / "provenance.json", {
-        "author": "Uberhar", "driver_sha256": digest(Path(__file__)),
+        "author": "CodexAstraLocal", "driver_sha256": digest(Path(__file__)),
         "renderer_sha256": digest(renderer), "manifest_sha256": digest(directory / "manifest.json"),
         "artifacts": {str(path.relative_to(run)): digest(path) for path in sorted(run.rglob("*"))
                       if path.is_file() and "mesa-cache" not in path.parts},

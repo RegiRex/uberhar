@@ -142,7 +142,7 @@ EShLanguage ToEshShaderStage(vk::ShaderStageFlagBits stage) {
 }
 
 bool InitializeCompiler() {
-    // Several shader workers can enter concurrently. C++ static
+    // CodexAstraLocal: Several shader workers can enter concurrently. C++ static
     // initialization serializes glslang startup and registers finalization once.
     static const bool initialized = [] {
         if (!glslang::InitializeProcess()) {
@@ -159,7 +159,7 @@ bool InitializeCompiler() {
 
 std::vector<u32> CompileGLSL(std::string_view code, vk::ShaderStageFlagBits stage,
                              std::string_view premable) {
-    // Preserve legacy callers while allowing explicit worker snapshots.
+    // AstraPro: Preserve legacy callers while allowing explicit worker snapshots.
     return CompileGLSL(code, stage, premable, Settings::values.disable_spirv_optimizer.GetValue());
 }
 
@@ -208,7 +208,7 @@ std::vector<u32> CompileGLSL(std::string_view code, vk::ShaderStageFlagBits stag
     glslang::SpvOptions options;
 
     // Controls optimizations on the generated SPIR-V code.
-    options.disableOptimizer = disable_optimizer; // Explicit caller snapshot.
+    options.disableOptimizer = disable_optimizer; // AstraPro: Explicit caller snapshot.
     options.validate = false;
     options.optimizeSize = true;
 
@@ -224,7 +224,7 @@ std::vector<u32> CompileGLSL(std::string_view code, vk::ShaderStageFlagBits stag
 }
 
 vk::ShaderModule CompileSPV(std::span<const u32> code, vk::Device device) {
-    // GLSL failure returns empty code; Vulkan requires nonzero codeSize.
+    // CodexAstraUlt-2: GLSL failure returns empty code; Vulkan requires nonzero codeSize.
     if (code.empty())
         return {};
     const vk::ShaderModuleCreateInfo shader_info = {

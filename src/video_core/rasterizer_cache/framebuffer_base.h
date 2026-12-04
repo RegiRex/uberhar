@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include <limits> // Saturate bounded depth-exit diagnostic counters.
+#include <limits> // CodexAstraLocal: Saturate bounded depth-exit diagnostic counters.
 
 #include "common/hash.h"
 #include "common/math_util.h"
@@ -58,7 +58,7 @@ static_assert(std::has_unique_object_representations_v<FramebufferParams>,
 template <class T>
 class RasterizerCache;
 
-// TEST-ONLY LOG: Two cumulative helper-exit counters describe
+// CodexAstraLocal TEST-ONLY LOG: Two cumulative helper-exit counters describe
 // bookkeeping, not GPU savings. Remove with the .56 depth comparison logs.
 struct FramebufferDepthInvalidationStats {
     void Record(bool writes) noexcept {
@@ -130,11 +130,11 @@ public:
         }
     }
 
-    // Speculative preparation has not authored framebuffer pixels.
+    // AstraPro: Speculative preparation has not authored framebuffer pixels.
     // Cancel only before submission; normal and compute draws keep invalidation.
     void CancelInvalidation() const noexcept { invalidate_on_exit = false; }
 
-    // Call only with the current resolved attachment's effective
+    // CodexAstraLocal: Call only with the current resolved attachment's effective
     // depth/stencil write permission. Other backends retain conservative ownership.
     void SetDepthWriteEnabled(bool enabled) const noexcept { depth_write_enabled = enabled; }
 
@@ -153,7 +153,7 @@ public:
             invalidate(fb->color_id, fb->color_level);
         }
         if (fb->depth_id) {
-            // Read-only tests do not author depth/stencil memory.
+            // CodexAstraLocal: Read-only tests do not author depth/stencil memory.
             // Color writes above still invalidate every overlapping cached alias.
             res_cache->RecordFramebufferDepthInvalidation(depth_write_enabled);
             if (depth_write_enabled) {
@@ -184,9 +184,9 @@ private:
     Common::Rectangle<s32> scissor_rect;
     Common::Rectangle<u32> draw_rect;
     ViewportInfo viewport;
-    // Per-helper ownership; no global cache-invalidation suppression.
+    // AstraPro: Per-helper ownership; no global cache-invalidation suppression.
     mutable bool invalidate_on_exit{true};
-    // Default to the inherited path until a backend proves read-only use.
+    // CodexAstraLocal: Default to the inherited path until a backend proves read-only use.
     mutable bool depth_write_enabled{true};
 };
 

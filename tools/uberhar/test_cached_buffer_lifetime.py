@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Preserve cached UBO/LUT contents through their final consuming draw."""
+"""CodexAstraLocal: Preserve cached UBO/LUT contents through their final consuming draw."""
 import argparse
 import hashlib
 import json
@@ -21,7 +21,7 @@ def require(value, reason):
 
 
 def definition(source, signature):
-    # Extract the actual balanced production body, failing
+    # CodexAstraLocal: Extract the actual balanced production body, failing
     # closed if a changed overload or extraction seam makes it ambiguous.
     require(source.count(signature) == 1, 'ambiguous definition: ' + signature)
     start = source.index(signature)
@@ -54,7 +54,7 @@ def main():
     repo = args.source_root.resolve()
     args.output.mkdir(parents=True, exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix='run-', dir=args.output.resolve()))
-    proof = {'author': 'Uberhar', 'status': 'INCOMPLETE', 'inputs': {}, 'variants': []}
+    proof = {'author': 'CodexAstraLocal', 'status': 'INCOMPLETE', 'inputs': {}, 'variants': []}
 
     def read(relative):
         path = repo / relative
@@ -71,7 +71,7 @@ def main():
         read('src/video_core/renderer_vulkan/vk_stream_buffer.h')
         raster = read('src/video_core/renderer_vulkan/vk_rasterizer.cpp')
         read('src/video_core/renderer_vulkan/vk_rasterizer.h')
-        # Link the real ShaderSetup lifecycle and uniform
+        # CodexAstraLocal: Link the real ShaderSetup lifecycle and uniform
         # conversion; dead-section elimination excludes unrelated runtime paths.
         read('src/video_core/pica/shader_setup.cpp')
         read('src/video_core/shader/generator/shader_uniforms.cpp')
@@ -84,7 +84,7 @@ def main():
             'void RasterizerVulkan::SyncAndUploadLUTsLF()',
             'void RasterizerVulkan::UploadUniforms(',
             'void RasterizerVulkan::MarkCachedShaderBuffersUsed()'))
-        # Successful-return alone is not a draw: ordinary
+        # CodexAstraLocal: Successful-return alone is not a draw: ordinary
         # accelerated pending pipelines may return true. Bind stamps to every
         # actual enqueue, including capture and CPU/deferred, and no earlier gate.
         accelerate = definition(raster, 'bool RasterizerVulkan::AccelerateDrawBatchInternal(')
@@ -109,7 +109,7 @@ def main():
                           'draw': hashlib.sha256(draw.encode()).hexdigest()}
         stub = output / 'stub/video_core/renderer_vulkan/vk_common.h'
         stub.parent.mkdir(parents=True)
-        stub.write_text('''// Controlled Vulkan visibility endpoints, no device access.
+        stub.write_text('''// CodexAstraLocal: Controlled Vulkan visibility endpoints, no device access.
 #pragma once
 #include "common/common_types.h"
 #define VK_NULL_HANDLE 0
@@ -123,7 +123,7 @@ struct Device {
 }
 ''')
         variants = [('candidate', ring, uploads, None)]
-        # Every negative compiles and must expose the intended
+        # CodexAstraLocal: Every negative compiles and must expose the intended
         # byte mismatch, not a generic crash/timeout or a direct counter assertion.
         variants.append(('omit-last-use', ring, replace_once(uploads,
             '    uniform_buffer.MarkDrawUse();\n    texture_buffer.MarkDrawUse();\n    texture_lf_buffer.MarkDrawUse();', ''),
