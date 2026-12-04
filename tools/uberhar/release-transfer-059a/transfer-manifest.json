@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "repository": "RegiRex/uberhar",
+  "version": "0.1.59-a",
+  "commit": "e0fb1b457faeec4322ef2f2d4ae3f16b0b28b28e",
+  "run_id": 47265006802,
+  "run_attempt": 1,
+  "release_id": 468721865,
+  "certificate_sha256": "dd280f8502cda5f76f77f0db0e15028779af3fa83d6e9da0fa3f1634c3af7bc8",
+  "notes_sha256": "a11f8be188956dbd79fc3e27ed164f3cf2765e6e3c1a2fa45278fc2f949946e2",
+  "unsigned_apk": {
+    "name": "uberhar-0.1.59-a-unsigned-arm64.apk",
+    "size": 29756227,
+    "sha256": "1868ad90596cbe5ab27de0296558769094c985772d4734fd4d51d062f2796f8b"
+  },
+  "patch": {
+    "name": "signed-apk.patch.zst",
+    "size": 147051,
+    "sha256": "89e3d86a810e154e7edd67d88bc5744843ee88e1e63c75938692d7db6ecc8895"
+  },
+  "assets": {
+    "uberhar-0.1.59-a-arm64.apk": {
+      "size": 29858074,
+      "sha256": "46bf9faaac168140f758f72b5238b329dc9527b185696f1db0c0fca6a22f30ce"
+    },
+    "apk-sha256.txt": {
+      "size": 93,
+      "sha256": "2b75c6e4435c28679334881a7760f4a7993453f10262b6e14ecec9a7283e4f4c"
+    },
+    "uberhar-0.1.59-a-validation.zip": {
+      "size": 1226084,
+      "sha256": "4f5d5cefd111691e1d68a05994416260b041f776fb2c13fe64b05a628d91d427"
+    },
+    "uberhar-0.1.59-a-native-symbols.zip": {
+      "size": 16873196,
+      "sha256": "a49234cf3fc551afdbd642cb124f95c41b07a555e68c5dd38e988f0bc28ae4c9"
+    }
+  }
+}

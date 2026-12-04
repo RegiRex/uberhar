@@ -1,0 +1,51 @@
+# CodexAstraUlt-2: One-off transport of the already verified, permanently signed
+# APK. No private signing material enters Actions and this job never publishes.
+name: Upload verified Uberhar 0.1.59-a draft assets
+
+on:
+  push:
+    branches:
+      - uberhar/release-upload-059a-47265006802
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uberhar-verified-upload-059a-47265006802
+  cancel-in-progress: false
+
+jobs:
+  upload_verified:
+    if: github.repository == 'RegiRex/uberhar' && github.event_name == 'push' && github.ref == 'refs/heads/uberhar/release-upload-059a-47265006802'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Verify original successful CI identity
+        run: python3 tools/uberhar/upload_verified_059a.py --verify-run-only
+      - name: Download exact original unsigned handoff
+        uses: actions/download-artifact@v8
+        with:
+          name: uberhar-0.1.59-a-unsigned-handoff-arm64
+          path: unsigned-handoff
+          repository: RegiRex/uberhar
+          run-id: 47265006802
+          github-token: ${{ github.token }}
+      - name: Ensure public reconstruction tools
+        run: |
+          command -v zstd
+          if [ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]; then
+            sdkmanager 'build-tools;35.0.0'
+          fi
+      - name: Reconstruct, verify and upload missing signed assets
+        run: >-
+          python3 tools/uberhar/upload_verified_059a.py
+          --build-tools "$ANDROID_HOME/build-tools/35.0.0"
