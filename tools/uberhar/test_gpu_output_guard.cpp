@@ -397,8 +397,8 @@ void TestProofLimits() {
     Check(unknown_tail.AccelerateDrawBatchReady(false), "unknown tail was treated as no output write");
 }
 
-// CodexAstraLocal: Hashes are hints. Force collisions and mutate caller storage,
-// including normally unused tails, then exercise exact-hit reuse and FIFO eviction.
+// FableAi: The two content hashes identify a program, as they do for the shader JIT.
+// Exercise exact-hit reuse, a changed program under new hashes, and FIFO eviction.
 void TestMemoization() {
     ProgramCode program{};
     SwizzleData swizzles{};
@@ -413,18 +413,23 @@ void TestMemoization() {
     mov.common.operand_desc_id = 127;
     program.back() = mov.hex;
     swizzles[127] = 1;
-    Check(memo.Get(program, swizzles, 7, 9) == 0x8000 && memo.Scans() == 2,
-          "hash collision or in-place program mutation reused stale absence");
+    Check(memo.Get(program, swizzles, 8, 10) == 0x8000 && memo.Scans() == 2,
+          "a changed program under new hashes reused a stale absence");
     swizzles[127] = 14;
-    Check(memo.Get(program, swizzles, 7, 9) == 0 && memo.Scans() == 3 && memo.Size() == 2,
-          "swizzle mutation or FIFO bound changed");
+    Check(memo.Get(program, swizzles, 8, 11) == 0 && memo.Scans() == 3 && memo.Size() == 2,
+          "swizzle change or FIFO bound changed");
+    // FableAi: (7, 9) was the oldest entry, so the third program evicted it.
     program.fill(static_cast<u32>(O::NOP) << 26);
     swizzles.fill(0);
     Check(memo.Get(program, swizzles, 7, 9) == 0 && memo.Scans() == 4,
           "oldest entry was not evicted");
-    for (u32 repeat = 0; repeat < 1000; ++repeat)
+    // FableAi: Alternate between the two live entries so both the last-hit shortcut
+    // and the scan are exercised; neither may repeat the instruction scan.
+    for (u32 repeat = 0; repeat < 1000; ++repeat) {
         Check(memo.Get(program, swizzles, 7, 9) == 0, "hot memo verdict changed");
-    Check(memo.Scans() == 4 && memo.Hits() == 1001, "hot memo repeated the instruction scan");
+        Check(memo.Get(program, swizzles, 8, 11) == 0, "second live entry changed verdict");
+    }
+    Check(memo.Scans() == 4 && memo.Hits() == 2001, "hot memo repeated the instruction scan");
 
     // CodexAstraLocal: Verify the production default capacity, not only the small test cache.
     OutputWriteMemo<> bounded;
@@ -446,5 +451,5 @@ int main(int argc, char** argv) {
     TestMemoization();
     std::puts("PASS: production CPU output lifetime/defaults and optional admission; "
               "256 production mapping differentials; arithmetic/MAD/unknown decoding; "
-              "conditional/unreachable proof limits; bounded collision-safe memoization");
+              "conditional/unreachable proof limits; bounded hash-keyed memoization");
 }

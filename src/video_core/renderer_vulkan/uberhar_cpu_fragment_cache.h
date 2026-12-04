@@ -38,16 +38,17 @@ struct CpuFragmentPartitions {
     static constexpr std::size_t Slots = 128 + StaticTevPolicy::MaxPsoOwners,
                                  CpuAttempts = 64 + StaticTevPolicy::MaxPsoAttempts, Count = 2;
     explicit constexpr CpuFragmentPartitions(bool expanded = false) : full_owners{expanded ? 16U : 8U} {}
-    // FableAi: The bank the renderer uses: 64 full specialized pipelines, or 128 with the
-    // "expanded" setting, instead of 8 or 16. Measured on the Thor in Fire Emblem at 4x
-    // (Combo, cold): the 16-slot bank was full all session, turned away 56,890 draws to
-    // the generic shader and destroyed 89 pipelines to make room, while the GPU sat at
-    // 96-99% busy and the emulation thread spent 55% of its time waiting for it. A
-    // specialized pipeline cost about 7 ms to build there, so room is the constraint.
+    // FableAi: The bank the renderer uses: 128 full specialized pipelines, instead of
+    // 8 or 16. Measured on the Thor in Fire Emblem at 4x (Combo, cold): the 16-slot bank
+    // was full all session, turned away 56,890 draws to the generic shader and destroyed
+    // 89 pipelines to make room. A 64-slot bank still filled (70 of 72 with the partial
+    // tier) and turned away 55,940 draws in the first mission, so the "expanded" setting
+    // no longer selects a smaller size: both values give 128. A specialized pipeline
+    // cost about 7 ms to build there, so room, not build time, is the constraint.
     // The small sizes stay available through the constructor above for the host checks.
     static constexpr CpuFragmentPartitions Large(bool expanded) {
         CpuFragmentPartitions partitions{expanded};
-        partitions.full_owners = expanded ? 128U : 64U;
+        partitions.full_owners = 128U;
         return partitions;
     }
     static std::size_t Index(const CpuFragmentObservation& key) { return key.static_plan ? 1 : 0; }
