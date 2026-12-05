@@ -32,7 +32,13 @@ template<class Key> struct SinglePartition {
 
 template<class Key, class Owner, class Partitions = SinglePartition<Key>> class Cache {
 public:
-    static constexpr std::size_t Slots = Partitions::Slots, Observations = 64,
+    // FableAi: Observations is the size of the probation table per tier. It was 64, and
+    // two configurations whose hashes shared a bucket erased each other's history each
+    // time either was drawn, so neither could reach the four-swaps rule. In Fire
+    // Emblem's first mission on the Thor that happened 14,173 times while 57% of
+    // observations stayed in probation. With 1024 buckets a game drawing a few hundred
+    // configurations rarely collides.
+    static constexpr std::size_t Slots = Partitions::Slots, Observations = 1024,
                                  CpuAttempts = Partitions::CpuAttempts;
     static constexpr std::size_t CombinedLimit = 256;
     // FableAi: Requests was 16: a configuration had to be drawn 16 times within 8 swaps
@@ -43,7 +49,11 @@ public:
     // bank: 94% of observations stayed in probation, 10 slots stayed empty, generic
     // draws did not fall and the GPU stayed 97-99% busy. With 4, a configuration
     // qualifies once it has been seen in 4 of the last 8 swaps, whatever its draw count.
-    static constexpr u64 Window = 8, Distinct = 4, Requests = 4, Interval = 4;
+    // FableAi: Interval was 4: after one admission the next had to wait four swaps, on
+    // top of the rule that only one build may be in flight. A build measured about 7 ms
+    // on the Thor, so the one-in-flight rule alone already bounds the work; the extra
+    // wait only kept draws on the generic shader for longer.
+    static constexpr u64 Window = 8, Distinct = 4, Requests = 4, Interval = 1;
     static_assert(std::is_nothrow_copy_constructible_v<Key>);
     static_assert(std::is_nothrow_copy_assignable_v<Key>);
 
@@ -65,6 +75,10 @@ public:
         u64 observations{}, collisions{}, probation{}, retirements{}, destroyed{},
             failed_keys{}, queue_failures{}, exhausted{}, stale_tokens{}, max_owned{};
     } stats;
+    // FableAi: Why a qualified request was not given a new pipeline this time. The log
+    // reports each separately, so a full bank, an empty work budget and a build already
+    // in flight can be told apart.
+    enum class Refusal { None, Budget, Full, Busy };
 
     // CodexAstraLocal: Capacity is selected once, before any asynchronous slot
     // borrower exists. Attempt credits and compiler/command/GPU release do not
@@ -81,10 +95,15 @@ public:
 
     // CodexAstraLocal: Ready-map lookup never exposes retired or destruction-queued
     // owners. Final full execution/owner equality is still checked by the caller.
+    // FableAi: Emulation thread, once per draw. The scan reads the compact hash table
+    // (8 bytes per slot) and touches a Slot, which is far larger, only on a match.
     Slot* Find(u64 execution_hash) {
-        for (auto& slot : ActiveSlots())
+        for (std::size_t i = 0; i < active_slots; ++i) {
+            if (lookup[i] != execution_hash) continue;
+            auto& slot = slots[i];
             if (Active(slot.state) && slot.execution_hash == execution_hash && slot.owner)
                 return &slot;
+        }
         return nullptr;
     }
     void Requested(Slot& slot) {
@@ -150,6 +169,18 @@ public:
         // CodexAstraLocal: Keep recurring misses observable while credits refill,
         // without copying large exact keys on every throttled draw.
         return DemandBudget(partition) || (++throttled_observations[partition] & 63) == 0;
+    }
+
+    // FableAi: Emulation thread. Names the first rule CanCreate would refuse this key
+    // on, without changing any counter; None means CanCreate would accept it.
+    Refusal WhyNot(std::size_t other_owned, bool external_pending, const Key& key) const {
+        const auto partition = Partitions::Index(key);
+        if (!DemandBudget(partition) || !AnyTierCredit()) return Refusal::Budget;
+        if (Owned(partition) >= partitions.Owners(partition) || owned >= active_slots ||
+            other_owned >= CombinedLimit - owned) return Refusal::Full;
+        if (external_pending || AnyJob() || (last_admission && swap - *last_admission < Interval))
+            return Refusal::Busy;
+        return Refusal::None;
     }
 
     bool CanCreate(std::size_t other_owned, std::size_t combined_attempts,
@@ -233,6 +264,7 @@ public:
         slot.owner = std::move(owner);
         slot.execution_hash = execution_hash;
         slot.state = State::Building;
+        lookup[static_cast<std::size_t>(&slot - slots.data())] = execution_hash;
         auto* stable = &slot;
         const auto generation = slot.generation;
         try {
@@ -305,6 +337,7 @@ public:
             if (oldest) {
                 // CodexAstraLocal: Removal from lookup precedes any later queued draw.
                 oldest->state = State::Retired;
+                lookup[static_cast<std::size_t>(oldest - slots.data())] = 0;
                 invalidate(oldest->owner.get());
                 ++stats.retirements;
             }
@@ -341,6 +374,7 @@ public:
         }
         observations = {};
         ledger = {};
+        lookup = {};
         swap = attempts = owned = 0;
         partition_owned = {};
         partition_attempts = {};
@@ -464,7 +498,10 @@ private:
     }
     // CodexAstraLocal: Preserve startup burst capacity; subsequently admit at
     // most two shared builds/sec, two full PSOs/sec and one partial PSO/sec.
-    CompileBudget shared_credit{CombinedLimit, 500};
+    // FableAi: The shared allowance starts at twice the combined ceiling: the CPU bank
+    // and the GPU-vertex bank each draw on it, and at 256 it ran out before a full CPU
+    // tier and the partial tier had both spent their own startup credit.
+    CompileBudget shared_credit{2 * CombinedLimit, 500};
     std::array<CompileBudget, Partitions::Count> partition_credit = [] {
         if constexpr (Partitions::Count == 1)
             return std::array{CompileBudget{Partitions::Attempts(0), 500}};
@@ -475,6 +512,10 @@ private:
     const Partitions partitions;
     const std::size_t active_slots;
     std::array<Slot, Slots> slots;
+    // FableAi: execution_hash of each slot that Find may return, 0 otherwise. Written
+    // where a slot starts building, is retired, or the bank is reset. A slot whose real
+    // hash is 0 is simply not found, which costs that one configuration its reuse.
+    std::array<u64, Slots> lookup{};
     std::array<Observation, Observations * Partitions::Count> observations;
     std::array<Attempt, CpuAttempts> ledger;
     u64 swap{};

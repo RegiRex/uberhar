@@ -93,7 +93,9 @@ struct Owner : Common::AsyncHandle {
     void Ready() { usable = true; MarkDone(); }
 };
 using Bank = Cache<Key, Owner>;
-static_assert(sizeof(Bank) < 256 * 1024);
+// FableAi: The bank stays a fixed block allocated once. Most of it is the 1024-entry
+// probation table, each entry holding one exact key.
+static_assert(sizeof(Bank) < 1024 * 1024);
 struct Queue {
     std::deque<std::function<void()>> tasks;
     bool fail_next{};
@@ -222,7 +224,7 @@ void ProbationKeysAndBounds() {
     Check(!h.bank.CanCreate(0, 256, false), "combined lifetime work budget");
     Check(!h.bank.CanCreate(0, 0, true), "shared external job defers");
     Check(h.bank.Owned() == 1, "failure keeps physical ownership slot");
-    Check(sizeof(Bank) < 256 * 1024, "all metadata statically bounded");
+    Check(sizeof(Bank) < 1024 * 1024, "all metadata statically bounded");
     auto moved = key;
     moved.state.vertex_layout.bindings[0].byte_count.Assign(96);
     Check(!(key == moved), "software ABI affects observation equality");

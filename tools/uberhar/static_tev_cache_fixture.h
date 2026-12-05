@@ -411,6 +411,7 @@ public:
   u64 ready_cpu_requests{}, ready_cpu_selected{}, ready_cpu_dependencies{},
       ready_cpu_deferred{}, ready_cpu_capped{}, ready_cpu_mismatches{},
       ready_cpu_failed_hits{}, ready_cpu_admission_failures{};
+  std::array<u64, 4> ready_cpu_refusals{};
   std::array<u64, 2> ready_cpu_selected_lighting{}, ready_cpu_bank_lighting{};
   u64 ready_vertex_requests{}, ready_vertex_selected{},
       ready_vertex_dependency_misses{}, ready_vertex_deferred{},

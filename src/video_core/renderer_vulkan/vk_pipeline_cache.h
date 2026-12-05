@@ -215,8 +215,7 @@ private:
     // AstraEH: Only the serial TEV worker reads/writes generic modules; reports use atomics.
     // AstraEH: Compiler workers receive the exact options/path captured with their profile.
     std::vector<u32> LoadOrCompileTevModule(std::string_view source, bool disable_optimizer,
-                                            bool persistent, u64 title,
-                                            const std::string& directory);
+                                            bool persistent, const std::string& directory);
     std::atomic<u64> generic_module_hits{}, generic_module_misses{}, generic_module_rejected{},
         generic_module_write_failures{};
     friend ShaderDiskCache;
@@ -229,6 +228,12 @@ private:
     void SaveDriverPipelineDiskCache();
     // CodexAstraLocal: A driver switch retains independent UUID-compatible blobs.
     std::string DriverCachePath(u64 title) const;
+    // FableAi: Generic modules and the driver's compiled generic pipelines are kept once
+    // for all games under this name instead of a title ID (see the .cpp for why).
+    static constexpr std::string_view SharedCacheName = "shared";
+    std::string GenericDriverCachePath() const;
+    void LoadGenericDriverCache();
+    void WriteDriverCache(vk::PipelineCache cache, const std::string& path);
     bool OptionalShaderReferenced(const Shader* shader) const;
     bool OptionalGpuAdmissionAvailable();
     void RetireReadyGpuAfterWorkerDrain();
@@ -279,6 +284,10 @@ private:
 
     Pica::Shader::Profile profile{};
     vk::UniquePipelineCache driver_pipeline_cache;
+    // FableAi: The cache generic pipelines are built into; set by a compile worker when
+    // it builds one, read and cleared by the owner when it saves.
+    vk::UniquePipelineCache generic_driver_cache;
+    std::atomic_bool generic_driver_cache_dirty{};
     vk::UniquePipelineLayout pipeline_layout;
     std::size_t num_worker_threads;
     Common::ThreadWorker pipeline_workers;
@@ -327,6 +336,8 @@ private:
     u64 ready_cpu_requests{}, ready_cpu_selected{}, ready_cpu_dependencies{},
         ready_cpu_deferred{}, ready_cpu_capped{}, ready_cpu_mismatches{},
         ready_cpu_failed_hits{}, ready_cpu_admission_failures{};
+    // FableAi: ready_cpu_capped split by the bank's Refusal reason (index = enum value).
+    std::array<u64, 4> ready_cpu_refusals{};
     // CodexAstraLocal: Distinguish useful lit/unlit selections when an early title
     // population fills the fixed bank; these counters are not fragment GPU time.
     std::array<u64, 2> ready_cpu_selected_lighting{};

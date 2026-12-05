@@ -280,7 +280,8 @@ def main() -> None:
              '!ready_vertex_worker || !ReadyVertexShaders()','Native CPU compiler does not admit GPU vertices'),
             ('partial-key-alias','!(entry.key.plan == plan) ||','false ||','exact partial key rejects same-hash aliases'),
             ('shared-attempt-cap','if (full.ready) {',
-             'if (ready_cpu_bank->Attempts(0) < 64 && full.ready) {','full ready hit survives 64 full attempts')]:
+             'if (ready_cpu_bank->Attempts(0) < 248 && full.ready) {',
+             'full ready hit survives the whole full allowance')]:
             cases.append((name,replace_once(body,old,new),expected))
         for name,old,new,expected in [
             ('total-only-pressure','PartitionPressure();','false;','full partition pressure permits ninth full replacement'),

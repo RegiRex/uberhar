@@ -141,8 +141,11 @@ void SelectableCapacity() {
                 p.ready_cpu_bank->Capacity() == full + 8 &&
                 p.ready_cpu_bank->AllSlots().size() == full + 8,
                 "frozen capacity matches active lookup span");
-        Require(p.ready_cpu_bank->TierCredits(0) == 64 && p.ready_cpu_bank->TierCredits(1) == 16 &&
-                p.ready_cpu_bank->WorkCredits() == 256, "residency expansion changed compile credits");
+        // FableAi: The full tier starts with one work credit per slot of the largest bank.
+        Require(p.ready_cpu_bank->TierCredits(0) == CpuFragmentPartitions::FullOwners &&
+                p.ready_cpu_bank->TierCredits(1) == 16 &&
+                p.ready_cpu_bank->WorkCredits() == 2 * ReadyCpuBank::CombinedLimit,
+                "residency expansion changed compile credits");
         for (unsigned i = 0; i < full; ++i) Require(Spend(p, false, i), "fill selected full capacity");
         for (unsigned i = 0; i < 8; ++i) Require(Spend(p, true, 100 + i), "fill unchanged partial capacity");
         Require(p.ready_cpu_bank->Owned(0) == full && p.ready_cpu_bank->Owned(1) == 8 &&
@@ -154,7 +157,7 @@ void SelectableCapacity() {
         p.ready_cpu_bank->ResetAfterDrain();
         Require(p.ready_cpu_bank->Owned() == 0 && p.ready_cpu_bank->Capacity(0) == full &&
                 p.ready_cpu_bank->AllSlots().size() == full + 8 &&
-                p.ready_cpu_bank->TierCredits(0) == 64,
+                p.ready_cpu_bank->TierCredits(0) == CpuFragmentPartitions::FullOwners,
                 "reset changed frozen capacity or lost initial credit");
     }
 }
@@ -162,15 +165,17 @@ void RenewableBudgetsKeepHits() {
     PipelineCache p;
     auto* full=Warm(p,false);
     auto* partial=Warm(p,true);
-    for(unsigned i=0;i<63;++i) Require(Spend(p,false,1000+i), "full startup allowance preserved");
-    Require(p.ready_cpu_bank->Attempts(0)==64 && p.ready_cpu_bank->Attempts(1)==1,
+    // FableAi: The full tier's startup allowance is one credit per slot of the largest bank.
+    constexpr unsigned FullCredits=CpuFragmentPartitions::FullOwners;
+    for(unsigned i=0;i<FullCredits-1;++i) Require(Spend(p,false,1000+i), "full startup allowance preserved");
+    Require(p.ready_cpu_bank->Attempts(0)==FullCredits && p.ready_cpu_bank->Attempts(1)==1,
             "partial cannot consume full attempts");
     p.allow_full_cpu_fragments=true;
     auto token=DrawCpu(p,Info(),Config());
     Require(bool(token) && p.ready_cpu_bank->AllSlots()[token.slot].owner.get()==full,
-            "full ready hit survives 64 full attempts");
+            "full ready hit survives the whole full allowance");
     for(unsigned i=0;i<15;++i) Require(Spend(p,true,2000+i), "partial startup allowance independent");
-    Require(p.ready_cpu_bank->Attempts()==80 && p.ready_cpu_bank->Attempts(1)==16,
+    Require(p.ready_cpu_bank->Attempts()==FullCredits+16 && p.ready_cpu_bank->Attempts(1)==16,
             "separate startup work credits close");
     p.allow_full_cpu_fragments=false;
     token=DrawCpu(p,Info(),Config());

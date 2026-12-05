@@ -33,30 +33,36 @@ struct CpuFragmentObservation {
 struct CpuFragmentPartitions {
     // CodexAstraLocal: Storage never moves after a compiler captures a Slot*.
     // Only the construction-frozen active prefix is scanned or admitted.
-    // FableAi: Storage for the largest bank (see the constructor). The active prefix
-    // is still chosen once at construction, so a small bank behaves as before.
-    static constexpr std::size_t Slots = 128 + StaticTevPolicy::MaxPsoOwners,
+    // FableAi: Storage for the largest bank (see Large). The active prefix is still
+    // chosen once at construction, so a small bank behaves as before. FullOwners plus
+    // the partial tier equals the cache's combined ceiling of 256 pipelines.
+    static constexpr std::size_t FullOwners = 248;
+    static constexpr std::size_t Slots = FullOwners + StaticTevPolicy::MaxPsoOwners,
                                  CpuAttempts = 64 + StaticTevPolicy::MaxPsoAttempts, Count = 2;
     explicit constexpr CpuFragmentPartitions(bool expanded = false) : full_owners{expanded ? 16U : 8U} {}
-    // FableAi: The bank the renderer uses: 128 full specialized pipelines, instead of
-    // 8 or 16. Measured on the Thor in Fire Emblem at 4x (Combo, cold): the 16-slot bank
-    // was full all session, turned away 56,890 draws to the generic shader and destroyed
-    // 89 pipelines to make room. A 64-slot bank still filled (70 of 72 with the partial
-    // tier) and turned away 55,940 draws in the first mission, so the "expanded" setting
-    // no longer selects a smaller size: both values give 128. A specialized pipeline
-    // cost about 7 ms to build there, so room, not build time, is the constraint.
-    // The small sizes stay available through the constructor above for the host checks.
+    // FableAi: The bank the renderer uses holds as many full specialized pipelines as
+    // the combined ceiling allows (248), instead of 8 or 16. Measured on the Thor in
+    // Fire Emblem at 4x (Combo, cold): a 16-slot bank, then 64, then 128 each filled
+    // during the first mission, and about 56,000 draws went to the generic shader each
+    // time, most of them in the combat scene where the GPU was 98-99% busy. A
+    // specialized pipeline cost about 7 ms to build there, so room, not build time, is
+    // the constraint; a game that needs fewer simply leaves slots empty. The "expanded"
+    // setting no longer selects a size. The small sizes stay available through the
+    // constructor above for the host checks.
     static constexpr CpuFragmentPartitions Large(bool expanded) {
         CpuFragmentPartitions partitions{expanded};
-        partitions.full_owners = 128U;
+        partitions.full_owners = FullOwners;
         return partitions;
     }
     static std::size_t Index(const CpuFragmentObservation& key) { return key.static_plan ? 1 : 0; }
     constexpr std::size_t Owners(std::size_t partition) const {
         return partition ? StaticTevPolicy::MaxPsoOwners : full_owners;
     }
+    // FableAi: The full tier's starting work credit matches its capacity. It was 64,
+    // after which new pipelines were admitted at two a second: Fire Emblem's bank took
+    // 55 seconds to reach 134 entries on the Thor for that reason alone.
     static constexpr std::size_t Attempts(std::size_t partition) {
-        return partition ? StaticTevPolicy::MaxPsoAttempts : 64;
+        return partition ? StaticTevPolicy::MaxPsoAttempts : FullOwners;
     }
 private:
     std::size_t full_owners; // FableAi: Set once, before the bank is constructed.

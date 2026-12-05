@@ -369,6 +369,12 @@ void PipelineCache::LoadDriverPipelineDiskCache(
         inventory_path(GetTransferableDir()), fmt::format("{:016X}", program_id),
         Settings::values.use_disk_shader_cache.GetValue(),
         Settings::values.uberhar_test_mode.GetValue() == Settings::UberharTestMode::Custom);
+    // FableAi: Generic modules are stored once for all games, so count those files as
+    // this title's generic cache: a game that has never run can still start warm.
+    if (Settings::values.use_disk_shader_cache.GetValue())
+        cache_start.generic.Add(UberharCacheDiagnostics::InspectGeneric(
+            inventory_path(cache_dir), SharedCacheName));
+    LoadGenericDriverCache();
     driver_cache_load = "not_attempted";
     // AstraEH: Existing module totals are renderer-lifetime; reuse classification
     // uses a per-title-load baseline after the preceding compiler work is drained.
@@ -491,20 +497,76 @@ std::string PipelineCache::DriverCachePath(u64 title) const {
                        instance.GetVendorID(), instance.GetDeviceID(), identity);
 }
 
+// FableAi: The file that holds the driver's compiled form of the generic pipelines, for
+// every game on this driver. Named like a title's driver cache with the shared name in
+// place of the title ID, so the same driver-identity rule applies.
+std::string PipelineCache::GenericDriverCachePath() const {
+    const auto uuid = instance.GetPipelineCacheUUID();
+    return fmt::format("{}{}-{:X}{:X}-{:016X}.bin", GetPipelineCacheDir(), SharedCacheName,
+                       instance.GetVendorID(), instance.GetDeviceID(),
+                       Common::ComputeHash64(uuid.data(), uuid.size()));
+}
+
+// FableAi: Creates the Vulkan cache object that generic pipelines are built into, from
+// the shared file when it exists and passes the same validity check as a title's cache.
+// Called on the loading thread at the first title load, before any generic pipeline is
+// requested; later title switches keep the object, since its contents are not per game.
+// The driver built the first pipeline of each generic family in 90-215 ms on the Thor,
+// waited on in the middle of play; with that work in this cache a later game links it
+// in well under a millisecond, as a second run of the same game already did.
+void PipelineCache::LoadGenericDriverCache() {
+    if (generic_driver_cache) return;
+    std::vector<u8> data;
+    if (Settings::values.use_disk_shader_cache && EnsureDirectories()) {
+        FileUtil::IOFile file{GenericDriverCachePath(), "rb"};
+        const u64 size = file.IsOpen() ? file.GetSize() : 0;
+        if (size != 0 && size <= 64ULL * 1024 * 1024) {
+            data.resize(size);
+            if (file.ReadBytes(data.data(), size) != size || !IsCacheValid(data)) data.clear();
+        }
+    }
+    const vk::Device device = instance.GetDevice();
+    vk::PipelineCacheCreateInfo info{};
+    info.initialDataSize = data.size();
+    info.pInitialData = data.empty() ? nullptr : data.data();
+    try {
+        generic_driver_cache = device.createPipelineCacheUnique(info);
+    } catch (const vk::SystemError&) {
+        // The driver refused the stored data: start empty rather than go without.
+        try {
+            generic_driver_cache = device.createPipelineCacheUnique(vk::PipelineCacheCreateInfo{});
+        } catch (const vk::SystemError& err) {
+            LOG_ERROR(Render_Vulkan, "Failed to create the generic pipeline cache: {}", err.what());
+        }
+        data.clear();
+    }
+    LOG_INFO(Render_Vulkan, "Uberhar shared generic cache: driver_bytes={} scope=all_titles",
+             data.size());
+}
+
 void PipelineCache::SaveDriverPipelineDiskCache() {
     if (!Settings::values.use_disk_shader_cache || !driver_pipeline_cache) return;
+    // FableAi: The shared generic cache is written only after a generic pipeline was
+    // built since the last save; a session that built none leaves the file untouched.
+    if (generic_driver_cache && generic_driver_cache_dirty.exchange(false))
+        WriteDriverCache(*generic_driver_cache, GenericDriverCachePath());
+    WriteDriverCache(*driver_pipeline_cache, DriverCachePath(GetProgramID()));
+}
+
+// FableAi: Writes one Vulkan pipeline cache to a file. Called on the thread that owns
+// the renderer, at a title switch and at shutdown, after its compile workers are idle.
+void PipelineCache::WriteDriverCache(vk::PipelineCache cache, const std::string& path) {
     // CodexAstraLocal: Driver binaries share the bounded reader's 64 MiB limit.
     // Write beside the destination and atomically replace only complete data;
     // a failed extraction or shutdown write retains the previous warm cache.
-    const auto path = DriverCachePath(GetProgramID());
     const auto temporary = path + ".tmp";
     try {
         const auto device = instance.GetDevice();
         std::size_t bytes{};
-        if (device.getPipelineCacheData(*driver_pipeline_cache, &bytes, nullptr) != vk::Result::eSuccess ||
+        if (device.getPipelineCacheData(cache, &bytes, nullptr) != vk::Result::eSuccess ||
             !bytes || bytes > 64ULL * 1024 * 1024) return;
         std::vector<u8> data(bytes);
-        if (device.getPipelineCacheData(*driver_pipeline_cache, &bytes, data.data()) != vk::Result::eSuccess ||
+        if (device.getPipelineCacheData(cache, &bytes, data.data()) != vk::Result::eSuccess ||
             bytes > data.size()) return;
         data.resize(bytes);
         FileUtil::IOFile file{temporary, "wb"};
@@ -1222,6 +1284,7 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
             if (!ready_cpu_bank->AcceptingDemand(ready_optional_attempts, candidate.partial ? 1 : 0)) {
                 ++ready_cpu_bank->stats.exhausted;
                 ++ready_cpu_capped;
+                ++ready_cpu_refusals[static_cast<std::size_t>(ReadyCpuBank::Refusal::Budget)];
                 return;
             }
             try {
@@ -1236,6 +1299,14 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
                     retiring_ready_gpu_active || curr_disk_cache->OptionalFragmentPending();
                 const bool capacity = ready_cpu_bank->CanCreate(ready_vertex_pipelines.size() + retiring_ready_gpu_active,
                     ready_optional_attempts, pending, observation);
+                // FableAi: Record which rule refused, so the log separates a full bank
+                // from an empty work budget and from a build already in flight.
+                const auto count_refusal = [&] {
+                    ++ready_cpu_capped;
+                    ++ready_cpu_refusals[static_cast<std::size_t>(ready_cpu_bank->WhyNot(
+                        ready_vertex_pipelines.size() + retiring_ready_gpu_active, pending,
+                        observation))];
+                };
                 if (!candidate.fragment) {
                     ++ready_cpu_dependencies;
                     if (qualified && capacity) {
@@ -1245,12 +1316,12 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
                         else
                             curr_disk_cache->UseReadyFragmentShader(*virtual_fs_config, tev_user, true);
                     }
-                    if (!capacity) ++ready_cpu_capped;
+                    if (!capacity) count_refusal();
                     return;
                 }
                 if (!qualified || !capacity) {
                     if (pending || !qualified) ++ready_cpu_deferred;
-                    else ++ready_cpu_capped;
+                    else count_refusal();
                     return;
                 }
                 auto* slot = ready_cpu_bank->Reserve(observed_hash, observation,
@@ -1773,7 +1844,8 @@ GraphicsPipeline* PipelineCache::GetTevFallback(const PipelineInfo& info, bool c
     const u64 hash = fallback_info.state.ExecutionHash(instance.IsExtendedDynamicStateSupported(),
                                                        HostShaderIds(shaders));
     auto pipeline = std::make_unique<GraphicsPipeline>(
-        instance, renderpass_cache, fallback_info, *driver_pipeline_cache, *pipeline_layout,
+        instance, renderpass_cache, fallback_info,
+        generic_driver_cache ? *generic_driver_cache : *driver_pipeline_cache, *pipeline_layout,
         shaders, tev_worker.get(),
         PipelineBuildOptions{&pipeline_completion, &fallback_build_stats, true});
     auto* pipeline_ptr = pipeline.get();
@@ -1811,7 +1883,7 @@ GraphicsPipeline* PipelineCache::GetTevFallback(const PipelineInfo& info, bool c
                 GLSL::FragmentModule module{config, user, job_profile, true};
                 const auto source = module.Generate();
                 const auto code =
-                    LoadOrCompileTevModule(source, disable_optimizer, persistent, title, directory);
+                    LoadOrCompileTevModule(source, disable_optimizer, persistent, directory);
                 if (code.empty()) {
                     throw std::runtime_error("fallback GLSL compilation produced no SPIR-V");
                 }
@@ -1827,6 +1899,7 @@ GraphicsPipeline* PipelineCache::GetTevFallback(const PipelineInfo& info, bool c
             if (!pipeline_ptr->Build()) {
                 throw std::runtime_error("fallback graphics pipeline creation failed");
             }
+            generic_driver_cache_dirty.store(true, std::memory_order_relaxed);
             const auto pipeline_done = std::chrono::steady_clock::now();
             const u64 shader_ns =
                 std::chrono::duration_cast<std::chrono::nanoseconds>(shader_done - start).count();
@@ -1898,7 +1971,7 @@ GraphicsPipeline* PipelineCache::GetTevFallback(const PipelineInfo& info, bool c
 // both. Optional I/O runs on the serial TEV worker; failure retains normal compilation.
 std::vector<u32> PipelineCache::LoadOrCompileTevModule(std::string_view source,
                                                        bool disable_optimizer, bool persistent,
-                                                       u64 title, const std::string& directory) {
+                                                       const std::string& directory) {
     using namespace UberharSpirvCache;
     const std::string_view version{Common::g_shader_cache_version};
     // AstraEH: Also separate builds so a compiler-library/submodule update cannot reuse old output.
@@ -1907,7 +1980,11 @@ std::vector<u32> PipelineCache::LoadOrCompileTevModule(std::string_view source,
                   Common::HashCombine(Common::ComputeHash64(version.data(), version.size()),
                                       Common::ComputeHash64(revision.data(), revision.size()),
                                       disable_optimizer)};
-    const auto path = fmt::format("{}{:016X}-uber-{:016X}.spv", directory, title,
+    // FableAi: Stored under one name for every game. A generic module depends only on
+    // its family's source and the compiler, and the same families recur across games
+    // (two of Fire Emblem's four are also Sonic's), so the module one game compiled
+    // serves the next. Compiling one cost 66-190 ms on the Thor, in the middle of play.
+    const auto path = fmt::format("{}{}-uber-{:016X}.spv", directory, SharedCacheName,
                                   Common::HashCombine(key.source, key.compiler));
     if (persistent && FileUtil::Exists(path)) {
         FileUtil::IOFile file(path, "rb");
@@ -2204,9 +2281,9 @@ void PipelineCache::ReportUberharStats(const char* kind) {
                 "owned={} max_owned={} cpu_attempts={} combined_attempts={} "
                 "observations={} probation={} collisions={} retirements={} destroyed={} failed_keys={} "
                 "queue_failures={} exhausted={} stale_tokens={} disabled={} "
-                "max_cpu={} initial_cpu_credit=80 initial_shared_credit=256 "
+                "max_cpu={} initial_cpu_credit=264 initial_shared_credit=512 "
                 "full_owned={} partial_owned={} full_attempts={} partial_attempts={} "
-                "max_full={} max_partial={} initial_full_credit=64 initial_partial_credit=16 renewable=true "
+                "max_full={} max_partial={} initial_full_credit=248 initial_partial_credit=16 renewable=true "
                 "partial_generator=static_tev_runtime_lighting",
                 kind, ready_cpu_bank->Swap(), ownership[0], ownership[1], ownership[2],
                 ownership[3], ownership[4], ownership[5], ownership[6], ReadyCpuOwned(),
@@ -2243,12 +2320,17 @@ void PipelineCache::ReportUberharStats(const char* kind) {
         // counts are draw/admission coverage, never GPU cost or a byte budget.
         LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
             "Uberhar ready CPU fragments {}: schema=1 requests={} selected={} dependencies={} "
-            "deferred={} capped={} mismatches={} failed_hits={} admission_failures={} "
+            "deferred={} capped={} capped_budget={} capped_full={} capped_busy={} "
+            "mismatches={} failed_hits={} admission_failures={} "
             "pipelines={} max_cpu_pipelines={} combined_pipelines={} max_combined_pipelines=256 "
             "selected_unlit={} selected_lit={} bank_unlit={} bank_lit={} "
             "static_tev_selected={} full_specialized_selected={} weighting=draws",
             kind, ready_cpu_requests, ready_cpu_selected, ready_cpu_dependencies,
-            ready_cpu_deferred, ready_cpu_capped, ready_cpu_mismatches, ready_cpu_failed_hits,
+            ready_cpu_deferred, ready_cpu_capped,
+            ready_cpu_refusals[static_cast<std::size_t>(ReadyCpuBank::Refusal::Budget)],
+            ready_cpu_refusals[static_cast<std::size_t>(ReadyCpuBank::Refusal::Full)],
+            ready_cpu_refusals[static_cast<std::size_t>(ReadyCpuBank::Refusal::Busy)],
+            ready_cpu_mismatches, ready_cpu_failed_hits,
             ready_cpu_admission_failures, ReadyCpuOwned(),
             ready_cpu_bank ? ready_cpu_bank->Capacity() : 0,
             ReadyCpuOwned() + ready_vertex_pipelines.size(),
