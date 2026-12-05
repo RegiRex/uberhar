@@ -363,6 +363,11 @@ std::shared_ptr<Memory::PageTable> ARM_Dynarmic::GetPageTable() const {
 }
 
 void ARM_Dynarmic::SetPageTable(const std::shared_ptr<Memory::PageTable>& page_table) {
+    // FableAi: The JIT in use already belongs to this page table. Saving its registers
+    // and loading them back would change nothing, and this runs on every time slice.
+    if (jit && current_page_table == page_table) {
+        return;
+    }
     current_page_table = page_table;
     ThreadContext ctx{};
     if (jit) {

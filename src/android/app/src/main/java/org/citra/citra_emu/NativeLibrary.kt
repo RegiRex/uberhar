@@ -228,7 +228,7 @@ object NativeLibrary {
     /**
      * Returns the performance stats for the current game
      */
-    external fun getPerfStats(): DoubleArray
+    external fun getPerfStats(breakdown: Boolean): DoubleArray
 
     // CodexAstraLocal: Opt-in scene trials use non-destructive native evidence,
     // fixed guest-frame windows and launch-owned effective configuration.

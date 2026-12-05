@@ -78,6 +78,11 @@ public:
         PerfArticEvents artic_events{};
     };
 
+    // FableAi: Frontend thread. Turns the SVC/IPC/GPU time breakdown on or off; it is
+    // off until a frontend that displays it asks.
+    void SetBreakdown(bool enabled) {
+        breakdown.store(enabled, std::memory_order_relaxed);
+    }
     void BeginSVCProcessing();
     void EndSVCProcessing();
     void BeginIPCProcessing();
@@ -192,6 +197,12 @@ private:
     /// Visible duration for the frame prior to previous_frame_length
     Clock::duration previous_previous_frame_length = Clock::duration::zero();
 
+    // FableAi: Whether the SVC/IPC/GPU spans are timed. Written by the frontend thread,
+    // read by the emulation thread at the start of each span.
+    std::atomic_bool breakdown{false};
+    Clock::time_point BreakdownStart() const {
+        return breakdown.load(std::memory_order_relaxed) ? Clock::now() : Clock::time_point{};
+    }
     Clock::time_point start_svc_time = reset_point;
     Clock::duration accumulated_svc_time = Clock::duration::zero();
 

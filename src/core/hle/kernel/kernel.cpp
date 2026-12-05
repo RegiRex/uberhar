@@ -96,15 +96,27 @@ void KernelSystem::SetCPUs(std::vector<std::shared_ptr<Core::ARM_Interface>> cpu
     }
 }
 
+// FableAi: Emulation thread, once per core per time slice. Makes `cpu` the running core
+// and restores the process that core last ran. In a game every core runs the same
+// process, so each step below assigns only when its value differs: copying the process
+// and page-table owners on every slice was most of the emulation thread's atomic
+// reference counting in Sonic & All-Stars Racing Transformed.
 void KernelSystem::SetRunningCPU(Core::ARM_Interface* cpu) {
-    if (current_process) {
+    if (current_process && stored_processes[current_cpu->GetID()] != current_process) {
         stored_processes[current_cpu->GetID()] = current_process;
     }
     current_cpu = cpu;
     timing.SetCurrentTimer(cpu->GetID());
-    if (stored_processes[current_cpu->GetID()]) {
-        SetCurrentProcess(stored_processes[current_cpu->GetID()]);
+    const auto& next = stored_processes[cpu->GetID()];
+    if (!next) {
+        return;
     }
+    if (current_process != next) {
+        current_process = next;
+    }
+    const auto& page_table = next->vm_manager.page_table;
+    memory.SetCurrentPageTable(page_table);
+    cpu->SetPageTable(page_table);
 }
 
 ThreadManager& KernelSystem::GetThreadManager(u32 core_id) {

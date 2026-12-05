@@ -240,28 +240,36 @@ PerfStats::~PerfStats() {
     file.WriteString(stream.str());
 }
 
+// FableAi: The six functions below run on the emulation thread around every system
+// call, IPC request and GPU command list. They read the clock only while the overlay's
+// frame-time breakdown, their one consumer, is shown; a game makes tens of thousands of
+// system calls a second. A span that began untimed has the empty start time and its
+// end adds nothing, so switching the breakdown on mid-span records no false interval.
 void PerfStats::BeginSVCProcessing() {
-    start_svc_time = Clock::now();
+    start_svc_time = BreakdownStart();
 }
 
 void PerfStats::EndSVCProcessing() {
-    accumulated_svc_time += (Clock::now() - start_svc_time);
+    if (start_svc_time != Clock::time_point{})
+        accumulated_svc_time += (Clock::now() - start_svc_time);
 }
 
 void PerfStats::BeginIPCProcessing() {
-    start_ipc_time = Clock::now();
+    start_ipc_time = BreakdownStart();
 }
 
 void PerfStats::EndIPCProcessing() {
-    accumulated_ipc_time += (Clock::now() - start_ipc_time);
+    if (start_ipc_time != Clock::time_point{})
+        accumulated_ipc_time += (Clock::now() - start_ipc_time);
 }
 
 void PerfStats::BeginGPUProcessing() {
-    start_gpu_time = Clock::now();
+    start_gpu_time = BreakdownStart();
 }
 
 void PerfStats::EndGPUProcessing() {
-    accumulated_gpu_time += (Clock::now() - start_gpu_time);
+    if (start_gpu_time != Clock::time_point{})
+        accumulated_gpu_time += (Clock::now() - start_gpu_time);
 }
 
 void PerfStats::StartSwap() {

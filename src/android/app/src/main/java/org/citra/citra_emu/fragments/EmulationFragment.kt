@@ -1610,7 +1610,9 @@ class EmulationFragment :
                 override fun run() {
                     if (!isCurrent()) return
                     val sb = StringBuilder()
-                    val perfStats = NativeLibrary.getPerfStats()
+                    val perfStats = NativeLibrary.getPerfStats(
+                        BooleanSetting.PERF_OVERLAY_SHOW_FRAMETIME.boolean
+                    )
                     if (!isCurrent()) return
                     val dividerString = "\u00A0\u2502 "
                     if (perfStats[fps] > 0) {

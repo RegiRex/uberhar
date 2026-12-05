@@ -1243,12 +1243,16 @@ void Java_org_citra_citra_1emu_NativeLibrary_reloadSettings([[maybe_unused]] JNI
     system.ApplySettings();
 }
 
+// FableAi: Overlay thread, once per overlay refresh. `breakdown` says whether the overlay
+// shows the frame-time breakdown; the SVC/IPC/GPU spans are timed only while it does.
 jdoubleArray Java_org_citra_citra_1emu_NativeLibrary_getPerfStats(JNIEnv* env,
-                                                                  [[maybe_unused]] jobject obj) {
+                                                                  [[maybe_unused]] jobject obj,
+                                                                  jboolean breakdown) {
     auto& core = Core::System::GetInstance();
     jdoubleArray j_stats = env->NewDoubleArray(9);
 
     if (core.IsPoweredOn()) {
+        core.perf_stats->SetBreakdown(breakdown == JNI_TRUE);
         auto results = core.GetAndResetPerfStats();
 
         // Converting the structure into an array makes it easier to pass it to the frontend

@@ -410,8 +410,12 @@ void MemorySystem::serialize(Archive& ar, const unsigned int file_version) {
 
 SERIALIZE_IMPL(MemorySystem)
 
-void MemorySystem::SetCurrentPageTable(std::shared_ptr<PageTable> page_table) {
-    impl->current_page_table = page_table;
+// FableAi: Takes a reference and leaves an unchanged table alone, so the per-slice call
+// from KernelSystem::SetRunningCPU touches no reference count.
+void MemorySystem::SetCurrentPageTable(const std::shared_ptr<PageTable>& page_table) {
+    if (impl->current_page_table != page_table) {
+        impl->current_page_table = page_table;
+    }
 }
 
 std::shared_ptr<PageTable> MemorySystem::GetCurrentPageTable() const {
