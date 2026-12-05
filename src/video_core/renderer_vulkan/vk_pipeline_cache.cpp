@@ -1294,9 +1294,13 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
                     candidate.partial ? std::optional{plan} : std::nullopt};
                 const u64 observed_hash = observation.Hash();
                 const bool qualified = ready_cpu_bank->Observe(observed_hash, observation);
+                // FableAi: Only GPU-vertex work on the shared worker defers a CPU bank
+                // build. The bank's own builds are counted by the bank, and a fragment
+                // module still compiling is never a dependency of a build admitted
+                // here, because probe() requires this draw's module to be done.
                 const bool pending =
                     (warming_ready_vertex && !warming_ready_vertex->IsDone()) ||
-                    retiring_ready_gpu_active || curr_disk_cache->OptionalFragmentPending();
+                    retiring_ready_gpu_active;
                 const bool capacity = ready_cpu_bank->CanCreate(ready_vertex_pipelines.size() + retiring_ready_gpu_active,
                     ready_optional_attempts, pending, observation);
                 // FableAi: Record which rule refused, so the log separates a full bank
@@ -1342,7 +1346,6 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
                     ++ready_cpu_admission_failures;
                     return;
                 }
-                warming_ready_vertex = pipeline.get();
                 if (!ready_cpu_bank->Start(*slot, std::move(pipeline), candidate.key,
                         *ready_vertex_worker, [](GraphicsPipeline& owner) { return owner.Build(); }))
                     ++ready_cpu_admission_failures;
@@ -1392,7 +1395,6 @@ void PipelineCache::RetireReadyCpuAfterWorkerDrain() {
         ready_vertex_pipelines.size() + retiring_ready_gpu_active, ready_optional_attempts, pending, *ready_vertex_worker,
         [this](GraphicsPipeline* owner) {
             if (bound_pipeline == owner) bound_pipeline = nullptr;
-            if (warming_ready_vertex == owner) warming_ready_vertex = nullptr;
         });
 }
 

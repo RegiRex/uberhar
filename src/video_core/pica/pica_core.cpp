@@ -783,12 +783,13 @@ void PicaCore::ReportVirtualVertices(const char* kind, std::chrono::steady_clock
              "Uberhar virtual vertices {}: batches={} input_vertices={} stage_wall_ms={:.3f} "
              "stage_max_wall_ms={:.3f} engine={} shader_invocations={} cache_hits={} "
              "window_wall_ms={:.3f} window_stage_ms={:.3f} window_inputs={} window_invocations={} "
-             "scope=synchronous_cpu_vertex_path deferred_report=separate",
+             "scope=synchronous_cpu_vertex_path deferred_report=separate timed_batches={} "
+             "stage_times=timed_batches_only",
              kind, virtual_vertex_batches, virtual_vertex_inputs, virtual_vertex_ns / 1e6,
              virtual_vertex_max_ns / 1e6, shader_engine->EngineName(), virtual_vertex_invocations,
              virtual_vertex_hits, window_ms, (virtual_vertex_ns - virtual_last_ns) / 1e6,
              virtual_vertex_inputs - virtual_last_inputs,
-             virtual_vertex_invocations - virtual_last_invocations);
+             virtual_vertex_invocations - virtual_last_invocations, virtual_timed_batches);
     // AstraEH: Same five-second cadence/shutdown as the existing vertex summary.
     // CodexAstraUlt Log Line: Replace AstraEH's blocking progress enqueue; totals stay reliable.
     LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
@@ -2104,8 +2105,13 @@ void PicaCore::DrawArrays(bool is_indexed) {
     // AstraEH: Custom mode pays no clock-read cost for the virtual-PICA experiment.
     const bool virtual_test =
         Settings::values.uberhar_test_mode.GetValue() != Settings::UberharTestMode::Custom;
+    // FableAi: Time one draw in 16. Reading the clock at the start and end of every draw
+    // was about 3% of the emulation thread in Sonic & All-Stars Racing Transformed. An
+    // untimed draw carries the empty time point, as Custom mode's draws always do, and
+    // everything below that measures or polls with it skips that draw.
+    const bool timed = virtual_test && (virtual_clock_draws++ & 15) == 0;
     const auto virtual_start =
-        virtual_test ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+        timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
     // AstraEH: Only an admitted no-GS batch enables the sparse post-vertex draw measurement.
     native_batch_sampled = false;
 
@@ -2139,6 +2145,10 @@ void PicaCore::DrawArrays(bool is_indexed) {
     }
 
     if (virtual_test) {
+        ++virtual_vertex_batches;
+        virtual_vertex_inputs += regs.internal.pipeline.num_vertices;
+    }
+    if (timed) {
         const auto now = std::chrono::steady_clock::now();
         const u64 elapsed =
             std::chrono::duration_cast<std::chrono::nanoseconds>(now - virtual_start).count();
@@ -2151,8 +2161,7 @@ void PicaCore::DrawArrays(bool is_indexed) {
         }
         if (virtual_window_start == std::chrono::steady_clock::time_point{})
             virtual_window_start = virtual_start;
-        ++virtual_vertex_batches;
-        virtual_vertex_inputs += regs.internal.pipeline.num_vertices;
+        ++virtual_timed_batches;
         virtual_vertex_ns += elapsed;
         virtual_vertex_max_ns = std::max(virtual_vertex_max_ns, elapsed);
         if (native_batch_sampled)
@@ -2391,13 +2400,16 @@ bool PicaCore::TryDeferredVertices(bool is_indexed,
         state.pending.push_back(packet); // Reserved fixed capacity before Submit.
         if (!rasterizer->DrawDeferredVertices(packet))
             throw VideoCore::ShaderRecoveryError{};
-        const auto elapsed = NativeVertexSamples::Nanoseconds(batch_start,
-                                                              std::chrono::steady_clock::now());
-        state.capture_submit_ns += elapsed;
-        state.capture_submit_max_ns = std::max(state.capture_submit_max_ns, elapsed);
+        // FableAi: Only a timed draw (one in 16) carries a start time to measure from.
+        if (batch_start != std::chrono::steady_clock::time_point{}) {
+            const auto elapsed = NativeVertexSamples::Nanoseconds(
+                batch_start, std::chrono::steady_clock::now());
+            state.capture_submit_ns += elapsed;
+            state.capture_submit_max_ns = std::max(state.capture_submit_max_ns, elapsed);
+            if (virtual_window_start == std::chrono::steady_clock::time_point{})
+                virtual_window_start = batch_start;
+        }
         ++state.submitted;
-        if (virtual_window_start == std::chrono::steady_clock::time_point{})
-            virtual_window_start = batch_start;
         ReportVirtualVerticesIfDue();
         return true;
     } catch (const std::bad_alloc&) {
@@ -2414,7 +2426,9 @@ void PicaCore::LoadVertices(bool is_indexed, std::chrono::steady_clock::time_poi
                             PreparedVertexDraw* draw_preparation) {
     // CodexAstraLocal: Reuse the existing batch wall timestamp; a terminal or
     // absent owner performs no new clock or phase reads on the ordinary path.
-    if (vertex_timing && vertex_timing->Polling()) {
+    // FableAi: An untimed draw has no timestamp to poll with and leaves the owner as is.
+    if (vertex_timing && vertex_timing->Polling() &&
+        batch_start != std::chrono::steady_clock::time_point{}) {
         if (Settings::UsesReadyGpuVertices(Settings::values.uberhar_test_mode.GetValue())) {
             const u64 now = std::chrono::duration_cast<std::chrono::nanoseconds>(
                                 batch_start.time_since_epoch()).count();

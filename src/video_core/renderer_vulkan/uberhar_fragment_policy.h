@@ -11,7 +11,9 @@ namespace Vulkan::ReadyFragmentPolicy {
 // AstraPro: Bound optional specialization independently of mandatory recovery.
 // Repeated draw demand, not FPS, controls admission. A miss always retains a CPU
 // draw; this gate cannot select a shader or infer that specialization is faster.
-constexpr std::size_t MaxModules = 128;
+// FableAi: One module per full specialized pipeline the CPU bank can hold, so the bank
+// is not capped by its modules first.
+constexpr std::size_t MaxModules = 248;
 constexpr u32 WarmupDraws = 16;
 constexpr bool PreferSpecialized(bool force_generic, bool cacheable) {
     return !force_generic && cacheable;
@@ -25,7 +27,10 @@ constexpr bool CanAdmit(std::size_t resident, bool pending) {
     return resident < MaxModules && !pending;
 }
 
-template <typename Key, std::size_t Capacity = 64, u32 Threshold = WarmupDraws>
+// FableAi: The table is direct-mapped, and two configurations that share an entry reset
+// each other's count. At 64 entries Fire Emblem Awakening's ~130 configurations replaced
+// one another 5,190 times in one mission, so the table is sized well above MaxModules.
+template <typename Key, std::size_t Capacity = 1024, u32 Threshold = WarmupDraws>
 class DemandGate {
     static_assert(Capacity > 0 && Threshold > 0);
     struct Entry {

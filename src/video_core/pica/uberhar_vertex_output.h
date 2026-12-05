@@ -185,7 +185,8 @@ public:
     // CodexAstraLocal: Deferred admission leaves each due ordinary diagnostic
     // draw on its original synchronous path without consuming the sample here.
     bool Due(Clock::time_point now, u32 vertices) const {
-        return vertices != 0 && now >= next;
+        // FableAi: The empty time point marks a draw that was not timed; it is never due.
+        return vertices != 0 && now != Clock::time_point{} && now >= next;
     }
 
     bool Admit(Clock::time_point now, u32 vertices) {

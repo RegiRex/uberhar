@@ -365,7 +365,7 @@ void DirectFailure(unsigned failure) {
 }
 
 // CodexAstraLocal: Lookup-only must not silently warm demand. Module capacity is
-// shared and exact:128 retained objects, terminal failures included, no eviction.
+// shared and exact: MaxModules retained objects, terminal failures included, no eviction.
 void LookupAndCapacity() {
     // CodexAstraLocal: Renewal must not lower the inherited initial cold/warm
     // full-module envelope. Read the actual extracted production initializer.
@@ -380,7 +380,7 @@ void LookupAndCapacity() {
     Require(f.parent.shader_workers.accepted == 0, "lookup-only must not advance demand");
     Demand(f, config, 1); f.parent.shader_workers.WaitForRequests();
     auto* original = f.cache.ready_fragments.at(config.Hash()).get();
-    for (unsigned n = 1; f.cache.ready_fragments.size() < 128; ++n) {
+    for (unsigned n = 1; f.cache.ready_fragments.size() < ReadyFragmentPolicy::MaxModules; ++n) {
         auto c = Config(100 + n);
         auto entry = std::make_unique<ShaderDiskCache::ReadyFragmentEntry>(
             f.parent.instance, ShaderDiskCache::ReadyFragmentKey{c, f.parent.profile});
@@ -388,8 +388,8 @@ void LookupAndCapacity() {
         f.cache.ready_fragments.emplace(c.Hash(), std::move(entry));
     }
     auto missing = Config(999); Demand(f, missing, 32);
-    Require(f.cache.ready_fragments.size() == 128 && f.parent.shader_workers.accepted == 1,
-            "shared module128 cap includes failed owners");
+    Require(f.cache.ready_fragments.size() == ReadyFragmentPolicy::MaxModules && f.parent.shader_workers.accepted == 1,
+            "shared module cap includes failed owners");
     auto hit = f.cache.UseReadyFragmentShader(config, {}, false);
     Require(hit && hit->second == &original->shader, "full module bank still permits exact ready hit");
     original->shader.module = nullptr;

@@ -534,6 +534,9 @@ private:
     // AstraEH: Measure the complete CPU vertex stage separately from GPU pipeline waits.
     u64 virtual_vertex_batches{}, virtual_vertex_inputs{}, virtual_vertex_ns{},
         virtual_vertex_max_ns{};
+    // FableAi: Draws seen by the one-in-16 timer, and how many of them it timed.
+    u32 virtual_clock_draws{};
+    u64 virtual_timed_batches{};
     // AstraEH: Host-only beta route/sample counters; never serialized as guest state.
     // AstraEH: Fused-input admission/results, reset with the PICA instance at title start.
     std::array<u64, 5> native_input_results{};

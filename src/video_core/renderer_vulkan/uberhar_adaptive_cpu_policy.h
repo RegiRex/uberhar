@@ -178,7 +178,8 @@ public:
         if (!DemandBudget(partition) || !AnyTierCredit()) return Refusal::Budget;
         if (Owned(partition) >= partitions.Owners(partition) || owned >= active_slots ||
             other_owned >= CombinedLimit - owned) return Refusal::Full;
-        if (external_pending || AnyJob() || (last_admission && swap - *last_admission < Interval))
+        if (external_pending || Jobs() >= MaxJobs ||
+            (last_admission && swap - *last_admission < Interval))
             return Refusal::Busy;
         return Refusal::None;
     }
@@ -192,7 +193,7 @@ public:
         if (owned >= active_slots || other_owned >= CombinedLimit - owned) {
             return false;
         }
-        return !external_pending && !AnyJob() &&
+        return !external_pending && Jobs() < MaxJobs &&
             (!last_admission || swap - *last_admission >= Interval);
     }
 
@@ -420,12 +421,20 @@ public:
     u64 Swap() const { return swap; }
     bool Disabled() const { return disabled; }
     auto AllSlots() const { return ActiveSlots(); }
-    bool AnyJob() const {
+    bool AnyJob() const { return Jobs() != 0; }
+    // FableAi: Emulation thread. Counts builds and destroys queued on the optional worker
+    // that it has not finished. New builds are admitted while this is below MaxJobs; the
+    // worker still runs them one at a time, so only the queue is deeper. A build takes
+    // about 10 ms, and with one in the queue the worker sat idle over 90% of the time
+    // while qualified draws were refused.
+    std::size_t Jobs() const {
+        std::size_t jobs{};
         for (const auto& slot : ActiveSlots())
-            if (slot.state == State::DestroyQueued ||
-                (slot.state == State::Building && !Released(slot))) return true;
-        return false;
+            jobs += slot.state == State::DestroyQueued ||
+                    (slot.state == State::Building && !Released(slot));
+        return jobs;
     }
+    static constexpr std::size_t MaxJobs = 4;
 
 private:
     std::span<Slot> ActiveSlots() { return {slots.data(), active_slots}; }

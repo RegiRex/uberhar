@@ -470,10 +470,37 @@ void BudgetsFailuresAndReset() {
 }
 } // namespace
 
+// FableAi: Up to MaxJobs builds wait on the worker at once, one admitted per swap; the
+// next is refused as Busy until the worker has finished one.
+void QueueDepth() {
+    Harness h;
+    const unsigned keys = Bank::MaxJobs + 1;
+    const auto observe = [&] { for (unsigned id = 1; id <= keys; ++id) h.Observe(id, MakeKey(id)); };
+    for (unsigned n = 0; n < 3; ++n) { observe(); h.Frame(); }
+    for (unsigned id = 1; id <= Bank::MaxJobs; ++id) {
+        observe();
+        auto* slot = h.bank.Reserve(id, MakeKey(id), false, h.other_owned, h.combined, false);
+        Check(slot != nullptr, "build admitted while earlier builds wait on the worker");
+        Check(h.bank.Start(*slot, std::make_unique<Owner>(), id, h.queue,
+                           [](Owner& owner) { owner.Ready(); return true; }), "build queued");
+        h.Frame();
+    }
+    observe();
+    Check(h.bank.Jobs() == Bank::MaxJobs && h.queue.tasks.size() == Bank::MaxJobs,
+          "every admitted build is counted until the worker runs it");
+    Check(h.bank.WhyNot(h.other_owned, false, MakeKey(keys)) == Bank::Refusal::Busy &&
+          !h.bank.Reserve(keys, MakeKey(keys), false, h.other_owned, h.combined, false),
+          "queue depth is bounded");
+    h.queue.Run(); h.Frame(); observe();
+    Check(h.bank.Jobs() == 0 &&
+          h.bank.Reserve(keys, MakeKey(keys), false, h.other_owned, h.combined, false),
+          "finished builds free the queue");
+}
+
 int main() {
     try {
         ProbationKeysAndBounds(); RetirementAndAddressReuse(); CapsChurnAndFailure();
-        RealWorkerRelease(); BudgetsFailuresAndReset();
+        RealWorkerRelease(); BudgetsFailuresAndReset(); QueueDepth();
         Check(Owner::live.empty(), "all modeled owners released");
         std::cout << "{\"checks\":" << checks << ",\"key_bytes\":" << sizeof(Key)
                   << ",\"bank_bytes\":" << sizeof(Bank)

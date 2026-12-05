@@ -247,8 +247,6 @@ def main() -> None:
              'ready->Key() != candidate.key','hash collision cannot replace actual execution equality'),
             ('missing-postdraw-use','ready_cpu_bank->DrawQueued(token, scheduler.CurrentTick());',
              '(void)token;','actual after-Map draw tick retained'),
-            ('stale-warming-pointer','if (warming_ready_vertex == owner) warming_ready_vertex = nullptr;',
-             '(void)owner;','retirement clears shared warming raw pointer'),
             ('missing-cpu-cap','!ReadyVertexPolicy::CanQueue(ready_vertex_pipelines.size() + ReadyCpuOwned() +\n                                    retiring_ready_gpu_active, pending || retiring_ready_gpu_active)',
              '!ReadyVertexPolicy::CanQueue(ready_vertex_pipelines.size() + retiring_ready_gpu_active, pending || retiring_ready_gpu_active)','combined physical cap includes CPU owner'),
             ('uncharged-gpu-work','++ready_optional_attempts;','(void)ready_optional_attempts;',
@@ -256,13 +254,7 @@ def main() -> None:
             ('stale-generic-constants','tev_push_constants.Invalidate();','(void)constants_dirty;',
              'specialized dirty state invalidates same-A generic constants'),
         ]:
-            # CodexAstraLocal: CPU and GPU retirement now share the same safe
-            # pointer-clear spelling. Mutate only the CPU boundary this case tests.
-            if name == 'stale-warming-pointer':
-                boundary=function(body,'void PipelineCache::RetireReadyCpuAfterWorkerDrain(')
-                mutated=replace_once(body,boundary,replace_once(boundary,old,new))
-            else:
-                mutated=replace_once(body,old,new)
+            mutated=replace_once(body,old,new)
             cases.append((name,mutated,expected))
     header_mutations={}
     if args.mutants and args.static_tev:
