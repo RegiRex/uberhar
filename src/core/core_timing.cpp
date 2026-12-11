@@ -44,9 +44,18 @@ s64 Timing::GenerateBaseTicks() {
 }
 
 void Timing::UpdateClockSpeed(u32 cpu_clock_percentage) {
+    clock_percentage = cpu_clock_percentage;
+    // FableAi: The user's percentage and the title's processor clock multiply: a title at
+    // 804 MHz with the setting at 100% is charged a third of the ticks per instruction.
     for (auto& timer : timers) {
-        timer->cpu_clock_scale = 100.0 / cpu_clock_percentage;
+        timer->cpu_clock_scale =
+            100.0 / (static_cast<double>(clock_percentage) * processor_clock_multiplier);
     }
+}
+
+void Timing::SetProcessorClockMultiplier(u32 multiplier) {
+    processor_clock_multiplier = std::max<u32>(multiplier, 1);
+    UpdateClockSpeed(clock_percentage);
 }
 
 TimingEventType* Timing::RegisterEvent(const std::string& name, TimedCallback callback) {

@@ -183,6 +183,19 @@ void KernelSystem::ResetThreadIDs() {
     next_thread_id = 0;
 }
 
+// FableAi: Emulation thread, when a title starts and when a save state loads. Records
+// whether the title runs at the New 3DS's 804 MHz and gives the processor that clock.
+// Before this the flag was only reported to the title and every game ran at the Old
+// 3DS's 268 MHz, so a title written for 804 MHz had a third of its instruction budget
+// per frame and missed frames it makes in time on a console.
+void KernelSystem::SetRunning804MHz(bool enable) {
+    running_804MHz = enable;
+    constexpr u32 New3dsMultiplier = 3;
+    timing.SetProcessorClockMultiplier(enable ? New3dsMultiplier : 1);
+    LOG_INFO(Kernel, "Uberhar processor clock: mhz={} title_runs_804={}", enable ? 804 : 268,
+             enable);
+}
+
 void KernelSystem::UpdateCPUAndMemoryState(u64 title_id, MemoryMode memory_mode,
                                            New3dsHwCapabilities n3ds_hw_cap) {
     if (Settings::values.is_new_3ds) {
@@ -254,6 +267,9 @@ void KernelSystem::serialize(Archive& ar, const unsigned int) {
         for (auto& process : process_list) {
             process->vm_manager.Unlock();
         }
+        // FableAi: The timing keeps no record of the processor clock; restore it from
+        // the flag this state carried.
+        SetRunning804MHz(running_804MHz);
     }
 }
 SERIALIZE_IMPL(KernelSystem)

@@ -196,4 +196,26 @@ TEST_CASE("CoreTiming[ChainScheduling]", "[core]") {
     REQUIRE(MAX_SLICE_LENGTH == timing.GetTimer(0)->GetDowncount());
 }
 
+// FableAi: A title at the New 3DS's 804 MHz is charged a third of the system ticks per
+// instruction, and that multiplies with the user's clock percentage and survives a change
+// of it.
+TEST_CASE("CoreTiming[ProcessorClockMultiplier]", "[core]") {
+    Core::Timing timing(1, 100);
+    auto timer = timing.GetTimer(0);
+    const auto charged = [&](u64 ticks) {
+        const s64 before = timer->GetDowncount();
+        timer->AddTicks(ticks);
+        return before - timer->GetDowncount();
+    };
+    REQUIRE(300 == charged(300));
+    timing.SetProcessorClockMultiplier(3);
+    REQUIRE(100 == charged(300));
+    timing.UpdateClockSpeed(200);
+    REQUIRE(50 == charged(300));
+    timing.SetProcessorClockMultiplier(1);
+    REQUIRE(150 == charged(300));
+    timing.SetProcessorClockMultiplier(0);
+    REQUIRE(150 == charged(300));
+}
+
 // TODO: Add tests for multiple timers

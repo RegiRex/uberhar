@@ -281,6 +281,15 @@ public:
      */
     void UpdateClockSpeed(u32 cpu_clock_percentage);
 
+    /**
+     * FableAi: Sets how many times the Old 3DS's 268 MHz the emulated processor runs at: 3
+     * for a title running at the New 3DS's 804 MHz, otherwise 1. Called on the emulation
+     * thread when the kernel sets that state for a title and after a save state loads.
+     * The system clock that timers and svcGetSystemTick follow is unchanged; each
+     * instruction takes a third of it, as on the console.
+     */
+    void SetProcessorClockMultiplier(u32 multiplier);
+
     std::chrono::microseconds GetGlobalTimeUs() const;
 
     std::shared_ptr<Timer> GetTimer(std::size_t cpu_id);
@@ -303,6 +312,11 @@ private:
 
     // When true, the event queue can't be modified. Used while deserializing to workaround
     // destructor side effects.
+    // FableAi: The two factors of every timer's cpu_clock_scale. Neither is saved in a
+    // save state: the first is a setting and the second follows from the kernel's state.
+    u32 clock_percentage = 100;
+    u32 processor_clock_multiplier = 1;
+
     bool event_queue_locked = false;
 
     template <class Archive>
