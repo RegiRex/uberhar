@@ -2,6 +2,7 @@
 // Licensed under GPLv2+
 // Refer to the license.txt file included.
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <array>
@@ -216,6 +217,70 @@ TEST_CASE("CoreTiming[ProcessorClockMultiplier]", "[core]") {
     REQUIRE(150 == charged(300));
     timing.SetProcessorClockMultiplier(0);
     REQUIRE(150 == charged(300));
+}
+
+// FableAi: At three times the clock a short run of instructions is less than one tick.
+// The part left over must count with the next runs, or a loop of single instructions
+// would never let emulated time pass.
+TEST_CASE("CoreTiming[TickRemainder]", "[core]") {
+    Core::Timing timing(1, 100);
+    auto timer = timing.GetTimer(0);
+    timing.SetProcessorClockMultiplier(3);
+    const s64 before = timer->GetDowncount();
+    for (int i = 0; i < 3000; ++i) {
+        timer->AddTicks(1);
+    }
+    const s64 charged = before - timer->GetDowncount();
+    REQUIRE(charged >= 999);
+    REQUIRE(charged <= 1000);
+}
+
+// FableAi: The governor's decision for one measured stretch.
+TEST_CASE("ClockGovernor[Evaluate]", "[core]") {
+    using G = Core::ClockGovernor;
+    // A title at the Old 3DS's clock is never touched, whatever the load.
+    REQUIRE(1.0 == G::Evaluate(1.0, 1.0, 2.0, 1.0));
+    // In real time with room: all that was asked for stays.
+    REQUIRE(3.0 == G::Evaluate(3.0, 3.0, 0.5, 1.0));
+    // Too slow with a core that never sleeps: lowered towards the aim.
+    REQUIRE(G::Evaluate(3.0, 3.0, 1.7, 1.0) == Catch::Approx(3.0 * G::Aim / 1.7));
+    // Never below the Old 3DS's clock.
+    REQUIRE(1.0 == G::Evaluate(1.2, 3.0, 4.0, 1.0));
+    // Too slow while the cores mostly sleep: the clock is not the cause.
+    REQUIRE(3.0 == G::Evaluate(3.0, 3.0, 1.7, 0.5));
+    // Room again: rises by one step at most, and not past what was asked.
+    REQUIRE(G::Evaluate(2.0, 3.0, 0.4, 1.0) == Catch::Approx(2.0 * G::StepUp));
+    REQUIRE(3.0 == G::Evaluate(2.9, 3.0, 0.4, 1.0));
+    // Between the two thresholds nothing moves.
+    REQUIRE(2.0 == G::Evaluate(2.0, 3.0, 0.88, 1.0));
+}
+
+// FableAi: The governor moves the clock only at the end of a full stretch after the one
+// that set its baseline, and a pause starts the measuring over.
+TEST_CASE("ClockGovernor[StepVBlank]", "[core]") {
+    using G = Core::ClockGovernor;
+    G governor;
+    std::array<u64, G::MaxCores> ticks{}, idle{};
+    double granted = 3.0;
+    // One VBlank of 16.7 ms emulated that took the host 30 ms, core 0 never idle.
+    const auto vblank = [&](s64 work_us) {
+        ticks[0] += 4'481'136;
+        ticks[1] += 4'481'136;
+        idle[1] += 4'481'136;
+        return governor.StepVBlank(granted, 3.0, 16'715, work_us, 2, ticks, idle);
+    };
+    for (u32 i = 0; i < 2 * G::StretchVBlanks - 1; ++i) {
+        REQUIRE(3.0 == vblank(30'000));
+    }
+    granted = vblank(30'000);
+    REQUIRE(granted == Catch::Approx(3.0 * G::Aim * 16'715 / 30'000));
+    // A pause throws away the stretch and its baseline.
+    const double held = granted;
+    REQUIRE(held == vblank(G::NotAMeasureUs + 1));
+    for (u32 i = 0; i < 2 * G::StretchVBlanks - 1; ++i) {
+        REQUIRE(held == vblank(5'000));
+    }
+    REQUIRE(vblank(5'000) == Catch::Approx(held * G::StepUp));
 }
 
 // TODO: Add tests for multiple timers

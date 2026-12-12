@@ -3,6 +3,8 @@
 // Refer to the license.txt file included.
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <random>
 #include <tuple>
 #include "common/assert.h"
@@ -49,13 +51,44 @@ void Timing::UpdateClockSpeed(u32 cpu_clock_percentage) {
     // 804 MHz with the setting at 100% is charged a third of the ticks per instruction.
     for (auto& timer : timers) {
         timer->cpu_clock_scale =
-            100.0 / (static_cast<double>(clock_percentage) * processor_clock_multiplier);
+            100.0 / (static_cast<double>(clock_percentage) * processor_clock_granted);
     }
 }
 
 void Timing::SetProcessorClockMultiplier(u32 multiplier) {
     processor_clock_multiplier = std::max<u32>(multiplier, 1);
+    processor_clock_granted = processor_clock_logged = processor_clock_multiplier;
+    clock_governor.Reset();
     UpdateClockSpeed(clock_percentage);
+}
+
+void Timing::GovernProcessorClock(std::chrono::microseconds emulated,
+                                  std::chrono::microseconds host_work) {
+    if (processor_clock_multiplier <= 1) {
+        return;
+    }
+    std::array<u64, ClockGovernor::MaxCores> ticks{}, idle{};
+    const std::size_t cores = std::min(timers.size(), ticks.size());
+    for (std::size_t core = 0; core < cores; ++core) {
+        ticks[core] = timers[core]->GetTicks();
+        idle[core] = timers[core]->GetTotalIdleTicks();
+    }
+    const double asked = processor_clock_multiplier;
+    const double granted = clock_governor.StepVBlank(
+        processor_clock_granted, asked, emulated.count(), host_work.count(), cores, ticks, idle);
+    if (granted == processor_clock_granted) {
+        return;
+    }
+    processor_clock_granted = granted;
+    UpdateClockSpeed(clock_percentage);
+    // FableAi: Logged when it has moved by a good part since the last line, and when the
+    // title has all it asked for again. At most one line per measured stretch.
+    if (std::abs(granted - processor_clock_logged) >= 0.15 * processor_clock_logged ||
+        (granted == asked && processor_clock_logged != asked)) {
+        processor_clock_logged = granted;
+        LOG_INFO(Core_Timing, "Uberhar processor clock: granted_mhz={:.0f} asked_mhz={:.0f}",
+                 268.0 * granted, 268.0 * asked);
+    }
 }
 
 TimingEventType* Timing::RegisterEvent(const std::string& name, TimedCallback callback) {
@@ -184,8 +217,14 @@ u64 Timing::Timer::GetTicks() const {
     return ticks;
 }
 
+// FableAi: Emulation thread, after each run of guest code. The part of a tick left over
+// is carried to the next call. Dropped, a loop of a few instructions would take no time
+// at all at three times the clock, and one waiting for a timed event would never see it.
 void Timing::Timer::AddTicks(u64 ticks) {
-    downcount -= static_cast<u64>(ticks * cpu_clock_scale);
+    const double scaled = static_cast<double>(ticks) * cpu_clock_scale + tick_remainder;
+    const u64 whole = static_cast<u64>(scaled);
+    tick_remainder = scaled - static_cast<double>(whole);
+    downcount -= whole;
 }
 
 u64 Timing::Timer::GetIdleTicks() const {
@@ -256,6 +295,7 @@ void Timing::Timer::SetNextSlice(s64 max_slice_length) {
 
 void Timing::Timer::Idle() {
     idled_cycles += downcount;
+    total_idled += downcount > 0 ? static_cast<u64>(downcount) : 0;
     downcount = 0;
 }
 

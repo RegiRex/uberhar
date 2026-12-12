@@ -53,6 +53,10 @@ void RendererBase::EndFrame() {
     render_window.PollEvents();
 
     system.frame_limiter.DoFrameLimiting(system.CoreTiming().GetGlobalTimeUs());
+    // FableAi: Once per VBlank on the emulation thread: fit an 804 MHz title's clock to
+    // what the host ran in real time over the last interval.
+    system.CoreTiming().GovernProcessorClock(system.frame_limiter.LastIntervalEmulated(),
+                                             system.frame_limiter.LastIntervalWork());
     system.perf_stats->BeginSystemFrame();
 }
 

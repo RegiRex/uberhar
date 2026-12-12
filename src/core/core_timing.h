@@ -29,6 +29,7 @@
 #include "common/logging/log.h"
 #include "common/threadsafe_queue.h"
 #include "core/global.h"
+#include "core/uberhar_clock_governor.h"
 
 // The timing we get from the assembly is 268,111,855.956 Hz
 // It is possible that this number isn't just an integer because the compiler could have
@@ -198,6 +199,11 @@ public:
 
         u64 GetTicks() const;
         u64 GetIdleTicks() const;
+        // FableAi: Ticks this core has idled since it was created. GetIdleTicks restarts
+        // at every Advance, so the clock governor reads this one.
+        u64 GetTotalIdleTicks() const {
+            return total_idled;
+        }
 
         void AddTicks(u64 ticks);
 
@@ -235,6 +241,10 @@ public:
         // Stores a scaling for the internal clockspeed. Changing this number results in
         // under/overclocking the guest cpu
         double cpu_clock_scale = 1.0;
+        // FableAi: The fraction of a tick AddTicks has not charged yet. Not saved in a
+        // save state; at most one tick is lost across a load.
+        double tick_remainder = 0.0;
+        u64 total_idled = 0;
 
         template <class Archive>
         void serialize(Archive& ar, const unsigned int) {
@@ -290,6 +300,15 @@ public:
      */
     void SetProcessorClockMultiplier(u32 multiplier);
 
+    /**
+     * FableAi: Emulation thread, once per VBlank after the frame limiter. Fits the clock
+     * of a title that asked for 804 MHz to what the host runs in real time, given the
+     * emulated time since the last call and how long the host worked for it. See
+     * ClockGovernor. Does nothing for a title at the Old 3DS's clock.
+     */
+    void GovernProcessorClock(std::chrono::microseconds emulated,
+                              std::chrono::microseconds host_work);
+
     std::chrono::microseconds GetGlobalTimeUs() const;
 
     std::shared_ptr<Timer> GetTimer(std::size_t cpu_id);
@@ -316,6 +335,11 @@ private:
     // save state: the first is a setting and the second follows from the kernel's state.
     u32 clock_percentage = 100;
     u32 processor_clock_multiplier = 1;
+    // FableAi: What of processor_clock_multiplier the title has at the moment, the value
+    // last written to the log, and the governor that moves it.
+    double processor_clock_granted = 1.0;
+    double processor_clock_logged = 1.0;
+    ClockGovernor clock_governor;
 
     bool event_queue_locked = false;
 

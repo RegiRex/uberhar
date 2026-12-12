@@ -225,6 +225,16 @@ public:
 
     void DoFrameLimiting(std::chrono::microseconds current_system_time_us);
 
+    // FableAi: The emulated time between the last two calls of DoFrameLimiting and how
+    // long the host worked for it, the limiter's own sleep left out. Both are zero for a
+    // call that waited on frame advance. Emulation thread only.
+    std::chrono::microseconds LastIntervalEmulated() const {
+        return last_interval_emulated;
+    }
+    std::chrono::microseconds LastIntervalWork() const {
+        return last_interval_work;
+    }
+
     bool IsFrameAdvancing() const;
     /**
      * Sets whether frame advancing is enabled or not.
@@ -243,6 +253,13 @@ private:
 
     /// Accumulated difference between walltime and emulated time
     std::chrono::microseconds frame_limiting_delta_err{0};
+
+    // FableAi: Where the last call ended, kept apart from the limiter's own pair above
+    // because that pair stands still while the speed limit is off.
+    std::chrono::microseconds interval_system_time_us{0};
+    Clock::time_point interval_walltime = Clock::now();
+    std::chrono::microseconds last_interval_emulated{0};
+    std::chrono::microseconds last_interval_work{0};
 
     /// Whether to use frame advancing (i.e. frame by frame)
     std::atomic_bool frame_advancing_enabled;

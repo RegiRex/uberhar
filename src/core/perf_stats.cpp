@@ -662,11 +662,19 @@ void FrameLimiter::DoFrameLimiting(microseconds current_system_time_us) {
         // Frame advancing is enabled: wait on event instead of doing framelimiting
         frame_advance_event.Wait();
         frame_advance_event.Reset();
+        last_interval_emulated = last_interval_work = microseconds::zero();
+        interval_system_time_us = current_system_time_us;
+        interval_walltime = Clock::now();
         return;
     }
 
     auto now = Clock::now();
     double sleep_scale = Settings::GetFrameLimit() / 100.0;
+    // FableAi: Measured before any sleep below, for the processor-clock governor.
+    last_interval_emulated = current_system_time_us - interval_system_time_us;
+    last_interval_work = duration_cast<microseconds>(now - interval_walltime);
+    interval_system_time_us = current_system_time_us;
+    interval_walltime = now;
 
     if (Settings::GetFrameLimit() == 0) {
         return;
@@ -689,6 +697,7 @@ void FrameLimiter::DoFrameLimiting(microseconds current_system_time_us) {
         auto now_after_sleep = Clock::now();
         frame_limiting_delta_err -= duration_cast<microseconds>(now_after_sleep - now);
         now = now_after_sleep;
+        interval_walltime = now;
     }
 
     previous_system_time_us = current_system_time_us;
