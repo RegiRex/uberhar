@@ -375,16 +375,16 @@ void RenderManager::PollDiagnostics(bool final) noexcept {
 }
 
 void RenderManager::BeginRendering(const Framebuffer* framebuffer,
-                                   Common::Rectangle<u32> draw_rect, bool reads_storage) {
+                                   Common::Rectangle<u32>, bool reads_storage) {
+    // FableAi: The pass covers the whole framebuffer, not the draw's rectangle. A game that
+    // moves its viewport between draws then keeps one pass open instead of ending it and
+    // loading and storing the attachments again for each move; Xenoblade Chronicles 3D began
+    // a pass for every two draws. Each draw is still confined to its rectangle by the dynamic
+    // scissor the rasterizer sets, and the pass loads and stores, so pixels outside a draw's
+    // rectangle are unchanged. Claudhar does the same.
     const vk::Rect2D render_area = {
-        .offset{
-            .x = static_cast<s32>(draw_rect.left),
-            .y = static_cast<s32>(draw_rect.bottom),
-        },
-        .extent{
-            .width = draw_rect.GetWidth(),
-            .height = draw_rect.GetHeight(),
-        },
+        .offset{.x = 0, .y = 0},
+        .extent = framebuffer->Extent(),
     };
     const RenderPass new_pass = {
         .framebuffer = framebuffer->Handle(),

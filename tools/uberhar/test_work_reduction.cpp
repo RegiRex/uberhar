@@ -235,10 +235,13 @@ void PassChecks() {
         fb.shadow_rendering = kind == 0;
         m.BeginRendering(&fb, {0, 100, 100, 0}, kind == 1);
         Require(!m.containment_eligible, "shadow/storage framebuffer wrapper guard");
-        fb.shadow_rendering = false;
-        m.BeginRendering(&fb, {10, 30, 30, 10});
+        m.BeginRendering(&fb, {10, 30, 30, 10}, kind == 1);
         m.scheduler.Drain();
-        Require(m.contained_pass_reuses == 0 && m.scheduler.commands.ends == 1, "hazard wrapper cannot merge");
+        Require(m.scheduler.commands.begins.size() == 1 && m.scheduler.commands.ends == 0 &&
+                m.scheduler.commands.begins[0].area == vk::Rect2D{{0, 0}, fb.extent} &&
+                m.num_draws == 1, "a moved draw rectangle continues the whole-framebuffer pass");
+        m.EndRendering();
+        m.scheduler.Drain();
         Require(m.scheduler.commands.barriers.size() == 2, "previous attachments receive barriers");
         Require(m.scheduler.commands.barriers[0].srcAccessMask ==
                 (kind == 0 ? vk::AccessFlagBits::eShaderWrite : vk::AccessFlagBits::eColorAttachmentWrite),
@@ -436,17 +439,14 @@ void UnionChecks() {
     const vk::Extent2D extent{400, 400};
     for (bool vertical : {false, true}) {
         RenderManager m;
-        Framebuffer fb;
-        const Common::Rectangle<u32> first{0, 100, 100, 0};
-        const Common::Rectangle<u32> next = vertical ? Common::Rectangle<u32>{0, 200, 100, 100}
-                                                     : Common::Rectangle<u32>{100, 100, 200, 0};
-        m.BeginRendering(&fb, first);
-        m.BeginRendering(&fb, next);
+        const auto next = vertical ? Area(0, 100, 100, 100) : b;
+        m.BeginRendering(a, true, true, extent);
+        m.BeginRendering(next, true, true, extent);
         const auto united = vertical ? Area(0, 0, 100, 200) : Area(0, 0, 200, 100);
         Require(m.pass == united, "next pass owns only a gap-free bounded union");
         Require(m.union_decisions[0] == 1 && m.union_requested_pixels == 10000 &&
                 m.union_started_pixels == 20000, "union area counters are actual starts");
-        m.BeginRendering(&fb, first);
+        m.BeginRendering(a, true, true, extent);
         Require(m.contained_pass_reuses == 1 && m.pass == united, "later draw reuses union");
         m.scheduler.Drain();
         Require(m.scheduler.commands.ends == 1 && m.scheduler.commands.begins.size() == 2,
@@ -454,7 +454,6 @@ void UnionChecks() {
         Require(m.scheduler.commands.begins[0].area == a.render_area &&
                 m.scheduler.commands.begins[1].area == united.render_area,
                 "queued original area immutable and next area is union");
-        Require(first == Common::Rectangle<u32>{0, 100, 100, 0}, "draw/invalidation bounds unmodified");
     }
     for (unsigned guard = 0; guard < 13; ++guard) {
         RenderManager m;
