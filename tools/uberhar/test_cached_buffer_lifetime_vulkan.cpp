@@ -1,6 +1,7 @@
 // CodexAstraLocal: Execute real Vulkan fragment consumers of the source-derived
 // cached ring. A delayed unsubmitted draw makes old-watch overwrite deterministic
 // without racing GPU execution or depending on driver scheduling speed.
+// FableAi: The rings are two-half rings as in production; see Case for the sequence.
 #include <vulkan/vulkan.h>
 #include <algorithm>
 #include <array>
@@ -58,6 +59,7 @@ struct Runtime {
     VkDeviceMemory readback_memory{};
     u32* pixels{};
     std::array<VkBufferView, 2> views{};
+    static constexpr u32 MaxDraws = 8; // FableAi: One 16-byte readback slot per draw of a case.
     u32 queue_family{};
 
     u32 MemoryType(u32 bits, VkMemoryPropertyFlags flags) {
@@ -161,7 +163,7 @@ struct Runtime {
         VkCheck(vkCreateDescriptorPool(device, &dpi, nullptr, &descriptor_pool), "descriptor pool");
         VkDescriptorSetAllocateInfo sai{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO}; sai.descriptorPool = descriptor_pool; sai.descriptorSetCount = 1; sai.pSetLayouts = &set_layout;
         VkCheck(vkAllocateDescriptorSets(device, &sai, &set), "descriptor set");
-        VkPushConstantRange pc{VK_SHADER_STAGE_FRAGMENT_BIT,0,4};
+        VkPushConstantRange pc{VK_SHADER_STAGE_FRAGMENT_BIT,0,12};
         VkPipelineLayoutCreateInfo pli{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO}; pli.setLayoutCount = 1; pli.pSetLayouts = &set_layout; pli.pushConstantRangeCount = 1; pli.pPushConstantRanges = &pc;
         VkCheck(vkCreatePipelineLayout(device, &pli, nullptr, &pipeline_layout), "pipeline layout");
         const auto vs = Module(vertex), fs = Module(fragment);
@@ -180,7 +182,7 @@ struct Runtime {
         gp.pInputAssemblyState = &assembly; gp.pViewportState = &vp; gp.pRasterizationState = &rs; gp.pMultisampleState = &ms; gp.pColorBlendState = &bs; gp.layout = pipeline_layout; gp.renderPass = pass;
         VkCheck(vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &gp, nullptr, &pipeline), "graphics pipeline");
         vkDestroyShaderModule(device, vs, nullptr); vkDestroyShaderModule(device, fs, nullptr);
-        u8* mapped{}; MakeBuffer(48, VK_BUFFER_USAGE_TRANSFER_DST_BIT, readback, readback_memory, mapped);
+        u8* mapped{}; MakeBuffer(16 * MaxDraws, VK_BUFFER_USAGE_TRANSFER_DST_BIT, readback, readback_memory, mapped);
         pixels = reinterpret_cast<u32*>(mapped);
     }
     void Descriptors(const std::array<VkBuffer,3>& buffers) {
@@ -195,13 +197,18 @@ struct Runtime {
         }
         vkUpdateDescriptorSets(device, writes.size(), writes.data(), 0, nullptr);
     }
-    void Draw(VkCommandBuffer cmd, u32 draw) {
+    // FableAi: Records one draw that reads each ring at the byte offset its block has
+    // now, as the rasterizer does: a dynamic offset for the uniform block and a texel
+    // index for each lookup table. The values are fixed in the command when recorded.
+    void Draw(VkCommandBuffer cmd, u32 draw, const std::array<u32, 3>& offsets) {
+        Require(draw < MaxDraws, "readback slot exists");
         VkRenderPassBeginInfo bi{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO}; bi.renderPass = pass; bi.framebuffer = framebuffer; bi.renderArea.extent = {1,1};
         vkCmdBeginRenderPass(cmd, &bi, VK_SUBPASS_CONTENTS_INLINE);
         vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-        const u32 offset = 0;
+        const u32 offset = offsets[0];
         vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,pipeline_layout,0,1,&set,1,&offset);
-        vkCmdPushConstants(cmd,pipeline_layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,4,&draw);
+        const std::array<u32, 3> constants{draw, offsets[1] / 4, offsets[2] / 4};
+        vkCmdPushConstants(cmd,pipeline_layout,VK_SHADER_STAGE_FRAGMENT_BIT,0,12,constants.data());
         vkCmdDraw(cmd,3,1,0,0); vkCmdEndRenderPass(cmd);
         VkBufferImageCopy copy{}; copy.bufferOffset = draw * 16; copy.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT,0,0,1}; copy.imageExtent = {1,1,1};
         vkCmdCopyImageToBuffer(cmd,image,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,readback,1,&copy);
@@ -247,6 +254,8 @@ public:
     std::vector<std::pair<u64,VkFence>> fences;
     explicit Scheduler(Runtime& gpu_) : gpu{gpu_} { Begin(); }
     u64 CurrentTick() const { return tick; }
+    // FableAi: Completion as this seam knows it: only a fence it has waited for counts.
+    bool IsFree(u64 target) const { return target <= completed; }
     void Begin() {
         VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO}; ai.commandPool = gpu.pool; ai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY; ai.commandBufferCount = 1;
         VkCheck(vkAllocateCommandBuffers(gpu.device,&ai,&command),"allocate command");
@@ -289,37 +298,63 @@ struct RasterizerVulkan {
 };
 #include "mark.inc"
 
+// FableAi: One two-half ring goes lower half, upper half, lower half again while draws
+// that read its earlier blocks are still unsubmitted. Every draw must render the bytes
+// its block held when it was recorded, which a missing or too-early half fence breaks.
 static void Case(const std::filesystem::path& vs, const std::filesystem::path& fs, unsigned kind, bool pass_flush) {
     Runtime gpu{vs,fs}; Instance instance{gpu}; Scheduler scheduler{gpu};
-    const auto capacity = std::max<u64>(512,gpu.properties.limits.minUniformBufferOffsetAlignment * 2);
-    StreamBuffer ubo{instance,scheduler,VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,capacity};
-    StreamBuffer proc{instance,scheduler,VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT,capacity};
-    StreamBuffer lf{instance,scheduler,VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT,capacity};
+    // Each half holds exactly two 16-byte blocks at the device's uniform alignment.
+    const auto block = std::max<u64>(16,gpu.properties.limits.minUniformBufferOffsetAlignment);
+    const auto capacity = block * 4;
+    const auto two_halves = StreamBuffer::Reuse::TwoHalves;
+    StreamBuffer ubo{instance,scheduler,VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,capacity,BufferType::Stream,two_halves};
+    StreamBuffer proc{instance,scheduler,VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT,capacity,BufferType::Stream,two_halves};
+    StreamBuffer lf{instance,scheduler,VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT,capacity,BufferType::Stream,two_halves};
     std::array<StreamBuffer*,3> rings{&ubo,&proc,&lf}; RasterizerVulkan raster{ubo,proc,lf};
-    std::array<u32,4> expected{11,22,33,0};
-    for (unsigned i = 0; i < rings.size(); ++i) {
-        auto& ring = *rings[i]; auto [data,offset,invalidate] = ring.Map(16,16);
-        std::array<u32,4> payload{expected[i],101U+i,201U+i,301U+i}; std::memcpy(data,payload.data(),16); ring.Commit(16);
-        auto [fill,fill_offset,wrap] = ring.Map(capacity-16,1); std::memset(fill,0xa5,capacity-16); ring.Commit(capacity-16);
-    }
+    std::array<u32,3> value{11,22,33}, offsets{};
+    std::array<std::array<u32,4>,Runtime::MaxDraws> expected{};
+    u32 draws{};
+    // Uploads one block and returns whether the ring switched halves for it.
+    const auto upload = [&](unsigned i, u32 next) {
+        auto [data,offset,switched] = rings[i]->Map(16,block);
+        const std::array<u32,4> payload{next,101U+i,201U+i,301U+i}; std::memcpy(data,payload.data(),16);
+        rings[i]->Commit(16); value[i] = next; offsets[i] = offset; return switched;
+    };
+    const auto draw = [&] {
+        expected[draws] = {value[0],value[1],value[2],draws};
+        gpu.Draw(scheduler.command,draws++,offsets); raster.MarkCachedShaderBuffersUsed();
+    };
+    for (unsigned i = 0; i < rings.size(); ++i) upload(i,value[i]);
     gpu.Descriptors({ubo.Handle(),proc.Handle(),lf.Handle()});
     // CodexAstraLocal: Created after the rings, this guard closes view ownership
     // first on every successful or deliberately failing test path.
     struct ViewGuard { Runtime& gpu; ~ViewGuard() { gpu.DestroyViews(); } } view_guard{gpu};
-    gpu.Draw(scheduler.command,0); raster.MarkCachedShaderBuffersUsed(); scheduler.Wait(1);
-    Require(std::memcmp(gpu.pixels,expected.data(),16)==0,"initial GPU payload");
+    draw(); scheduler.Wait(1);
+    Require(std::memcmp(gpu.pixels,expected[0].data(),16)==0,"initial GPU payload");
     if (pass_flush) scheduler.Flush();
-    gpu.Draw(scheduler.command,1); raster.MarkCachedShaderBuffersUsed();
-    // CodexAstraLocal: Draw 1 is deliberately unsubmitted. The candidate's
-    // real wait must render A before this wrap overwrites its range with B.
-    auto& ring = *rings[kind]; auto [data,offset,invalidate] = ring.Map(16,16);
-    Require(invalidate && offset==0,"actual ring wrapped");
-    std::array<u32,4> replacement{expected[kind]+1000,701,801,901}; std::memcpy(data,replacement.data(),16); ring.Commit(16);
-    gpu.Draw(scheduler.command,2); raster.MarkCachedShaderBuffersUsed(); scheduler.Wait(scheduler.CurrentTick());
-    expected[3]=1;
-    Require(std::memcmp(gpu.pixels+4,expected.data(),16)==0,"GPU cached draw bytes overwritten");
-    expected[kind]+=1000; expected[3]=2;
-    Require(std::memcmp(gpu.pixels+8,expected.data(),16)==0,"GPU replacement draw wrong");
+    auto& ring = *rings[kind];
+    // FableAi: Draws 1 to 4 stay unsubmitted. Draw 1 reads the first block long after its
+    // upload; the second block shares its half; the third and fourth go to the upper half.
+    draw();
+    Require(!upload(kind,value[kind]+1000) && ring.active_half==0,"second block shares the lower half");
+    draw();
+    Require(upload(kind,value[kind]+1000) && ring.active_half==1 && offsets[kind]==capacity/2,"third block enters the upper half");
+    const auto first_waits = ring.wrap_waits;
+    draw();
+    Require(!upload(kind,value[kind]+1000) && ring.active_half==1,"fourth block shares the upper half");
+    draw();
+    // FableAi: The fifth block returns to offset 0, where draw 1's block is. The ring's
+    // real wait must render draws 1 and 2 before this write.
+    Require(upload(kind,value[kind]+1000) && ring.active_half==0 && offsets[kind]==0,"fifth block reuses the lower half");
+    draw(); scheduler.Wait(scheduler.CurrentTick());
+    // FableAi: Everything is finished now, so the next switch has a retired fence.
+    Require(!upload(kind,value[kind]+1000),"sixth block shares the lower half");
+    Require(upload(kind,value[kind]+1000) && ring.active_half==1,"seventh block enters the upper half");
+    draw(); scheduler.Wait(scheduler.CurrentTick());
+    for (u32 i = 1; i < draws; ++i)
+        Require(std::memcmp(gpu.pixels+4*i,expected[i].data(),16)==0,"GPU cached draw bytes overwritten");
+    Require(first_waits==0,"half switch waits only for the entered half");
+    Require(ring.half_switches==3 && ring.wrap_waits==1,"only a fence the GPU has not passed is waited on");
 }
 } // namespace Vulkan
 

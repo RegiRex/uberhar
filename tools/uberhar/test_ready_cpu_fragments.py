@@ -247,8 +247,17 @@ def main() -> None:
              'ready->Key() != candidate.key','hash collision cannot replace actual execution equality'),
             ('missing-postdraw-use','ready_cpu_bank->DrawQueued(token, scheduler.CurrentTick());',
              '(void)token;','actual after-Map draw tick retained'),
-            ('missing-cpu-cap','!ReadyVertexPolicy::CanQueue(ready_vertex_pipelines.size() + ReadyCpuOwned() +\n                                    retiring_ready_gpu_active, pending || retiring_ready_gpu_active)',
-             '!ReadyVertexPolicy::CanQueue(ready_vertex_pipelines.size() + retiring_ready_gpu_active, pending || retiring_ready_gpu_active)','combined physical cap includes CPU owner'),
+            # FableAi: The banks are separate. Each control puts back one piece of the
+            # old sharing, or of the old retirement rule, and must fail its named check.
+            ('shared-gpu-ceiling','const std::size_t resident = ready_vertex_pipelines.size() + retiring_ready_gpu_active;',
+             'const std::size_t resident = ready_vertex_pipelines.size() + ReadyCpuOwned() + retiring_ready_gpu_active;',
+             'GPU ceiling does not count CPU owners'),
+            ('shared-gpu-credit','ready_gpu_credit.Spend();','ready_cpu_bank->SpendWork();',
+             'GPU build spends only the GPU allowance'),
+            ('busy-as-pressure','if (full && credit) ready_gpu_pressure = true;','ready_gpu_pressure = true;',
+             'busy lane is not capacity pressure'),
+            ('short-idle-window','!ReadyVertexPolicy::IdleLongEnough(optional_frame, owner->OptionalLastRequest())',
+             'optional_frame - owner->OptionalLastRequest() < 8','recently requested GPU pipeline survives pressure'),
             ('uncharged-gpu-work','++ready_optional_attempts;','(void)ready_optional_attempts;',
              'GPU attempt charged before worker admission'),
             ('stale-generic-constants','tev_push_constants.Invalidate();','(void)constants_dirty;',
@@ -279,7 +288,7 @@ def main() -> None:
             ('total-only-pressure','PartitionPressure();','false;','full partition pressure permits ninth full replacement'),
             ('shared-probation','Partitions::Index(key) * Observations + hash % Observations','hash % Observations',
              'stable cross-tier bucket collision preserves both probation histories'),
-            ('cross-tier-victim','!ReplacementDemand(slot, other_owned)','false','full pressure never retires partial owner')]:
+            ('cross-tier-victim','!ReplacementDemand(slot)','false','full pressure never retires partial owner')]:
             header_mutations[name]=(old,new)
             cases.append((name,body,expected))
     results=[]

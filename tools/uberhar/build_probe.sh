@@ -147,6 +147,10 @@ python3 tools/uberhar/test_vulkan_stream_order.py
 # the separate Vulkan step checks distinct GPU payloads with real fences.
 python3 tools/uberhar/test_cached_buffer_lifetime.py
 python3 tools/uberhar/test_cached_buffer_draw_use.py
+# FableAi: A VBlank with no new guest image presents nothing and never waits for the GPU;
+# the sixth unchanged VBlank, a screenshot and both windows still present. The places in
+# gpu.cpp that mark an image as changed are not covered here.
+python3 tools/uberhar/test_present_changed_frames.py --mutants
 # CodexAstraLocal: Deferred no-target returns retain original complete hardware
 # bytes and ordered concatenation; this host gate performs no Vulkan/device work.
 python3 tools/uberhar/test_deferred_vertex_retention.py

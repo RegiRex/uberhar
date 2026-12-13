@@ -101,9 +101,12 @@ void main() {
 layout(set=0,binding=0,std140) uniform U { uvec4 value; } u;
 layout(set=0,binding=1) uniform usamplerBuffer proctex;
 layout(set=0,binding=2) uniform usamplerBuffer lighting_fog;
-layout(push_constant) uniform P { uint ordinal; } p;
+layout(push_constant) uniform P { uint ordinal; int proctex_texel; int lighting_fog_texel; } p;
 layout(location=0) out uvec4 color;
-void main() { color=uvec4(u.value.x,texelFetch(proctex,0).x,texelFetch(lighting_fog,0).x,p.ordinal); }
+void main() {
+ color=uvec4(u.value.x,texelFetch(proctex,p.proctex_texel).x,
+             texelFetch(lighting_fog,p.lighting_fog_texel).x,p.ordinal);
+}
 '''}
         modules = []
         for stage, text in shaders.items():
@@ -115,14 +118,15 @@ void main() { color=uvec4(u.value.x,texelFetch(proctex,0).x,texelFetch(lighting_
             checked = command([args.spirv_val, '--target-env', 'vulkan1.1', module],
                               output / ('validate-' + stage), 30)
             require(checked.returncode == 0, 'SPIR-V validation failed')
+        # FableAi: The rings are two-half rings. Both defects let the half that queued
+        # draws still read be overwritten: no wait at all, or a fence one tick too early.
+        # The whole-ring last-use defects are executed by the host gate instead.
         variants = [('candidate', ring, marker, True),
-                    ('omit-last-use', ring, replace_once(marker,
-                     '    uniform_buffer.MarkDrawUse();\n    texture_buffer.MarkDrawUse();\n    texture_lf_buffer.MarkDrawUse();', ''), False),
-                    ('stamp-before-final-flush', replace_once(ring,
-                     'last_draw_use_tick = scheduler.CurrentTick();',
-                     'last_draw_use_tick = scheduler.CurrentTick() - 1;'), marker, False),
-                    ('omit-wrap-wait', replace_once(ring, 'scheduler.Wait(last_draw_use_tick);',
-                     '(void)last_draw_use_tick;'), marker, False)]
+                    ('omit-half-fence-wait', replace_once(ring, 'scheduler.Wait(fence);',
+                     '(void)fence;'), marker, False),
+                    ('stale-half-fence', replace_once(ring,
+                     'half_fence[active_half] = scheduler.CurrentTick();',
+                     'half_fence[active_half] = scheduler.CurrentTick() - 1;'), marker, False)]
         for label, ring_code, mark_code, positive in variants:
             case = output / label; case.mkdir()
             (case / 'fixture.cpp').write_text(fixture)
@@ -136,7 +140,7 @@ void main() { color=uvec4(u.value.x,texelFetch(proctex,0).x,texelFetch(lighting_
             require(compiled.returncode == 0, 'Vulkan fixture compile: ' + compiled.stderr.decode()[-6000:])
             result = command([case / 'fixture', *modules], case / 'run', 45)
             if positive:
-                require(result.returncode == 0 and b'PASS Vulkan cached lifetime cases=6 rendered=18 ' in result.stdout,
+                require(result.returncode == 0 and b'PASS Vulkan cached lifetime cases=6 rendered=42 ' in result.stdout,
                         'Vulkan candidate failure: ' + result.stderr.decode())
             else:
                 require(result.returncode == 23 and result.stderr == b'FAIL GPU cached draw bytes overwritten\n',

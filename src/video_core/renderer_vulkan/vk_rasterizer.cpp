@@ -83,12 +83,24 @@ RasterizerVulkan::RasterizerVulkan(Memory::MemorySystem& memory, Pica::PicaCore&
       runtime{instance, scheduler, renderpass_cache, update_queue, image_count},
       res_cache{memory, custom_tex_manager, runtime, regs, renderer},
       stream_buffer{instance, scheduler, BUFFER_USAGE, STREAM_BUFFER_SIZE},
-      uniform_buffer{instance, scheduler, vk::BufferUsageFlagBits::eUniformBuffer,
-                     UNIFORM_BUFFER_SIZE},
-      texture_buffer{instance, scheduler, vk::BufferUsageFlagBits::eUniformTexelBuffer,
-                     TextureBufferSize(instance)},
-      texture_lf_buffer{instance, scheduler, vk::BufferUsageFlagBits::eUniformTexelBuffer,
-                        TextureBufferSize(instance)},
+      uniform_buffer{instance,
+                     scheduler,
+                     vk::BufferUsageFlagBits::eUniformBuffer,
+                     UNIFORM_BUFFER_SIZE,
+                     BufferType::Stream,
+                     StreamBuffer::Reuse::TwoHalves},
+      texture_buffer{instance,
+                     scheduler,
+                     vk::BufferUsageFlagBits::eUniformTexelBuffer,
+                     TextureBufferSize(instance),
+                     BufferType::Stream,
+                     StreamBuffer::Reuse::TwoHalves},
+      texture_lf_buffer{instance,
+                        scheduler,
+                        vk::BufferUsageFlagBits::eUniformTexelBuffer,
+                        TextureBufferSize(instance),
+                        BufferType::Stream,
+                        StreamBuffer::Reuse::TwoHalves},
       async_shaders{Settings::values.async_shader_compilation.GetValue()} {
     // CodexAstraLocal: Launch-owned controls keep worker and renderer policy
     // fixed until the next game, independently of live UI preferences.
@@ -206,10 +218,13 @@ RasterizerVulkan::~RasterizerVulkan() {
              fixed_attribute_max_bytes, fixed_attribute_over_legacy);
     // CodexAstraUlt Log Line: Extend the input-only lifetime summary with the
     // quaternion-correction boundary; a killed process may skip this destructor.
+    // FableAi Log Line: lit_without_sign_correction replaces quaternion_interpolation.
+    // It counts lit draws the GPU shaded with no quaternion sign correction; those are
+    // no longer sent back to the CPU, so action=cpu covers only the fields before it.
     LOG_INFO(Render_Vulkan,
              "Uberhar GPU input fallback totals: zero_stride={} short_stride={} "
-             "default_attribute={} register_alias={} quaternion_interpolation={} "
-             "scope=rasterizer_lifetime action=cpu",
+             "default_attribute={} register_alias={} scope=rasterizer_lifetime action=cpu "
+             "lit_without_sign_correction={}",
              ready_vertex_zero_stride_rejections,
              ready_vertex_layout_rejections[static_cast<std::size_t>(
                  ReadyVertexPolicy::InputLayoutIssue::ShortStride)],
@@ -217,7 +232,7 @@ RasterizerVulkan::~RasterizerVulkan() {
                  ReadyVertexPolicy::InputLayoutIssue::DefaultAttribute)],
              ready_vertex_layout_rejections[static_cast<std::size_t>(
                  ReadyVertexPolicy::InputLayoutIssue::RegisterAlias)],
-             ready_vertex_quaternion_rejections);
+             ready_vertex_lit_without_sign_correction);
     if (ready_vertex_output_checks != 0) {
         // CodexAstraUlt Log Line: One optional-route coverage summary; neither
         // an un-rejected shader nor this count establishes general output parity.
@@ -722,23 +737,14 @@ bool RasterizerVulkan::AccelerateDrawBatchReady(bool is_indexed) {
         return false;
     }
     // CodexAstraUlt: The inherited Android accelerator disables geometry shaders
-    // even when that loses quaternion sign correction. Optional Combo promotion
-    // must retain the CPU triangle result when neither correction path is enabled;
-    // keep the Custom policy and driver workarounds unchanged.
-    if (!ReadyVertexPolicy::CanPreserveQuaternionInterpolation(
-            !regs.lighting.disable, instance.UseGeometryShaders(),
-            instance.IsFragmentShaderBarycentricSupported())) {
-        if (++ready_vertex_quaternion_rejections <= 4) {
-            // CodexAstraUlt Log Line: Bounded coverage evidence for the missing
-            // correction path, not a claim that a specific title's image is fixed.
-            LOG_INFO(Render_Vulkan,
-                     "Uberhar GPU input fallback: reason=quaternion_interpolation title={:016X} "
-                     "ordinal={} vertices={} action=cpu limit=4",
-                     pipeline_cache.GetProgramID(), ready_vertex_quaternion_rejections,
-                     regs.pipeline.num_vertices);
-        }
-        return false;
-    }
+    // even when that loses quaternion sign correction.
+    // FableAi: A lit draw is no longer kept on the CPU for that reason. When the device
+    // has neither correction path the GPU shades it uncorrected, as the stock path and
+    // Claudhar do, and the draw is counted below once it has really gone to the GPU.
+    // See LacksQuaternionSignCorrection for the figures behind this.
+    const bool lit_uncorrected = ReadyVertexPolicy::LacksQuaternionSignCorrection(
+        !regs.lighting.disable, instance.UseGeometryShaders(),
+        instance.IsFragmentShaderBarycentricSupported());
     // CodexAstraUlt: Contain the reproduced mapped-output W=0/W=1 difference
     // before any uploads. A never-written consumed W stays zero throughout the
     // CPU batch; retaining that whole batch also preserves register carry/FIFO.
@@ -800,7 +806,9 @@ bool RasterizerVulkan::AccelerateDrawBatchReady(bool is_indexed) {
         ready_vertex_attempt = false;
         ready_vertex_pipeline = nullptr;
     });
-    return AccelerateDrawBatch(is_indexed);
+    const bool drawn = AccelerateDrawBatch(is_indexed);
+    ready_vertex_lit_without_sign_correction += drawn && lit_uncorrected;
+    return drawn;
 }
 
 bool RasterizerVulkan::AccelerateDrawBatch(bool is_indexed) {

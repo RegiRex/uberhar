@@ -82,6 +82,8 @@ private:
                             bool right_eye, const Pica::ColorFill& color_fill);
 
 private:
+    // FableAi: VBlanks since the last new guest image; see SwapBuffers.
+    u32 unchanged_vblanks = 0;
     Pica::PicaCore& pica;
     Driver driver;
     RasterizerOpenGL rasterizer;

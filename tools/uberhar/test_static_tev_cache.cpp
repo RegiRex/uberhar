@@ -85,7 +85,7 @@ bool Spend(PipelineCache& p, bool partial, unsigned id, unsigned max_frames=32) 
     const u64 hash=1000+id;
     for(unsigned f=0;f<max_frames;++f) {
         for(unsigned n=0;n<16;++n) p.ready_cpu_bank->Observe(hash,key);
-        if (auto* slot=p.ready_cpu_bank->Reserve(hash,key,false,0,p.ready_optional_attempts,false)) {
+        if (auto* slot=p.ready_cpu_bank->Reserve(hash,key,false,p.ready_optional_attempts,false)) {
             p.ready_cpu_bank->AllocationFailed(*slot);
             return true;
         }
@@ -144,7 +144,7 @@ void SelectableCapacity() {
         // FableAi: The full tier starts with one work credit per slot of the largest bank.
         Require(p.ready_cpu_bank->TierCredits(0) == CpuFragmentPartitions::FullOwners &&
                 p.ready_cpu_bank->TierCredits(1) == 16 &&
-                p.ready_cpu_bank->WorkCredits() == 2 * ReadyCpuBank::CombinedLimit,
+                p.ready_cpu_bank->WorkCredits() == ReadyCpuBank::InitialWorkCredit,
                 "residency expansion changed compile credits");
         for (unsigned i = 0; i < full; ++i) Require(Spend(p, false, i), "fill selected full capacity");
         for (unsigned i = 0; i < 8; ++i) Require(Spend(p, true, 100 + i), "fill unchanged partial capacity");

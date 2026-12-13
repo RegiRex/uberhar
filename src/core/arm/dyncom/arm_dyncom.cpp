@@ -27,7 +27,9 @@ void ARM_DynCom::Run() {
     if (break_flag) [[unlikely]] {
         return;
     }
-    ExecuteInstructions(std::max<s64>(timer->GetDowncount(), 0));
+    // FableAi: The slice in instruction ticks, as for the recompiler, so a title at the
+    // New 3DS's clock runs a whole slice per call instead of a third of it.
+    ExecuteInstructions(timer->GetInstructionTicksLeft());
 }
 
 void ARM_DynCom::Step() {

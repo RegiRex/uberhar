@@ -7,6 +7,7 @@
 
 #include <array>
 #include <bitset>
+#include <chrono>
 #include <string>
 #include "common/file_util.h"
 #include "core/core.h"
@@ -233,6 +234,138 @@ TEST_CASE("CoreTiming[TickRemainder]", "[core]") {
     const s64 charged = before - timer->GetDowncount();
     REQUIRE(charged >= 999);
     REQUIRE(charged <= 1000);
+}
+
+// FableAi: Runs the budget the recompiler is given at many downcounts and carried
+// fractions and checks it is exact: charging it ends the slice, charging one instruction
+// less does not. The fractions come from AddTicks itself, in runs of 1, 2 and 7 ticks.
+static void CheckInstructionTicksLeft(Core::Timing& timing) {
+    auto timer = timing.GetTimer(0);
+    u32 checked = 0, one_left = 0;
+    for (const s64 slice : {s64{1}, s64{2}, s64{3}, s64{7}, s64{100}, s64{4'999}, s64{65'537},
+                            s64{MAX_SLICE_LENGTH}}) {
+        for (u64 warm_up = 0; warm_up < 40; ++warm_up) {
+            // A new slice, then a few short runs so that a fraction of a tick is carried.
+            timer->Advance();
+            timer->SetNextSlice(slice);
+            for (u64 i = 0; i < warm_up && timer->GetDowncount() > 1; ++i) {
+                timer->AddTicks(1 + (i * warm_up) % 3 * 3 % 7);
+            }
+            const s64 downcount = timer->GetDowncount();
+            if (downcount <= 0) {
+                REQUIRE(0 == timer->GetInstructionTicksLeft());
+                continue;
+            }
+            const u64 left = timer->GetInstructionTicksLeft();
+            REQUIRE(left >= 1);
+            // Asking is free: the same answer again and the downcount where it was.
+            REQUIRE(left == timer->GetInstructionTicksLeft());
+            REQUIRE(downcount == timer->GetDowncount());
+            // One instruction short of the budget leaves the slice unfinished, and that
+            // last instruction finishes it.
+            timer->AddTicks(left - 1);
+            REQUIRE(timer->GetDowncount() > 0);
+            one_left += timer->GetInstructionTicksLeft() == 1;
+            timer->AddTicks(1);
+            REQUIRE(timer->GetDowncount() <= 0);
+            REQUIRE(0 == timer->GetInstructionTicksLeft());
+            ++checked;
+        }
+    }
+    // Above 1:1 the short slices are used up by the warm-up runs and are not counted.
+    REQUIRE(checked > 100);
+    REQUIRE(one_left == checked);
+}
+
+// FableAi: At the Old 3DS's clock the budget is the downcount, as it always was.
+TEST_CASE("CoreTiming[InstructionTicksLeft 1:1]", "[core]") {
+    Core::Timing timing(1, 100);
+    auto timer = timing.GetTimer(0);
+    timer->Advance();
+    timer->SetNextSlice();
+    REQUIRE(static_cast<u64>(MAX_SLICE_LENGTH) == timer->GetInstructionTicksLeft());
+    timer->AddTicks(1'000);
+    REQUIRE(static_cast<u64>(MAX_SLICE_LENGTH - 1'000) == timer->GetInstructionTicksLeft());
+    CheckInstructionTicksLeft(timing);
+    // Back at 1:1 with a fraction left over from three times the clock.
+    timing.SetProcessorClockMultiplier(3);
+    timer->Advance();
+    timer->SetNextSlice();
+    timer->AddTicks(2);
+    timing.SetProcessorClockMultiplier(1);
+    REQUIRE(static_cast<u64>(timer->GetDowncount()) == timer->GetInstructionTicksLeft());
+    CheckInstructionTicksLeft(timing);
+}
+
+// FableAi: At the New 3DS's 804 MHz three instruction ticks make one system tick, so a
+// whole slice takes three times the downcount. Handing out the downcount itself, as
+// before, ended each run with two thirds of the slice left.
+TEST_CASE("CoreTiming[InstructionTicksLeft 804 MHz]", "[core]") {
+    Core::Timing timing(1, 100);
+    auto timer = timing.GetTimer(0);
+    timing.SetProcessorClockMultiplier(3);
+    timer->Advance();
+    timer->SetNextSlice(1'000);
+    const u64 left = timer->GetInstructionTicksLeft();
+    REQUIRE(left >= 2'999);
+    REQUIRE(left <= 3'001);
+    // The old budget: a third of the slice is charged and the rest is still to run.
+    timer->AddTicks(1'000);
+    REQUIRE(timer->GetDowncount() >= 666);
+    CheckInstructionTicksLeft(timing);
+}
+
+// FableAi: The governor grants any clock between the Old 3DS's and the one asked for, so
+// the scale is not a round fraction. This drives the real governor to such a grant.
+TEST_CASE("CoreTiming[InstructionTicksLeft governed clock]", "[core]") {
+    using G = Core::ClockGovernor;
+    Core::Timing timing(1, 100);
+    auto timer = timing.GetTimer(0);
+    timing.SetProcessorClockMultiplier(3);
+    const auto charged = [&](u64 ticks) {
+        timer->Advance();
+        timer->SetNextSlice();
+        const s64 before = timer->GetDowncount();
+        timer->AddTicks(ticks);
+        return before - timer->GetDowncount();
+    };
+    REQUIRE(charged(300'000) >= 99'999);
+    REQUIRE(charged(300'000) <= 100'000);
+    // Two stretches of VBlanks that took the host 30 ms each for 16.7 ms emulated, with
+    // the core never idle: the clock is lowered to 3 * Aim * 16715 / 30000, about 1.42.
+    for (u32 i = 0; i < 2 * G::StretchVBlanks; ++i) {
+        timer->Advance();
+        timer->SetNextSlice();
+        timer->AddTicks(timer->GetInstructionTicksLeft());
+        timing.GovernProcessorClock(std::chrono::microseconds{16'715},
+                                    std::chrono::microseconds{30'000});
+    }
+    const double granted = 3.0 * G::Aim * 16'715 / 30'000;
+    REQUIRE(static_cast<double>(charged(300'000)) == Catch::Approx(300'000 / granted).margin(1));
+    CheckInstructionTicksLeft(timing);
+}
+
+// FableAi: The user's clock percentage multiplies with the title's clock. Under 100% an
+// instruction costs more than one system tick (the budget is smaller than the downcount),
+// and odd percentages give scales that no power of two divides.
+TEST_CASE("CoreTiming[InstructionTicksLeft clock percentage]", "[core]") {
+    Core::Timing timing(1, 100);
+    auto timer = timing.GetTimer(0);
+    // 40%: 2.5 system ticks per instruction.
+    timing.UpdateClockSpeed(40);
+    timer->Advance();
+    timer->SetNextSlice(1'000);
+    REQUIRE(400 == timer->GetInstructionTicksLeft());
+    timer->SetNextSlice(1'001);
+    REQUIRE(401 == timer->GetInstructionTicksLeft());
+    CheckInstructionTicksLeft(timing);
+    for (const u32 percentage : {5u, 25u, 37u, 73u, 99u, 101u, 173u, 400u}) {
+        for (const u32 multiplier : {1u, 3u}) {
+            timing.SetProcessorClockMultiplier(multiplier);
+            timing.UpdateClockSpeed(percentage);
+            CheckInstructionTicksLeft(timing);
+        }
+    }
 }
 
 // FableAi: The governor's decision for one measured stretch.

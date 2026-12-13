@@ -177,8 +177,9 @@ public:
         parent.GetTimer().AddTicks(ticks);
     }
     std::uint64_t GetTicksRemaining() override {
-        s64 ticks = parent.GetTimer().GetDowncount();
-        return static_cast<u64>(ticks <= 0 ? 0 : ticks);
+        // FableAi: The budget is counted in instruction ticks, the unit AddTicks above is
+        // given. The downcount is in system ticks, which is the same only at a 1:1 clock.
+        return parent.GetTimer().GetInstructionTicksLeft();
     }
     std::uint64_t GetTicksForCode(bool is_thumb, VAddr, std::uint32_t instruction) override {
         return Core::TicksForInstruction(is_thumb, instruction);

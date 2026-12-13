@@ -40,7 +40,12 @@ public:
     // configurations rarely collides.
     static constexpr std::size_t Slots = Partitions::Slots, Observations = 1024,
                                  CpuAttempts = Partitions::CpuAttempts;
-    static constexpr std::size_t CombinedLimit = 256;
+    // FableAi: Builds this bank may start before its shared allowance has to refill.
+    // It replaces CombinedLimit, a 256-pipeline ceiling this bank shared with the
+    // GPU-vertex bank: each bank counted the other's pipelines against it, so a full
+    // CPU bank left the GPU-vertex bank almost no room. Each bank now has only its own
+    // ceiling (here Capacity()) and its own allowance.
+    static constexpr std::size_t InitialWorkCredit = 512;
     // FableAi: Requests was 16: a configuration had to be drawn 16 times within 8 swaps
     // to earn a specialized pipeline. One drawn once per frame can reach 8 at most, so
     // it never qualified however long the game ran. Those are typically the large
@@ -173,24 +178,25 @@ public:
 
     // FableAi: Emulation thread. Names the first rule CanCreate would refuse this key
     // on, without changing any counter; None means CanCreate would accept it.
-    Refusal WhyNot(std::size_t other_owned, bool external_pending, const Key& key) const {
+    Refusal WhyNot(bool external_pending, const Key& key) const {
         const auto partition = Partitions::Index(key);
         if (!DemandBudget(partition) || !AnyTierCredit()) return Refusal::Budget;
-        if (Owned(partition) >= partitions.Owners(partition) || owned >= active_slots ||
-            other_owned >= CombinedLimit - owned) return Refusal::Full;
+        if (Owned(partition) >= partitions.Owners(partition) || owned >= active_slots)
+            return Refusal::Full;
         if (external_pending || Jobs() >= MaxJobs ||
             (last_admission && swap - *last_admission < Interval))
             return Refusal::Busy;
         return Refusal::None;
     }
 
-    bool CanCreate(std::size_t other_owned, std::size_t combined_attempts,
-                   bool external_pending) {
+    // FableAi: external_pending is the one link left to the GPU-vertex bank: both banks
+    // build on the same single worker, and a GPU-vertex build in flight defers this one.
+    bool CanCreate(std::size_t combined_attempts, bool external_pending) {
         if (disabled || !shared_credit.Available() || !AnyTierCredit()) {
             ++stats.exhausted;
             return false;
         }
-        if (owned >= active_slots || other_owned >= CombinedLimit - owned) {
+        if (owned >= active_slots) {
             return false;
         }
         return !external_pending && Jobs() < MaxJobs &&
@@ -199,19 +205,18 @@ public:
 
     // CodexAstraLocal: Count in-flight, failed and retiring owners against their
     // original partition until physical destruction publishes completion.
-    bool CanCreate(std::size_t other_owned, std::size_t combined_attempts,
-                   bool external_pending, const Key& key) {
+    bool CanCreate(std::size_t combined_attempts, bool external_pending, const Key& key) {
         const auto partition = Partitions::Index(key);
         if (!DemandBudget(partition)) { ++stats.exhausted; return false; }
         return Owned(partition) < partitions.Owners(partition) &&
-               CanCreate(other_owned, combined_attempts, external_pending);
+               CanCreate(combined_attempts, external_pending);
     }
 
     // CodexAstraLocal: Reserve counts the slot and renewable work token before
     // allocation. Allocation/queue failures cannot create an unaccounted owner.
-    Slot* Reserve(u64 hash, const Key& key, bool lit, std::size_t other_owned,
-                  std::size_t& combined_attempts, bool external_pending) {
-        if (!CanCreate(other_owned, combined_attempts, external_pending, key) || Failed(hash, key))
+    Slot* Reserve(u64 hash, const Key& key, bool lit, std::size_t& combined_attempts,
+                  bool external_pending) {
+        if (!CanCreate(combined_attempts, external_pending, key) || Failed(hash, key))
             return nullptr;
         const auto& seen = observations[ObservationIndex(hash, key)];
         if (!seen.key || seen.hash != hash || !(*seen.key == key) ||
@@ -292,10 +297,9 @@ public:
     // worker drain. Invalidation is at that boundary; GPU completion and compiler
     // release remain independent. At most one destroy job exists, and its owner
     // remains in the fixed slot until the worker publishes completion.
-    template<class Queue, class Invalidate>
-    void FrameAfterDrain(u64 known_gpu_tick, std::size_t other_owned,
-                         std::size_t combined_attempts, bool external_pending, Queue& queue,
-                         Invalidate invalidate) {
+    template <class Queue, class Invalidate>
+    void FrameAfterDrain(u64 known_gpu_tick, std::size_t combined_attempts, bool external_pending,
+                         Queue& queue, Invalidate invalidate) {
         if (swap == std::numeric_limits<u64>::max()) { disabled = true; return; }
         ++swap;
         RefillWork(CompileBudget::NowMs());
@@ -319,8 +323,7 @@ public:
         // CodexAstraLocal: Retire only to make a physically necessary replacement
         // while creation tokens remain. One in-flight retirement prevents one miss
         // from emptying the bank before its first replacement can be admitted.
-        const bool pressure = owned == active_slots || other_owned >= CombinedLimit - owned ||
-                              PartitionPressure();
+        const bool pressure = owned == active_slots || PartitionPressure();
         bool retiring = false;
         for (const auto& slot : ActiveSlots())
             retiring |= slot.state == State::Retired || slot.state == State::DestroyQueued;
@@ -328,9 +331,9 @@ public:
             Slot* oldest{};
             for (auto& slot : ActiveSlots()) {
                 if ((slot.state != State::Ready && slot.state != State::Failed) ||
-                    !Released(slot) || !ReplacementDemand(slot, other_owned) ||
-                    (slot.state != State::Failed &&
-                                        swap - slot.last_requested < Window)) continue;
+                    !Released(slot) || !ReplacementDemand(slot) ||
+                    (slot.state != State::Failed && swap - slot.last_requested < Window))
+                    continue;
                 if (!oldest || (slot.state == State::Failed && oldest->state != State::Failed) ||
                     (slot.state == oldest->state && slot.last_requested < oldest->last_requested))
                     oldest = &slot;
@@ -393,10 +396,13 @@ public:
             visitor(i + 1, *entry.key, entry.hash, entry.failed);
         }
     }
-    // CodexAstraLocal: Shared GPU/CPU optional work has one renewable allowance.
-    // The caller charges before allocating a GPU owner; failure keeps its cost.
-    bool ExternalWorkAvailable() const { return !disabled && shared_credit.Available(); }
-    bool SpendExternalWork() { return !disabled && shared_credit.Spend(); }
+    // FableAi: Takes one build from the allowance shared by this bank's tiers without
+    // starting a build; false when it is empty. The renderer does not call it (the
+    // GPU-vertex bank used to, and now has an allowance of its own); the host checks use
+    // it to empty the allowance.
+    bool SpendWork() {
+        return !disabled && shared_credit.Spend();
+    }
     void RefillWork(u64 now_ms) {
         shared_credit.Refill(now_ms);
         for (auto& credit : partition_credit) credit.Refill(now_ms);
@@ -498,19 +504,18 @@ private:
                 return true;
         return false;
     }
-    bool ReplacementDemand(const Slot& slot, std::size_t other_owned) const {
+    bool ReplacementDemand(const Slot& slot) const {
         if constexpr (Partitions::Count == 1) return true;
         const auto partition = Partitions::Index(*slot.observation);
         return DemandBudget(partition) && FreshDemand(partition) &&
-               (Owned(partition) >= partitions.Owners(partition) ||
-                other_owned >= CombinedLimit - owned);
+               Owned(partition) >= partitions.Owners(partition);
     }
     // CodexAstraLocal: Preserve startup burst capacity; subsequently admit at
     // most two shared builds/sec, two full PSOs/sec and one partial PSO/sec.
-    // FableAi: The shared allowance starts at twice the combined ceiling: the CPU bank
-    // and the GPU-vertex bank each draw on it, and at 256 it ran out before a full CPU
-    // tier and the partial tier had both spent their own startup credit.
-    CompileBudget shared_credit{2 * CombinedLimit, 500};
+    // FableAi: Only this bank's tiers draw on the shared allowance. At 256 it ran out
+    // before a full CPU tier and the partial tier had both spent their own startup
+    // credit, hence 512.
+    CompileBudget shared_credit{InitialWorkCredit, 500};
     std::array<CompileBudget, Partitions::Count> partition_credit = [] {
         if constexpr (Partitions::Count == 1)
             return std::array{CompileBudget{Partitions::Attempts(0), 500}};

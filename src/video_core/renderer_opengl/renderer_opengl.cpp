@@ -110,6 +110,15 @@ void RendererOpenGL::SwapBuffers() {
 
     render_window.SetupFramebuffer();
 
+    // FableAi: The option to show only changed images is now on by default. A change
+    // with no new guest image, such as a new layout, is still shown within six VBlanks,
+    // as in the Vulkan renderer.
+    unchanged_vblanks = Core::PerfStats::game_frames_updated ? 0 : unchanged_vblanks + 1;
+    if (Settings::values.use_skip_duplicate_frames.GetValue() && unchanged_vblanks >= 6) {
+        Core::PerfStats::game_frames_updated = true;
+        unchanged_vblanks = 0;
+    }
+
     PrepareRendertarget();
     RenderScreenshot();
     isSecondaryWindow = false;

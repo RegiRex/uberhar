@@ -16,7 +16,27 @@ constexpr u32 MinVertices = 96;
 constexpr u32 MaxVertices = 65535;
 constexpr u32 MaxUploadBytes = 4 * 1024 * 1024;
 constexpr std::size_t MaxPrograms = 128;
+// FableAi: MaxPipelines is the GPU-vertex bank's own ceiling. It used to be one figure
+// shared with the CPU fragment bank: Xenoblade's CPU bank held 247 of the 256, which left
+// nine GPU-vertex pipelines for a game that needs hundreds. The two banks now count only
+// their own pipelines, so up to 256 of each may exist.
 constexpr std::size_t MaxPipelines = 256;
+// FableAi: The GPU-vertex bank's own build allowance (see CompileBudget): 256 builds at
+// once, then one more every 500 ms. It used to spend the CPU fragment bank's allowance,
+// and that bank refuses all new work when its allowance is empty.
+constexpr u64 InitialWorkCredit = 256;
+constexpr u64 WorkRefillMs = 500;
+// FableAi: A GPU-vertex pipeline may be retired to make room only after this many
+// frames without a request (TickFrame counts them). It was 8, which is 33 to 130 ms:
+// a pipeline that was merely off screen for a moment was destroyed and then rebuilt,
+// and one such build took up to 1.7 s of driver time on Turnip. 150 frames is a few
+// seconds. It is not longer because a fragment module can only be reclaimed after
+// every GPU-vertex pipeline using it has retired.
+constexpr u64 IdleFramesBeforeRetire = 150;
+// FableAi: The window when the retirement is to free a fragment module instead. A full
+// module map keeps new effects on the generic shader for both banks, so a pipeline that
+// pins a module gets only the few frames it had before the long window existed.
+constexpr u64 IdleFramesBeforeModuleRetire = 8;
 // AstraPro: Shader topology also assembles independent triples when no guest GS
 // runs and no winding request is pending. IsEmpty alone does NOT prove winding
 // is clear: an earlier GS emitter can leave a request for the next triangle.
@@ -46,11 +66,20 @@ constexpr bool IsEligible(Admission admission) {
     return admission == Admission::List || admission == Admission::ShaderList;
 }
 // CodexAstraUlt: CPU triangle submission aligns opposite quaternion signs before
-// interpolation. A lit GPU draw needs the enabled geometry or barycentric path
-// to preserve that result; raw per-vertex quaternions are not equivalent.
-constexpr bool CanPreserveQuaternionInterpolation(bool lighting_enabled, bool geometry_shader,
-                                                  bool barycentric) {
-    return !lighting_enabled || geometry_shader || barycentric;
+// interpolation; raw per-vertex quaternions are not equivalent.
+// FableAi: This no longer refuses a draw. It returns true for a lit draw that the GPU
+// shades with no sign correction, because the device has neither geometry shaders nor
+// VK_KHR_fragment_shader_barycentric; the caller only counts those. Refusing them kept
+// 1,981,302 of 2,183,928 eligible Xenoblade draws on the CPU, on drivers that offer
+// neither path. Stock Azahar on Android and Claudhar shade the same draws this way and
+// the owner accepts that image. Where a correction path exists the shaders still use
+// it, exactly as before. Not measured on a device yet: the same draw is corrected while
+// its pipeline is still being built and it runs on the CPU, and uncorrected afterwards,
+// so a triangle whose vertices carry opposite-sign quaternions can change its lighting
+// when the pipeline becomes ready or is retired.
+constexpr bool LacksQuaternionSignCorrection(bool lighting_enabled, bool geometry_shader,
+                                             bool barycentric) {
+    return lighting_enabled && !geometry_shader && !barycentric;
 }
 // CodexAstraUlt-2: CPU input transport repeats an active zero-stride source,
 // while the inherited GPU uploader omits it. Keep these draws on CPU until
@@ -121,7 +150,17 @@ inline InputLayoutIssue ClassifyInputLayout(const Pica::PipelineRegs& pipeline,
 constexpr bool CanSelect(bool done, bool failed, u64 expected, u64 actual) {
     return done && !failed && expected == actual;
 }
+// FableAi: resident counts GPU-vertex pipelines only, including one being destroyed.
+constexpr bool AtCeiling(std::size_t resident) {
+    return resident >= MaxPipelines;
+}
 constexpr bool CanQueue(std::size_t resident, bool pending) {
-    return resident < MaxPipelines && !pending;
+    return !AtCeiling(resident) && !pending;
+}
+// FableAi: True when a pipeline last requested in frame last_request may be retired in
+// the given frame.
+constexpr bool IdleLongEnough(u64 frame, u64 last_request, bool for_module = false) {
+    return frame - last_request >=
+           (for_module ? IdleFramesBeforeModuleRetire : IdleFramesBeforeRetire);
 }
 } // namespace Vulkan::ReadyVertexPolicy

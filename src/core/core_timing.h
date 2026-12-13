@@ -209,6 +209,13 @@ public:
 
         s64 GetDowncount() const;
 
+        // FableAi: The number of instruction ticks to run so that AddTicks brings the
+        // downcount to 0 or below, and not one more. The downcount is in system ticks;
+        // at a processor clock other than 1:1 an instruction costs a fraction of one, so
+        // the recompiler must not take the downcount as its budget. Emulation thread;
+        // reads the timer and changes nothing.
+        u64 GetInstructionTicksLeft() const;
+
         void ForceExceptionCheck(s64 cycles);
 
         void MoveEvents();

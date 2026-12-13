@@ -4,8 +4,9 @@
 
 #pragma once
 
-#include <optional>
+#include <array>
 #include <memory> // CodexAstraLocal: Queued coherent uploads retain their allocation.
+#include <optional>
 #include <span>
 #include <tuple>
 #include <vector>
@@ -65,9 +66,27 @@ public:
         mutable bool published{}; // Single Vulkan-worker consumer, never shared between threads.
     };
 
+    // FableAi: How a ring reuses its bytes. WholeRing is the inherited behaviour: fill to
+    // the end, start again at 0, and wait per range on the previous lap's upload ticks.
+    // TwoHalves is for the rings whose blocks are uploaded once and then read by many
+    // later draws (uniforms and lookup tables); see the proof above Map in the .cpp file.
+    enum class Reuse : u8 {
+        WholeRing,
+        TwoHalves,
+    };
+
     explicit StreamBuffer(const Instance& instance, Scheduler& scheduler,
                           vk::BufferUsageFlags usage, u64 size,
                           BufferType type = BufferType::Stream);
+    // FableAi: Builds the ring exactly as the constructor above does and then selects how
+    // it is reused. Delegating keeps the whole-ring constructor, which the vertex, upload
+    // and download rings use, unchanged. Called once per ring on the render thread, before
+    // the first Map.
+    explicit StreamBuffer(const Instance& instance, Scheduler& scheduler,
+                          vk::BufferUsageFlags usage, u64 size, BufferType type, Reuse reuse)
+        : StreamBuffer{instance, scheduler, usage, size, type} {
+        two_halves = reuse == Reuse::TwoHalves;
+    }
     ~StreamBuffer();
 
     /**
@@ -83,6 +102,9 @@ public:
     // CodexAstraLocal: Cached shader ranges can be consumed without a new
     // Commit. The owner calls this after the actual draw enqueue, at its final
     // tick, so wrap cannot overwrite bytes still referenced by that draw.
+    // FableAi: Only a whole ring's wrap reads this stamp. A two-half ring takes its fence
+    // from the scheduler tick when it leaves a half, which covers every draw recorded
+    // before that moment whether or not it was marked.
     void MarkDrawUse() noexcept;
     void ReportWrapWaits() const;
 
@@ -155,9 +177,20 @@ private:
     u64 last_draw_use_tick{};
 
     // FableAi: How often and for how long a ring wrap made the render thread flush and
-    // wait for the GPU (see Map). Reported by ReportWrapWaits at renderer teardown.
+    // wait for the GPU (see Map). Reported by ReportWrapWaits at renderer teardown. A
+    // two-half ring counts only the switches whose fence the GPU had not yet passed.
     u64 wrap_waits{};
     u64 wrap_wait_ns{};
+
+    // FableAi: Two-half reuse (Reuse::TwoHalves; see the proof above Map). active_half is
+    // the half new uploads go to: 0 is [0, half), 1 is [half, size). half_fence[h] is the
+    // scheduler tick that was current when half h was last left, or 0 if it never was;
+    // every draw that reads half h was recorded at or before that tick. half_switches
+    // counts the switches so the teardown line shows the ring was exercised.
+    bool two_halves{};
+    u32 active_half{};
+    std::array<u64, 2> half_fence{};
+    u64 half_switches{};
 
     std::vector<Watch> current_watches;           ///< Watches recorded in the current iteration.
     std::size_t current_watch_cursor{};           ///< Count of watches, reset on invalidation.

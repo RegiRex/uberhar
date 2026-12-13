@@ -107,6 +107,19 @@ int main() {
           "Production Vulkan Shader/List mapping changed");
     Check(CanQueue(0,false) && CanQueue(255,false) && !CanQueue(256,false) && !CanQueue(0,true),
           "Speculation budget failed");
+    // FableAi: The bank's own figures: its ceiling, when a pipeline counts as idle, and
+    // which lit draws go to the GPU with no quaternion sign correction.
+    Check(!AtCeiling(MaxPipelines-1) && AtCeiling(MaxPipelines) && MaxPipelines == 256 &&
+          InitialWorkCredit == 256 && WorkRefillMs == 500,
+          "GPU-vertex bank ceiling or allowance changed");
+    Check(IdleFramesBeforeRetire == 150 && !IdleLongEnough(1000,1000) &&
+          !IdleLongEnough(1149,1000) && IdleLongEnough(1150,1000),
+          "GPU-vertex idle window changed");
+    Check(LacksQuaternionSignCorrection(true,false,false) &&
+          !LacksQuaternionSignCorrection(false,false,false) &&
+          !LacksQuaternionSignCorrection(true,true,false) &&
+          !LacksQuaternionSignCorrection(true,false,true),
+          "Uncorrected lit draw classification changed");
 
     u64 gpu = 0, cpu = 0, serial = 0;
     for (u64 id = 0; id < 200000; ++id) {

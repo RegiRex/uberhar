@@ -35,13 +35,14 @@ struct CpuFragmentPartitions {
     // Only the construction-frozen active prefix is scanned or admitted.
     // FableAi: Storage for the largest bank (see Large). The active prefix is still
     // chosen once at construction, so a small bank behaves as before. FullOwners plus
-    // the partial tier equals the cache's combined ceiling of 256 pipelines.
+    // the partial tier is this bank's own ceiling of 256 pipelines; the GPU-vertex bank
+    // has a separate ceiling and is not counted here.
     static constexpr std::size_t FullOwners = 248;
     static constexpr std::size_t Slots = FullOwners + StaticTevPolicy::MaxPsoOwners,
                                  CpuAttempts = 64 + StaticTevPolicy::MaxPsoAttempts, Count = 2;
     explicit constexpr CpuFragmentPartitions(bool expanded = false) : full_owners{expanded ? 16U : 8U} {}
-    // FableAi: The bank the renderer uses holds as many full specialized pipelines as
-    // the combined ceiling allows (248), instead of 8 or 16. Measured on the Thor in
+    // FableAi: The bank the renderer uses holds 248 full specialized pipelines, instead
+    // of 8 or 16. Measured on the Thor in
     // Fire Emblem at 4x (Combo, cold): a 16-slot bank, then 64, then 128 each filled
     // during the first mission, and about 56,000 draws went to the generic shader each
     // time, most of them in the combat scene where the GPU was 98-99% busy. A

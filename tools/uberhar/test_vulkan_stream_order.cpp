@@ -357,6 +357,9 @@ public:
     void SubmitExecution(vk::Semaphore, vk::Semaphore);
     void AllocateWorkerCommandBuffers();
     u64 CurrentTick() const { return master_semaphore->CurrentTick(); }
+    // FableAi: The extracted Map asks this on its two-half path, which this fixture's
+    // whole-ring geometry buffer never takes.
+    bool IsFree(u64 tick) const { return master_semaphore->IsFree(tick); }
     void MarkStateNonDirty(StateFlags flag) noexcept { state |= flag; }
     bool IsStateDirty(StateFlags flag) const noexcept { return False(state & flag); }
 };
@@ -447,6 +450,12 @@ public:
     // FableAi: Mirrors the production wrap-wait counters that the extracted Map updates.
     u64 wrap_waits{};
     u64 wrap_wait_ns{};
+    // FableAi: Mirrors the production two-half state. It stays off: this is the geometry
+    // ring, which reuses the whole ring as before.
+    bool two_halves{};
+    u32 active_half{};
+    std::array<u64, 2> half_fence{};
+    u64 half_switches{};
     std::shared_ptr<Allocation> allocation;
 
     StreamBuffer(const Instance&, Scheduler&, u32);

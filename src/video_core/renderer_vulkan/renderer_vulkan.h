@@ -95,7 +95,7 @@ private:
     bool TryRenderScreenshotWithHostMemory();
     void PrepareDraw(Frame* frame, const Layout::FramebufferLayout& layout);
     void RenderToWindow(PresentWindow& window, const Layout::FramebufferLayout& layout,
-                        bool flipped);
+                        bool flipped, bool present_image);
 
     void DrawScreens(Frame* frame, const Layout::FramebufferLayout& layout, bool flipped);
     void DrawBottomScreen(const Layout::FramebufferLayout& layout,
@@ -154,6 +154,11 @@ private:
     bool isSecondaryWindow;
     bool secondaryWindowEnabled;
     bool screenRendered;
+    // FableAi: VBlanks in a row at which the game showed no new image, counted in
+    // SwapBuffers on the emulation thread. At MAX_UNCHANGED_VBLANKS the image is
+    // presented anyway. Belongs to the renderer, so a new renderer starts from 0.
+    static constexpr u32 MAX_UNCHANGED_VBLANKS = 6;
+    u32 unchanged_vblanks = 0;
 };
 
 } // namespace Vulkan

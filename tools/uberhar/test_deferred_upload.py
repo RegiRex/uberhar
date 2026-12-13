@@ -86,7 +86,9 @@ constexpr u64 WATCHES_RESERVE_CHUNK=2;
 class Instance {public: mutable u64 freed{};vk::Device GetDevice()const{return{};}
 u64 NonCoherentAtomSize()const{return 16;}void RecordRawStreamFree(u64 n)const{freed+=n;}};
 class Scheduler {public:u64 tick=1;std::vector<u64> waits;std::function<void(u64)> on_wait;
-u64 CurrentTick()const{return tick;}void Wait(u64 t){waits.push_back(t);if(on_wait)on_wait(t);}};
+u64 CurrentTick()const{return tick;}void Wait(u64 t){waits.push_back(t);if(on_wait)on_wait(t);}
+// FableAi: Only the two-half path of the extracted Map asks this; these rings are whole rings.
+bool IsFree(u64)const{return false;}};
 '''
 # CodexAstraLocal: Backing storage belongs to this fixture. Actual shared
 # Allocation destruction must still issue exactly one unmap/destroy/free.

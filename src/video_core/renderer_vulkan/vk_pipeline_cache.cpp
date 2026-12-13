@@ -175,10 +175,16 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
     }
     // CodexAstraLocal TEST-ONLY LOG: Report the frozen capacity, not a later UI
     // preference. This is a resident owner bound, not bytes or compiler concurrency.
-    if (ready_cpu_bank) LOG_INFO(Render_Vulkan,
-        "Uberhar CPU pipeline capacity: full={} partial={} total={} "
-        "initial_full_credit=64 initial_partial_credit=16 shared_credit=256 launch_owned=true",
-        ready_cpu_bank->Capacity(0), ready_cpu_bank->Capacity(1), ready_cpu_bank->Capacity());
+    if (ready_cpu_bank)
+        LOG_INFO(
+            Render_Vulkan,
+            "Uberhar CPU pipeline capacity: full={} partial={} total={} "
+            "initial_full_credit={} initial_partial_credit={} shared_credit={} launch_owned=true "
+            "gpu_vertex_capacity={} gpu_vertex_credit={} banks=separate",
+            ready_cpu_bank->Capacity(0), ready_cpu_bank->Capacity(1), ready_cpu_bank->Capacity(),
+            ready_cpu_bank->TierCredits(0), ready_cpu_bank->TierCredits(1),
+            ready_cpu_bank->WorkCredits(), ReadyVertexPolicy::MaxPipelines,
+            ready_gpu_credit.Credits());
     scheduler.RegisterOnDispatch([this] { update_queue.Flush(); });
     profile = Pica::Shader::Profile{
         .enable_accurate_mul = false,
@@ -1301,15 +1307,16 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
                 const bool pending =
                     (warming_ready_vertex && !warming_ready_vertex->IsDone()) ||
                     retiring_ready_gpu_active;
-                const bool capacity = ready_cpu_bank->CanCreate(ready_vertex_pipelines.size() + retiring_ready_gpu_active,
-                    ready_optional_attempts, pending, observation);
+                // FableAi: The bank counts only its own pipelines; GPU-vertex pipelines
+                // have their own ceiling and no longer take room from it.
+                const bool capacity =
+                    ready_cpu_bank->CanCreate(ready_optional_attempts, pending, observation);
                 // FableAi: Record which rule refused, so the log separates a full bank
                 // from an empty work budget and from a build already in flight.
                 const auto count_refusal = [&] {
                     ++ready_cpu_capped;
-                    ++ready_cpu_refusals[static_cast<std::size_t>(ready_cpu_bank->WhyNot(
-                        ready_vertex_pipelines.size() + retiring_ready_gpu_active, pending,
-                        observation))];
+                    ++ready_cpu_refusals[static_cast<std::size_t>(
+                        ready_cpu_bank->WhyNot(pending, observation))];
                 };
                 if (!candidate.fragment) {
                     ++ready_cpu_dependencies;
@@ -1328,8 +1335,8 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
                     else count_refusal();
                     return;
                 }
-                auto* slot = ready_cpu_bank->Reserve(observed_hash, observation,
-                    virtual_fs_config->lighting.enable.Value() != 0, ready_vertex_pipelines.size() + retiring_ready_gpu_active,
+                auto* slot = ready_cpu_bank->Reserve(
+                    observed_hash, observation, virtual_fs_config->lighting.enable.Value() != 0,
                     ready_optional_attempts, pending);
                 if (!slot) { ++ready_cpu_deferred; return; }
                 // CodexAstraLocal: Both eight-owner partitions charge their own
@@ -1386,16 +1393,19 @@ void PipelineCache::CompleteReadyCpuDraw(CpuFragmentToken token) {
 // separately requires final compiler release and known completed GPU use.
 void PipelineCache::RetireReadyCpuAfterWorkerDrain() {
     ++optional_frame;
+    // FableAi: Once a frame, on the emulation thread: earn back GPU-vertex build credit.
+    ready_gpu_credit.Refill(CompileBudget::NowMs());
     RetireReadyGpuAfterWorkerDrain();
     if (curr_disk_cache) curr_disk_cache->ReclaimOptionalAfterDrain(optional_frame);
     if (!ready_cpu_bank) return;
     const bool pending = (warming_ready_vertex && !warming_ready_vertex->IsDone()) ||
                          retiring_ready_gpu_active;
     ready_cpu_bank->FrameAfterDrain(scheduler.GetMasterSemaphore()->KnownGpuTick(),
-        ready_vertex_pipelines.size() + retiring_ready_gpu_active, ready_optional_attempts, pending, *ready_vertex_worker,
-        [this](GraphicsPipeline* owner) {
-            if (bound_pipeline == owner) bound_pipeline = nullptr;
-        });
+                                    ready_optional_attempts, pending, *ready_vertex_worker,
+                                    [this](GraphicsPipeline* owner) {
+                                        if (bound_pipeline == owner)
+                                            bound_pipeline = nullptr;
+                                    });
 }
 
 // CodexAstraLocal: GPU candidates obey the same actual-enqueue stamp as CPU
@@ -1407,16 +1417,21 @@ void PipelineCache::CompleteReadyGpuDraw(GraphicsPipeline* pipeline) {
 bool PipelineCache::OptionalGpuAdmissionAvailable() {
     // CodexAstraLocal: End-to-end viability precedes optional module work; ready
     // pipeline/module lookups do not depend on this new-work condition.
-    const auto resident = ready_vertex_pipelines.size() + ReadyCpuOwned() + retiring_ready_gpu_active;
+    // FableAi: Count GPU-vertex pipelines only (one being destroyed included). The CPU
+    // fragment bank's pipelines were added here when the two shared one ceiling.
+    const auto resident = ready_vertex_pipelines.size() + retiring_ready_gpu_active;
+    const bool credit = ready_gpu_credit.Available();
     // CodexAstraLocal: Missing modules cannot reach the later PSO cap branch.
     // Retain real resident pressure here so safe retirement can admit unseen
     // shader demand after the bank fills; pending work alone is not pressure.
-    if (resident >= ReadyVertexPolicy::MaxPipelines) ready_gpu_pressure = true;
+    // FableAi: Nor is an empty build allowance: retiring a pipeline then frees a place
+    // that nothing can be built into yet.
+    if (credit && ReadyVertexPolicy::AtCeiling(resident))
+        ready_gpu_pressure = true;
     const bool pending = !ready_cpu_bank || ready_cpu_bank->AnyJob() ||
         retiring_ready_gpu_active || (warming_ready_vertex && !warming_ready_vertex->IsDone()) ||
         (curr_disk_cache && curr_disk_cache->OptionalFragmentPending());
-    return ready_cpu_bank && ready_cpu_bank->ExternalWorkAvailable() &&
-        ReadyVertexPolicy::CanQueue(resident, pending);
+    return ready_cpu_bank && credit && ReadyVertexPolicy::CanQueue(resident, pending);
 }
 
 bool PipelineCache::OptionalShaderReferenced(const Shader* shader) const {
@@ -1441,17 +1456,26 @@ void PipelineCache::RetireReadyGpuAfterWorkerDrain() {
         if (!retiring_ready_gpu_done.load(std::memory_order_acquire)) return;
         retiring_ready_gpu_active = false;
     }
-    if (!ready_gpu_pressure || !ready_vertex_worker || !ready_cpu_bank ||
-        !ready_cpu_bank->ExternalWorkAvailable() ||
+    // FableAi: Whoever raises ready_gpu_pressure has already checked that a replacement
+    // can be built: PrepareReadyGpuVertex and OptionalGpuAdmissionAvailable raise it only
+    // with GPU-vertex credit in hand, and the fragment-module reclaim raises it to free
+    // a module, which needs no GPU-vertex credit. So no allowance is checked here; if
+    // it were, an empty GPU-vertex allowance would keep modules pinned.
+    const bool for_module = ready_gpu_module_pressure;
+    if ((!ready_gpu_pressure && !for_module) || !ready_vertex_worker || !ready_cpu_bank ||
         (ready_cpu_bank && ready_cpu_bank->AnyJob()) ||
         (warming_ready_vertex && !warming_ready_vertex->IsDone()) ||
-        (curr_disk_cache && curr_disk_cache->OptionalFragmentPending())) return;
+        (curr_disk_cache && curr_disk_cache->OptionalFragmentPending()))
+        return;
     auto victim = ready_vertex_pipelines.end();
     const u64 completed = scheduler.GetMasterSemaphore()->KnownGpuTick();
     for (auto it = ready_vertex_pipelines.begin(); it != ready_vertex_pipelines.end(); ++it) {
         const auto& owner = it->second;
-        if (!owner->OptionalReleased() || optional_frame - owner->OptionalLastRequest() < 8 ||
-            completed < owner->OptionalLastTick()) continue;
+        if (!owner->OptionalReleased() ||
+            !ReadyVertexPolicy::IdleLongEnough(optional_frame, owner->OptionalLastRequest(),
+                                               for_module) ||
+            completed < owner->OptionalLastTick())
+            continue;
         if (victim == ready_vertex_pipelines.end() ||
             owner->OptionalLastRequest() < victim->second->OptionalLastRequest()) victim = it;
     }
@@ -1474,6 +1498,7 @@ void PipelineCache::RetireReadyGpuAfterWorkerDrain() {
         });
         ++ready_gpu_retirements;
         ready_gpu_pressure = false;
+        ready_gpu_module_pressure = false;
     } catch (...) {
         // CodexAstraLocal: Keep safe retired ownership charged after enqueue
         // failure; shutdown drains and destroys it without repeated per-frame retries.
@@ -1548,19 +1573,36 @@ GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex(const PipelineInfo& info)
     // serial optional slot; retired owners stay charged until destruction.
     const bool pending = (ready_cpu_bank && ready_cpu_bank->AnyJob()) ||
         (warming_ready_vertex && !warming_ready_vertex->IsDone());
-    if (!ready_cpu_bank || !ready_cpu_bank->ExternalWorkAvailable() ||
-        !ReadyVertexPolicy::CanQueue(ready_vertex_pipelines.size() + ReadyCpuOwned() +
-                                    retiring_ready_gpu_active, pending || retiring_ready_gpu_active)) {
-        ready_gpu_pressure = true;
-        if (pending)
+    // FableAi: The GPU-vertex bank counts only its own pipelines against its own ceiling
+    // and spends only its own build allowance. Both were shared with the CPU fragment
+    // bank, whose 247 pipelines left room for nine here in Xenoblade.
+    const std::size_t resident = ready_vertex_pipelines.size() + retiring_ready_gpu_active;
+    const bool credit = ready_gpu_credit.Available();
+    if (!ready_cpu_bank || !credit ||
+        !ReadyVertexPolicy::CanQueue(resident, pending || retiring_ready_gpu_active)) {
+        // FableAi: Ask for a retirement only when the bank is full and a replacement
+        // could be built. This was set on every refusal, so a busy worker alone made
+        // the bank destroy a pipeline it had room to keep.
+        const bool full = ReadyVertexPolicy::AtCeiling(resident);
+        if (full && credit)
+            ready_gpu_pressure = true;
+        if (pending) {
             ++ready_vertex_deferred;
-        else
+        } else {
             ++ready_vertex_capped;
+            // FableAi: Split the count for the log: a full bank, else an empty allowance.
+            // What is left over is a retirement still in flight or a missing CPU bank.
+            if (full)
+                ++ready_vertex_capped_ceiling;
+            else if (!credit)
+                ++ready_vertex_capped_credit;
+        }
         return nullptr;
     }
     // CodexAstraLocal: Charge before allocation/queue work; CPU retirement never
     // refunds the combined renewable compilation credit.
-    if (!ready_cpu_bank->SpendExternalWork()) return nullptr;
+    // FableAi: The credit is now the GPU-vertex bank's own, checked just above.
+    ready_gpu_credit.Spend();
     ++ready_optional_attempts;
     GraphicsPipeline* prepared{};
     try {
@@ -2113,6 +2155,8 @@ void PipelineCache::ClearTevFallbacks() {
     retiring_ready_gpu_active = false;
     retiring_ready_gpu_done.store(true);
     ready_gpu_pressure = false;
+    ready_gpu_module_pressure = false;
+    ready_gpu_credit.Reset();
     ready_gpu_failures = {};
     optional_frame = 0;
     ready_cpu_bank_lighting = {};
@@ -2176,16 +2220,23 @@ void PipelineCache::ReportUberharStats(const char* kind) {
         image_descriptor_reuse[1].hits, image_descriptor_reuse[1].writes);
     // AstraPro: Existing five-second/final cadence; no per-draw strings.
     // CodexAstraUlt Log Line: Replace AstraPro's blocking progress enqueue; totals stay reliable.
-    LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
-             "Uberhar ready GPU vertices {}: schema=1 scope=renderer_lifetime requests={} selected={} dependency_misses={} "
-             "deferred={} capped={} failed_draw_attempts={} key_mismatches={} pipelines={} "
-             "builds={} driver_ms={:.3f} driver_max_ms={:.3f} max_pipelines=256 "
-             "selection=ready_only fallback=full_cpu_draw fragment_preflight_deferred={}",
-             kind, ready_vertex_requests, ready_vertex_selected, ready_vertex_dependency_misses,
-             ready_vertex_deferred, ready_vertex_capped, ready_vertex_failed,
-             ready_vertex_key_mismatches, ready_vertex_pipelines.size(),
-             ready_vertex_build_stats.builds.load(), ready_vertex_build_stats.driver_ns.load()/1e6,
-             ready_vertex_build_stats.driver_max_ns.load()/1e6, ready_fragment_preflight_deferred);
+    LOG_INFO_WITH_DELIVERY(
+        Render_Vulkan, delivery,
+        "Uberhar ready GPU vertices {}: schema=1 scope=renderer_lifetime requests={} selected={} "
+        "dependency_misses={} "
+        "deferred={} capped={} failed_draw_attempts={} key_mismatches={} pipelines={} "
+        "builds={} driver_ms={:.3f} driver_max_ms={:.3f} max_pipelines={} "
+        "selection=ready_only fallback=full_cpu_draw fragment_preflight_deferred={} "
+        "capped_ceiling={} capped_credit={} credit={} credit_refilled={} "
+        "idle_frames_before_retire={} ceiling=gpu_vertex_only",
+        kind, ready_vertex_requests, ready_vertex_selected, ready_vertex_dependency_misses,
+        ready_vertex_deferred, ready_vertex_capped, ready_vertex_failed,
+        ready_vertex_key_mismatches, ready_vertex_pipelines.size(),
+        ready_vertex_build_stats.builds.load(), ready_vertex_build_stats.driver_ns.load() / 1e6,
+        ready_vertex_build_stats.driver_max_ns.load() / 1e6, ReadyVertexPolicy::MaxPipelines,
+        ready_fragment_preflight_deferred, ready_vertex_capped_ceiling, ready_vertex_capped_credit,
+        ready_gpu_credit.Credits(), ready_gpu_credit.Replenished(),
+        ReadyVertexPolicy::IdleFramesBeforeRetire);
 
     // AstraEH: File presence at load and observed compatible reuse answer different
     // questions. Fingerprint changes can produce present_files + cold_encountered.
@@ -2260,14 +2311,18 @@ void PipelineCache::ReportUberharStats(const char* kind) {
         ready_cpu_bank_lighting = {};
         // CodexAstraLocal TEST-ONLY LOG: Remove after bounded long-session admission
     // and driver-policy qualification; lifetime attempts no longer freeze demand.
-    if (ready_cpu_bank) LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
-        "Uberhar optional admission {}: schema=1 lifetime_attempts={} shared_credit={} "
-        "shared_refilled={} full_credit={} static_credit={} gpu_retirements={} "
-        "generic_optimizer={} resident_gpu={} retiring_gpu={}", kind,
-        ready_optional_attempts, ready_cpu_bank->WorkCredits(), ready_cpu_bank->WorkRefilled(),
-        ready_cpu_bank->TierCredits(0), ready_cpu_bank->TierCredits(1), ready_gpu_retirements,
-        Settings::values.uberhar_optimize_generic_shaders.GetValue(), ready_vertex_pipelines.size(),
-        retiring_ready_gpu_active);
+    if (ready_cpu_bank)
+        LOG_INFO_WITH_DELIVERY(
+            Render_Vulkan, delivery,
+            "Uberhar optional admission {}: schema=1 lifetime_attempts={} shared_credit={} "
+            "shared_refilled={} full_credit={} static_credit={} gpu_retirements={} "
+            "generic_optimizer={} resident_gpu={} retiring_gpu={} gpu_credit={} "
+            "shared_credit_scope=cpu_fragment_bank",
+            kind, ready_optional_attempts, ready_cpu_bank->WorkCredits(),
+            ready_cpu_bank->WorkRefilled(), ready_cpu_bank->TierCredits(0),
+            ready_cpu_bank->TierCredits(1), ready_gpu_retirements,
+            Settings::values.uberhar_optimize_generic_shaders.GetValue(),
+            ready_vertex_pipelines.size(), retiring_ready_gpu_active, ready_gpu_credit.Credits());
     if (ready_cpu_bank) {
             for (const auto& slot : ready_cpu_bank->AllSlots()) {
                 ++ownership[static_cast<std::size_t>(slot.state)];
@@ -2320,11 +2375,12 @@ void PipelineCache::ReportUberharStats(const char* kind) {
         }
         // CodexAstraLocal Log Line: Existing bounded progress/final cadence only;
         // counts are draw/admission coverage, never GPU cost or a byte budget.
-        LOG_INFO_WITH_DELIVERY(Render_Vulkan, delivery,
+        LOG_INFO_WITH_DELIVERY(
+            Render_Vulkan, delivery,
             "Uberhar ready CPU fragments {}: schema=1 requests={} selected={} dependencies={} "
             "deferred={} capped={} capped_budget={} capped_full={} capped_busy={} "
             "mismatches={} failed_hits={} admission_failures={} "
-            "pipelines={} max_cpu_pipelines={} combined_pipelines={} max_combined_pipelines=256 "
+            "pipelines={} max_cpu_pipelines={} gpu_vertex_pipelines={} max_gpu_vertex_pipelines={} "
             "selected_unlit={} selected_lit={} bank_unlit={} bank_lit={} "
             "static_tev_selected={} full_specialized_selected={} weighting=draws",
             kind, ready_cpu_requests, ready_cpu_selected, ready_cpu_dependencies,
@@ -2332,12 +2388,11 @@ void PipelineCache::ReportUberharStats(const char* kind) {
             ready_cpu_refusals[static_cast<std::size_t>(ReadyCpuBank::Refusal::Budget)],
             ready_cpu_refusals[static_cast<std::size_t>(ReadyCpuBank::Refusal::Full)],
             ready_cpu_refusals[static_cast<std::size_t>(ReadyCpuBank::Refusal::Busy)],
-            ready_cpu_mismatches, ready_cpu_failed_hits,
-            ready_cpu_admission_failures, ReadyCpuOwned(),
-            ready_cpu_bank ? ready_cpu_bank->Capacity() : 0,
-            ReadyCpuOwned() + ready_vertex_pipelines.size(),
-            ready_cpu_selected_lighting[0], ready_cpu_selected_lighting[1],
-            ready_cpu_bank_lighting[0], ready_cpu_bank_lighting[1],
+            ready_cpu_mismatches, ready_cpu_failed_hits, ready_cpu_admission_failures,
+            ReadyCpuOwned(), ready_cpu_bank ? ready_cpu_bank->Capacity() : 0,
+            ready_vertex_pipelines.size() + retiring_ready_gpu_active,
+            ReadyVertexPolicy::MaxPipelines, ready_cpu_selected_lighting[0],
+            ready_cpu_selected_lighting[1], ready_cpu_bank_lighting[0], ready_cpu_bank_lighting[1],
             ready_cpu_static_selected, ready_cpu_full_selected);
     }
     // AstraEH Log Line: One exclusive route-reason summary at the existing cadence.

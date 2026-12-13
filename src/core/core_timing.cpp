@@ -203,6 +203,14 @@ std::shared_ptr<Timing::Timer> Timing::GetTimer(std::size_t cpu_id) {
     return timers[cpu_id];
 }
 
+// FableAi: System ticks that a run of instruction ticks comes to, with the fraction
+// carried from earlier runs. AddTicks and GetInstructionTicksLeft both use this one
+// sum, so the budget handed to the recompiler agrees with what is charged afterwards
+// to the last bit of the double.
+static double ScaledTicks(u64 ticks, double scale, double remainder) {
+    return static_cast<double>(ticks) * scale + remainder;
+}
+
 Timing::Timer::Timer(s64 base_ticks) : executed_ticks(base_ticks) {}
 
 Timing::Timer::~Timer() {
@@ -221,10 +229,35 @@ u64 Timing::Timer::GetTicks() const {
 // is carried to the next call. Dropped, a loop of a few instructions would take no time
 // at all at three times the clock, and one waiting for a timed event would never see it.
 void Timing::Timer::AddTicks(u64 ticks) {
-    const double scaled = static_cast<double>(ticks) * cpu_clock_scale + tick_remainder;
+    const double scaled = ScaledTicks(ticks, cpu_clock_scale, tick_remainder);
     const u64 whole = static_cast<u64>(scaled);
     tick_remainder = scaled - static_cast<double>(whole);
     downcount -= whole;
+}
+
+// FableAi: Emulation thread, once on each entry to the recompiler. Given the downcount
+// itself at three times the clock, the recompiler ran that many instructions, AddTicks
+// charged a third of the slice, and the run loop went round every core again for each
+// remaining third. The division only estimates the answer; the two loops then ask
+// AddTicks's own sum, so the result is exact for any scale the clock setting and the
+// governor can produce (below 1, above 1, not a round fraction) and any remainder.
+u64 Timing::Timer::GetInstructionTicksLeft() const {
+    if (downcount <= 0) {
+        return 0;
+    }
+    if (cpu_clock_scale == 1.0) {
+        // A remainder left from another scale is below one tick and changes nothing here.
+        return static_cast<u64>(downcount);
+    }
+    const double target = static_cast<double>(downcount);
+    u64 ticks = static_cast<u64>(std::ceil((target - tick_remainder) / cpu_clock_scale));
+    while (ScaledTicks(ticks, cpu_clock_scale, tick_remainder) < target) {
+        ++ticks;
+    }
+    while (ticks > 1 && ScaledTicks(ticks - 1, cpu_clock_scale, tick_remainder) >= target) {
+        --ticks;
+    }
+    return ticks;
 }
 
 u64 Timing::Timer::GetIdleTicks() const {

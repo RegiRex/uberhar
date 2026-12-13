@@ -337,7 +337,7 @@ void ShaderDiskCache::ReclaimOptionalAfterDrain(u64 frame) {
         } else {
             // CodexAstraLocal: Modules pinned by old GPU PSOs request safe PSO
             // retirement first; no module is detached from a live dependency.
-            parent.ready_gpu_pressure = true;
+            parent.ready_gpu_module_pressure = true;
         }
     };
     reclaim(ready_fragments, full_failure_history, full_module_pressure, optional_full_evictions);

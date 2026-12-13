@@ -166,8 +166,8 @@ struct RasterizerVulkan {
     void* ready_vertex_pipeline{};
     std::vector<u32> vertex_batch;
     u64 ready_vertex_zero_stride_rejections{};
-    // CodexAstraUlt: Match the production quaternion fallback's bounded counter.
-    u64 ready_vertex_quaternion_rejections{};
+    // FableAi: Match the production count of lit draws drawn without sign correction.
+    u64 ready_vertex_lit_without_sign_correction{};
     // CodexAstraLocal: Match recovered output-guard state without changing input cases.
     ReadyVertexPolicy::OutputWriteMemo<> ready_vertex_output_writes;
     u64 ready_vertex_output_checks{}, ready_vertex_output_w_checks{},
@@ -176,11 +176,13 @@ struct RasterizerVulkan {
     std::array<u64, static_cast<std::size_t>(ReadyVertexPolicy::InputLayoutIssue::Count)>
         ready_vertex_layout_rejections{};
     u32 accelerated{};
+    // FableAi: False models a later refusal (for example a pipeline not built yet).
+    bool accelerate_result{true};
     bool AccelerateDrawBatchReady(bool indexed);
     bool AccelerateDrawBatch(bool) {
         ++accelerated;
         SetupVertexArray();
-        return true;
+        return accelerate_result;
     }
     void SetupVertexArray();
     void SetupFixedAttribs();
@@ -371,16 +373,17 @@ void TestAdditionalInputLayouts() {
     }
 }
 // CodexAstraUlt: Exercise the actual optional admission body across the five useful
-// lighting/correction combinations. Rejected draws cannot read indices, warm fragments
-// or reserve uploads; Custom remains outside this optional route entirely.
+// lighting/correction combinations. Custom remains outside this optional route entirely.
+// FableAi: A lit draw with no correction path used to be refused here. It is now
+// admitted like the others and only counted, once it has really been drawn on the GPU.
 void TestQuaternionAdmission() {
-    struct Case { bool lighting, geometry, barycentric, expected; };
+    struct Case { bool lighting, geometry, barycentric, uncorrected; };
     constexpr std::array cases{
-        Case{false,false,false,true}, Case{true,false,false,false},
-        Case{true,true,false,true}, Case{true,false,true,true}, Case{true,true,true,true}};
+        Case{false,false,false,false}, Case{true,false,false,true},
+        Case{true,true,false,false}, Case{true,false,true,false}, Case{true,true,true,false}};
     for (const auto& c : cases) {
-        Check(Vulkan::ReadyVertexPolicy::CanPreserveQuaternionInterpolation(
-                  c.lighting,c.geometry,c.barycentric)==c.expected,"Quaternion policy changed");
+        Check(Vulkan::ReadyVertexPolicy::LacksQuaternionSignCorrection(
+                  c.lighting,c.geometry,c.barycentric)==c.uncorrected,"Quaternion policy changed");
         for (bool optional : {false,true}) {
             for (bool indexed : {false,true}) {
                 Vulkan::RasterizerVulkan renderer;
@@ -390,29 +393,37 @@ void TestQuaternionAdmission() {
                 renderer.instance.geometry=c.geometry;
                 renderer.instance.barycentric=c.barycentric;
                 const auto records=TestLog::info_lines;
-                if (optional && c.expected) {
-                    Check(renderer.AccelerateDrawBatchReady(indexed),
-                          "Available correction or unlit draw lost admission");
-                    Check(renderer.accelerated==1 && renderer.pipeline_cache.preflights==1 &&
-                          renderer.ready_vertex_quaternion_rejections==0 &&
-                          TestLog::info_lines==records,"Ordinary route changed fallback accounting");
+                if (optional) {
+                    // A draw refused further on stays a CPU draw and is not counted.
+                    renderer.accelerate_result=false;
+                    Check(!renderer.AccelerateDrawBatchReady(indexed) &&
+                          renderer.ready_vertex_lit_without_sign_correction==0,
+                          "Draw that stayed on the CPU was counted as uncorrected");
+                    renderer.accelerate_result=true;
+                    for (unsigned retry=0;retry<10;++retry)
+                        Check(renderer.AccelerateDrawBatchReady(indexed),
+                              "Lit, corrected or unlit draw lost admission");
+                    Check(renderer.accelerated==11 && renderer.pipeline_cache.preflights==11 &&
+                          renderer.ready_vertex_lit_without_sign_correction==
+                              (c.uncorrected ? 10U : 0U) &&
+                          TestLog::info_lines==records,
+                          "Uncorrected lit draws miscounted or logged per draw");
                 } else {
                     for (unsigned retry=0;retry<10;++retry)
                         Check(!renderer.AccelerateDrawBatchReady(indexed),
-                              "Unsafe quaternion interpolation reached optional GPU route");
+                              "Custom reached the optional GPU route");
                     Check(renderer.memory.reads==0 && renderer.stream_buffer.maps==0 &&
                           renderer.pipeline_cache.preflights==0 && renderer.accelerated==0 &&
                           !renderer.ready_vertex_attempt && !renderer.ready_vertex_pipeline,
-                          "Quaternion rejection performed speculative work");
-                    Check(renderer.ready_vertex_quaternion_rejections==(optional ? 10U : 0U) &&
-                          TestLog::info_lines-records==(optional ? 4U : 0U),
-                          "Quaternion first-four limit or Custom admission changed");
+                          "Custom exclusion performed speculative work");
+                    Check(renderer.ready_vertex_lit_without_sign_correction==0 &&
+                          TestLog::info_lines==records,"Custom admission changed");
                 }
             }
         }
     }
     std::puts("PASS: five quaternion capability cases; indexed/nonindexed admission; "
-              "early full CPU fallback, four-record limit and Custom exclusion");
+              "uncorrected lit draws admitted and counted only when drawn; Custom exclusion");
 }
 int main() {
     using Format=Pica::PipelineRegs::VertexAttributeFormat;

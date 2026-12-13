@@ -222,9 +222,11 @@ void RendererVulkan::PrepareDraw(Frame* frame, const Layout::FramebufferLayout& 
 }
 
 void RendererVulkan::RenderToWindow(PresentWindow& window, const Layout::FramebufferLayout& layout,
-                                    bool flipped) {
-    if (!Settings::values.use_skip_duplicate_frames.GetValue() ||
-        Core::PerfStats::game_frames_updated) {
+                                    bool flipped, bool present_image) {
+    // FableAi: SwapBuffers decides once per VBlank whether an image is shown and passes it
+    // here. Reading the option again could disagree with that decision while another
+    // thread reloads the settings, and present screens that were not prepared.
+    if (present_image) {
         Frame* frame = window.GetRenderFrame();
 
         if (layout.width != frame->width || layout.height != frame->height) {
@@ -1149,7 +1151,29 @@ void RendererVulkan::SwapBuffers() {
 #endif
 
     const Layout::FramebufferLayout& layout = render_window.GetFramebufferLayout();
-    PrepareRendertarget();
+    // FableAi: Emulation thread, once per VBlank. A game at 30 frames a second changes
+    // its image at every other VBlank. Composing and presenting the same image again
+    // costs two window passes and a submit and shows nothing new, so with the option on
+    // that is left out. Only presentation is: every guest draw was recorded, in order,
+    // before this point. Nothing else may tell the screen it changed (drawing into the
+    // shown buffer with no swap, a new layout, a recreated surface), so the image is
+    // presented again after 6 unchanged VBlanks, a tenth of a second.
+    const bool skips_duplicates = Settings::values.use_skip_duplicate_frames.GetValue();
+    unchanged_vblanks = Core::PerfStats::game_frames_updated ? 0 : unchanged_vblanks + 1;
+    if (skips_duplicates && unchanged_vblanks >= MAX_UNCHANGED_VBLANKS) {
+        Core::PerfStats::game_frames_updated = true;
+        unchanged_vblanks = 0;
+    }
+    // FableAi: Decided once here and passed to RenderToWindow. The flag is cleared only
+    // there, after the last window of a presented VBlank, and set only on this thread.
+    const bool present_image = !skips_duplicates || Core::PerfStats::game_frames_updated;
+    // FableAi: A screenshot asked for at an unchanged VBlank still gets its screens
+    // prepared. Read once: a request that arrives after this line is served at the next
+    // VBlank and never from screens that were not prepared.
+    const bool screenshot = settings.screenshot_requested.load();
+    if (present_image || screenshot) {
+        PrepareRendertarget();
+    }
     // CodexAstraLocal TEST-ONLY LOG: Remove after presentation pruning coverage
     // is qualified; no per-draw logging and no added GPU synchronization.
     const auto report_now = std::chrono::steady_clock::now();
@@ -1158,9 +1182,11 @@ void RendererVulkan::SwapBuffers() {
                  prepare_displayed_eye_only, presentation_prepared, presentation_omitted, prepared_mono_eye);
         presentation_next_report = report_now + std::chrono::seconds{5};
     }
-    RenderScreenshot();
+    if (present_image || screenshot) {
+        RenderScreenshot();
+    }
     isSecondaryWindow = false;
-    RenderToWindow(main_present_window, layout, false);
+    RenderToWindow(main_present_window, layout, false, present_image);
 #ifndef ANDROID
     if (Settings::values.layout_option.GetValue() == Settings::LayoutOption::SeparateWindows) {
         ASSERT(secondary_window);
@@ -1170,7 +1196,7 @@ void RendererVulkan::SwapBuffers() {
                 *secondary_window, instance, scheduler, IsLowRefreshRate());
         }
         isSecondaryWindow = true;
-        RenderToWindow(*secondary_present_window_ptr, secondary_layout, false);
+        RenderToWindow(*secondary_present_window_ptr, secondary_layout, false, present_image);
         secondary_window->PollEvents();
     }
 #endif
@@ -1183,11 +1209,17 @@ void RendererVulkan::SwapBuffers() {
                 *secondary_window, instance, scheduler, IsLowRefreshRate());
         }
         isSecondaryWindow = true;
-        RenderToWindow(*secondary_present_window_ptr, secondary_layout, false);
+        RenderToWindow(*secondary_present_window_ptr, secondary_layout, false, present_image);
         secondary_window->PollEvents();
     }
 #endif
-    if (!screenRendered) {
+    if (!present_image) {
+        // FableAi: Nothing was presented, so the guest work recorded since the last
+        // VBlank has not been handed to the GPU yet. Hand it over without waiting for
+        // it: Finish here stopped the emulation thread at every other VBlank of a
+        // 30 frames a second game until the GPU had caught up.
+        scheduler.Flush();
+    } else if (!screenRendered) {
         scheduler.Finish();
     }
 

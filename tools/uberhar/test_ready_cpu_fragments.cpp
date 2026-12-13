@@ -54,7 +54,7 @@ void RealSelectionAndTransport() {
 
     // Existing ready selections survive an exhausted creation budget.
     // CodexAstraLocal: Exhaust actual renewable credit; cumulative attempts are telemetry.
-    while (p.ready_cpu_bank->SpendExternalWork()) {}
+    while (p.ready_cpu_bank->SpendWork()) {}
     const auto builds = Probe::pipeline_builds;
     auto retained = DrawCpu(p, info, config);
     Require(bool(retained) && Probe::pipeline_builds == builds,
@@ -172,40 +172,103 @@ void FailuresProfilesAndModes() {
 
 // CodexAstraLocal: Execute actual GPU admission against CPU physical ownership
 // and renewable budgets, preserving ready hits and reciprocal pending behavior.
+// FableAi: The two banks no longer share a ceiling or a build allowance. These cases
+// run the real admission bodies and check that each bank is bounded by its own figures
+// only, that the one worker lane is still shared, and when a GPU-vertex pipeline retires.
 void SharedLimitsAndAllocation() {
+    using namespace Vulkan::ReadyVertexPolicy;
+    const auto gpu_state=[](PipelineCache& p) {
+        p.virtual_fs_config.reset();
+        p.current_shaders={&p.other_shader,&p.generic_shader,nullptr};
+        p.shader_hashes={99,88,0};
+    };
     {
         PipelineCache p; auto info=Info(); auto config=Config();
         auto* cpu=QualifyAndBuild(p,info,config); Advance(p);
-        for(unsigned n=0;n<255;++n)
+        for(unsigned n=0;n<MaxPipelines-1;++n)
             p.ready_vertex_pipelines.emplace(10000+n,std::make_unique<GraphicsPipeline>(
                 p.instance,p.renderpass_cache,info,*p.driver_pipeline_cache,*p.pipeline_layout,
                 p.current_shaders,p.ready_vertex_worker.get()));
-        p.virtual_fs_config.reset();
-        p.current_shaders={&p.other_shader,&p.generic_shader,nullptr};
-        p.shader_hashes={99,88,0};
+        gpu_state(p);
         const auto before=p.ready_vertex_worker->scheduled;
-        Require(!p.PrepareReadyGpuVertex(info) && p.ready_vertex_pipelines.size()==255 &&
-                p.ready_vertex_worker->scheduled==before,"combined physical cap includes CPU owner");
+        // One CPU owner plus 255 GPU-vertex pipelines used to be the shared ceiling.
+        Require(!p.PrepareReadyGpuVertex(info) && p.ready_vertex_pipelines.size()==MaxPipelines &&
+                p.ready_vertex_worker->scheduled==before+1 && !p.ready_gpu_pressure,
+                "GPU ceiling does not count CPU owners");
+        p.ready_vertex_worker->WaitForRequests();
+        auto changed=info;changed.state.blending.color_write_mask=7;
+        Require(!p.PrepareReadyGpuVertex(changed) &&
+                p.ready_vertex_pipelines.size()==MaxPipelines &&
+                p.ready_vertex_worker->scheduled==before+1 && p.ready_vertex_capped_ceiling==1 &&
+                p.ready_vertex_capped_credit==0 && p.ready_gpu_pressure,
+                "full GPU bank refuses and asks for a retirement");
         auto token=DrawCpu(p,info,config);
         Require(bool(token) && p.ready_cpu_bank->AllSlots()[token.slot].owner.get()==cpu,
-                "combined physical saturation preserves CPU ready hit");
+                "full GPU bank preserves CPU ready hit");
+        // Nothing in the GPU bank is 150 frames idle, so these frames retire nothing.
+        QualifyAndBuild(p,info,Config(1));
+        Require(p.ReadyCpuOwned()==2 && p.ready_vertex_pipelines.size()==MaxPipelines,
+                "full GPU bank leaves CPU bank admission alone");
     }
     {
         PipelineCache p; auto info=Info();
-        p.virtual_fs_config.reset();
-        p.current_shaders={&p.other_shader,&p.generic_shader,nullptr};
-        p.shader_hashes={99,88,0};
+        gpu_state(p);
         Require(!p.PrepareReadyGpuVertex(info) && p.ready_optional_attempts==1,
                 "GPU attempt charged before worker admission");
+        Require(p.ready_gpu_credit.Credits()==InitialWorkCredit-1 &&
+                p.ready_cpu_bank->WorkCredits()==ReadyCpuBank::InitialWorkCredit,
+                "GPU build spends only the GPU allowance");
+        // A second state while the first is still building: the lane is busy, the bank
+        // is not full, so nothing is asked to retire.
+        auto changed=info;changed.state.blending.color_write_mask=7;
+        Require(!p.PrepareReadyGpuVertex(changed) && p.ready_vertex_pipelines.size()==1 &&
+                p.ready_vertex_capped==0 && !p.ready_gpu_pressure,
+                "busy lane is not capacity pressure");
         p.ready_vertex_worker->WaitForRequests();
         auto* ready=p.PrepareReadyGpuVertex(info);
         Require(ready!=nullptr,"GPU control ready hit");
         // CodexAstraLocal: Creation spends renewable credit, not lifetime telemetry.
-        while (p.ready_cpu_bank->SpendExternalWork()) {}
+        while (p.ready_gpu_credit.Spend()) {}
         Require(p.PrepareReadyGpuVertex(info)==ready,"GPU ready hit survives credit exhaustion");
-        auto changed=info;changed.state.blending.color_write_mask=7;
-        Require(!p.PrepareReadyGpuVertex(changed) && p.ready_vertex_pipelines.size()==1,
-                "GPU creation respects nonrefundable combined budget");
+        Require(!p.PrepareReadyGpuVertex(changed) && p.ready_vertex_pipelines.size()==1 &&
+                p.ready_vertex_capped_credit==1 && p.ready_vertex_capped_ceiling==0,
+                "GPU creation respects its own nonrefundable budget");
+        Require(!p.ready_gpu_pressure,"empty GPU allowance is not capacity pressure");
+    }
+    {
+        // The CPU fragment bank's allowance is empty; a GPU-vertex build is still admitted.
+        PipelineCache p; auto info=Info();
+        gpu_state(p);
+        while (p.ready_cpu_bank->SpendWork()) {}
+        Require(!p.PrepareReadyGpuVertex(info) && p.ready_vertex_pipelines.size()==1 &&
+                p.ready_vertex_worker->scheduled==1,
+                "empty CPU allowance leaves GPU builds alone");
+    }
+    {
+        // Retirement: pressure raised the way the fragment-module reclaim raises it.
+        // A pipeline goes only after IdleFramesBeforeRetire frames without a request,
+        // and it needs no GPU-vertex credit, or full modules could never be freed.
+        PipelineCache p; auto info=Info();
+        gpu_state(p);
+        Require(!p.PrepareReadyGpuVertex(info),"GPU retirement control queued");
+        p.ready_vertex_worker->WaitForRequests();
+        Require(p.PrepareReadyGpuVertex(info)!=nullptr,"GPU retirement control ready");
+        while (p.ready_gpu_credit.Spend()) {}
+        for(u64 frame=1;frame<IdleFramesBeforeRetire;++frame) {
+            p.ready_gpu_pressure=true;
+            Advance(p);
+        }
+        Require(p.ready_vertex_pipelines.size()==1 && p.ready_gpu_retirements==0,
+                "recently requested GPU pipeline survives pressure");
+        p.ready_gpu_pressure=true;
+        Advance(p);
+        Require(p.ready_vertex_pipelines.empty() && p.ready_gpu_retirements==1 &&
+                p.retiring_ready_gpu_active && !p.ready_gpu_pressure,
+                "idle GPU pipeline retires on module pressure");
+        p.ready_vertex_worker->WaitForRequests();
+        Advance(p);
+        Require(!p.retiring_ready_gpu_active && !p.retiring_ready_gpu,
+                "retired GPU pipeline is destroyed on the worker");
     }
     // The exact helper must charge a failed real operator-new allocation before
     // constructing an owner, then retain no-retry metadata and the generic draw.

@@ -350,8 +350,12 @@ public:
   // CodexAstraLocal: Account for detached GPU retirement owners in exact route bodies.
   std::unique_ptr<GraphicsPipeline> retiring_ready_gpu;
   std::atomic_bool retiring_ready_gpu_done{true};
-  bool retiring_ready_gpu_active{}, ready_gpu_pressure{};
+  bool retiring_ready_gpu_active{}, ready_gpu_pressure{}, ready_gpu_module_pressure{};
   u64 optional_frame{}, ready_gpu_retirements{};
+  // FableAi: The GPU-vertex bank's own build allowance, declared as in production.
+  CompileBudget ready_gpu_credit{ReadyVertexPolicy::InitialWorkCredit,
+                                 ReadyVertexPolicy::WorkRefillMs};
+  u64 ready_vertex_capped_ceiling{}, ready_vertex_capped_credit{};
 #include "gpu_failure_state.inc"
   std::unique_ptr<ReadyCpuBank> ready_cpu_bank=std::make_unique<ReadyCpuBank>();
   using CpuFragmentToken=ReadyCpuBank::Token;

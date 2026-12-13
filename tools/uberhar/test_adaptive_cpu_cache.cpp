@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include <thread>
 #include <unordered_map>
+#include <vector>
 #include "common/async_handle.h"
 #include "common/logging/log.h"
 #include "common/thread_worker.h"
@@ -114,7 +115,7 @@ struct Queue {
 struct Harness {
     Bank bank;
     Queue queue;
-    std::size_t combined{}, other_owned{};
+    std::size_t combined{};
     Owner* bound_pipeline{};
     u64 current_handle{}, tick = 1, accepted{}, completed{};
     unsigned binds{}, draws{}, generic{}, drain_count{};
@@ -171,7 +172,7 @@ struct Harness {
         Flush();
         if (complete) completed = accepted;
         Owner::known_gpu = completed;
-        bank.FrameAfterDrain(completed, other_owned, combined, false, queue, [this](Owner* owner) {
+        bank.FrameAfterDrain(completed, combined, false, queue, [this](Owner* owner) {
             Check(commands.empty(), "bound invalidation only after worker drain");
             Check(!owner || !owner->compiler_using.load(), "compiler released before retirement");
             if (bound_pipeline == owner) bound_pipeline = nullptr;
@@ -186,10 +187,10 @@ struct Harness {
     Bank::Slot* Create(unsigned id) {
         auto key = MakeKey(id);
         Qualify(id, key);
-        for (unsigned i = 0; i < 5 && !bank.CanCreate(other_owned, combined, false); ++i) {
+        for (unsigned i = 0; i < 5 && !bank.CanCreate(combined, false); ++i) {
             Frame(); queue.Run(); Observe(id, key, 16);
         }
-        auto* slot = bank.Reserve(id, key, id & 1, other_owned, combined, false);
+        auto* slot = bank.Reserve(id, key, id & 1, combined, false);
         Check(slot != nullptr, "qualified free slot reserved");
         Check(bank.Start(*slot, std::make_unique<Owner>(), id, queue,
                          [](Owner& owner) { owner.Ready(); return true; }), "build queued");
@@ -197,15 +198,28 @@ struct Harness {
         Check(slot->compiler_released.load() == slot->generation, "compiler final release");
         return slot;
     }
+    // FableAi: Creates ready owners first_id, first_id + 1, ... until the bank holds
+    // every slot it has. The bank retires an owner only when it is itself full (it no
+    // longer counts another bank's pipelines), so a check that needs a retirement
+    // fills the bank with these first and keeps them requested.
+    std::vector<Bank::Slot*> Fill(unsigned first_id) {
+        std::vector<Bank::Slot*> fillers;
+        while (bank.Owned() < bank.Capacity())
+            fillers.push_back(Create(first_id + static_cast<unsigned>(fillers.size())));
+        return fillers;
+    }
+    static void Keep(const std::vector<Bank::Slot*>& fillers, Bank& target) {
+        for (auto* filler : fillers) target.Requested(*filler);
+    }
 };
 
 void ProbationKeysAndBounds() {
     Harness h;
     auto key = MakeKey(1);
     h.Observe(1, key, 1000);
-    Check(!h.bank.Reserve(1, key, false, 0, h.combined, false), "one-swap burst cannot qualify");
+    Check(!h.bank.Reserve(1, key, false, h.combined, false), "one-swap burst cannot qualify");
     for (unsigned i = 0; i < 3; ++i) { h.Frame(); h.Observe(1, key, 1); }
-    auto* slot = h.bank.Reserve(1, key, false, 0, h.combined, false);
+    auto* slot = h.bank.Reserve(1, key, false, h.combined, false);
     Check(slot, "four swaps with16 requests qualifies");
     h.bank.AllocationFailed(*slot);
     Check(!h.bank.Observe(1, key), "failed exact key never retried");
@@ -215,14 +229,16 @@ void ProbationKeysAndBounds() {
         Harness fresh;
         fresh.Qualify(1,key);
         Check(!fresh.bank.Observe(1,collision), "distinct-key collision resets probation before failure ledger");
-        Check(!fresh.bank.Reserve(1,collision,false,0,fresh.combined,false),
+        Check(!fresh.bank.Reserve(1,collision,false,fresh.combined,false),
               "collision cannot spend an unearned admission");
     }
     h.Observe(1, collision, 1000);
-    Check(!h.bank.Reserve(1, collision, false, 0, h.combined, false), "hash collision loses probation");
-    Check(!h.bank.CanCreate(255, h.combined, false), "combined occupancy includes failed slot");
-    Check(!h.bank.CanCreate(0, 256, false), "combined lifetime work budget");
-    Check(!h.bank.CanCreate(0, 0, true), "shared external job defers");
+    Check(!h.bank.Reserve(1, collision, false, h.combined, false), "hash collision loses probation");
+    // FableAi: The bank no longer takes another bank's pipeline count, so only its own
+    // slots and the job on the shared worker decide. One failed slot leaves seven free.
+    h.Frame();
+    Check(h.bank.CanCreate(h.combined, false), "one failed slot leaves the bank's other slots");
+    Check(!h.bank.CanCreate(h.combined, true), "shared external job defers");
     Check(h.bank.Owned() == 1, "failure keeps physical ownership slot");
     Check(sizeof(Bank) < 1024 * 1024, "all metadata statically bounded");
     auto moved = key;
@@ -236,33 +252,41 @@ void ProbationKeysAndBounds() {
 
 void RetirementAndAddressReuse() {
     Harness h;
-    h.other_owned = 255;
     auto* slot = h.Create(1);
     auto* first_address = slot->owner.get();
+    // FableAi: Seven more owners fill the bank; they stay requested, so slot 1 is the
+    // one that goes stale.
+    const auto fillers = h.Fill(100);
+    const auto full = h.bank.Capacity();
     h.Draw(*slot, true);
     Check(slot->last_use_tick == h.tick, "post-map-flush draw extends use tick");
     // The accepted bind tick has completed, but the later draw remains incomplete.
     const auto held_tick = h.tick;
     h.completed = held_tick - 1;
-    for (unsigned i = 0; i < 10; ++i) { h.Observe(2, MakeKey(2), 16); h.Frame(false); }
+    for (unsigned i = 0; i < 10; ++i) {
+        Harness::Keep(fillers, h.bank);
+        h.Observe(2, MakeKey(2), 16); h.Frame(false);
+    }
     Check(slot->owner != nullptr && h.queue.tasks.empty(), "uncompleted draw forbids destruction");
     Check(slot->state == State::Retired, "stale entry removed after drain");
     Check(h.bound_pipeline == nullptr, "retirement invalidates raw bind cache");
-    Check(!h.bank.CanCreate(h.other_owned,h.combined,false),
-          "retired owner remains inside combined admission cap");
-    Check(h.bank.Owned() == 1, "retired owner still counts");
+    Check(!h.bank.CanCreate(h.combined,false),
+          "retired owner remains inside the bank's admission cap");
+    Check(h.bank.Owned() == full, "retired owner still counts");
     h.completed = h.accepted; Owner::known_gpu = h.completed;
-    h.bank.FrameAfterDrain(h.completed, h.other_owned, h.combined, false, h.queue, [](Owner*) {});
+    h.bank.FrameAfterDrain(h.completed, h.combined, false, h.queue, [](Owner*) {});
     Check(slot->state == State::DestroyQueued && slot->owner, "deletion queued without moving owner");
-    Check(h.bank.Owned() == 1, "queued deletion cannot free capacity");
+    Check(h.bank.Owned() == full, "queued deletion cannot free capacity");
     h.queue.Run();
-    Check(slot->owner == nullptr && h.bank.Owned() == 1, "completion awaits producer acquisition");
+    Check(slot->owner == nullptr && h.bank.Owned() == full,
+          "completion awaits producer acquisition");
     h.Frame();
-    Check(h.bank.Owned() == 0, "matching destruction generation frees slot");
+    Check(h.bank.Owned() == full - 1, "matching destruction generation frees slot");
     auto* replacement = h.Create(2);
     Check(replacement->owner.get() == first_address, "allocator really reused address");
     h.Draw(*replacement); h.Frame();
     Check(h.binds == 2 && h.draws == 2, "replacement received a real new bind");
+    Check(replacement == slot, "replacement reuses the released slot");
     h.bank.DrawQueued({0, replacement->generation - 1}, h.tick + 9);
     Check(h.bank.stats.stale_tokens == 1, "old generation token rejected");
     Check(Owner::destruction_errors == 0 && Owner::frontend_destroys == 0,
@@ -281,7 +305,7 @@ void CapsChurnAndFailure() {
             h.Observe(id, key, 16); h.Frame();
         }
         h.Observe(id, key, 16);
-        auto* s = h.bank.Reserve(id, key, false, 0, h.combined, false);
+        auto* s = h.bank.Reserve(id, key, false, h.combined, false);
         Check(s, "eight live slots can be filled");
         h.bank.Start(*s, std::make_unique<Owner>(), id, h.queue,
                      [](Owner& p) { p.Ready(); return true; });
@@ -291,13 +315,13 @@ void CapsChurnAndFailure() {
     for (unsigned n = 0; n < 20; ++n) {
         for (auto* s : slots) h.bank.Requested(*s);
         h.Observe(9, MakeKey(9), 16); h.Frame();
-        Check(!h.bank.CanCreate(0, h.combined, false), "stable hot8 prevents ninth object");
+        Check(!h.bank.CanCreate(h.combined, false), "stable hot8 prevents ninth object");
     }
     Check(h.bank.stats.retirements == 0, "hot residents do not churn");
     for (unsigned n = 0; n < 20; ++n) { h.Observe(9, MakeKey(9), 16); h.Frame(); }
     Check(h.bank.Owned() == 8 && h.queue.tasks.size() == 1,
           "all retired/deleting remain counted and one deletion queued");
-    Check(!h.bank.CanCreate(0, h.combined, false), "no work while physical bank full");
+    Check(!h.bank.CanCreate(h.combined, false), "no work while physical bank full");
     h.queue.Run(); h.Frame();
     Check(h.bank.Owned() == 7, "one completion releases one slot");
     Check(h.bank.stats.max_owned == 8, "cap never exceeded");
@@ -310,7 +334,7 @@ void CapsChurnAndFailure() {
     for (unsigned n = 0; n < 4; ++n) { h.Observe(10, MakeKey(10), 16); h.Frame(); }
     Check(h.bank.Disabled(), "destruction queue failure disables adaptation");
     Check(h.bank.Owned() > 0, "queue failure retains bounded owner");
-    Check(!h.bank.CanCreate(0, h.combined, false), "disabled policy creates no work");
+    Check(!h.bank.CanCreate(h.combined, false), "disabled policy creates no work");
 }
 
 void RealWorkerRelease() {
@@ -322,12 +346,33 @@ void RealWorkerRelease() {
     struct Shared { std::mutex* mutex; std::condition_variable* cv; bool* published; bool* leave; };
     Shared shared{&mutex, &cv, &published, &leave};
     std::size_t combined{};
+    // FableAi: Fill all but one slot with ready owners built on the real worker, and
+    // keep them requested below. The bank must be full before it retires anything, and
+    // the owner under test must be the only stale one.
+    std::vector<Bank::Slot*> fillers;
+    for (unsigned id = 50; fillers.size() + 1 < bank.Capacity(); ++id) {
+        const auto filler = MakeKey(id);
+        for (unsigned i = 0; i < 4; ++i) {
+            if (i) bank.FrameAfterDrain(0, combined, false, worker, [](Owner*) {});
+            for (unsigned n = 0; n < 16; ++n) bank.Observe(id, filler);
+        }
+        auto* ready = bank.Reserve(id, filler, false, combined, false);
+        Check(ready != nullptr, "real worker filler reserved");
+        bank.Start(*ready, std::make_unique<Owner>(), id, worker, [](Owner& owner) {
+            Owner::worker_context = true;
+            owner.Ready();
+            return true;
+        });
+        worker.WaitForRequests();
+        fillers.push_back(ready);
+    }
+    bank.FrameAfterDrain(0, combined, false, worker, [](Owner*) {});
     auto key = MakeKey(41);
     for (unsigned i = 0; i < 4; ++i) {
         for (unsigned n = 0; n < 16; ++n) bank.Observe(41, key);
-        if (i != 3) bank.FrameAfterDrain(0, 255, combined, false, worker, [](Owner*) {});
+        if (i != 3) bank.FrameAfterDrain(0, combined, false, worker, [](Owner*) {});
     }
-    auto* slot = bank.Reserve(41, key, true, 0, combined, false);
+    auto* slot = bank.Reserve(41, key, true, combined, false);
     Check(slot != nullptr, "real worker slot reserved");
     bank.Start(*slot, std::make_unique<Owner>(), 41, worker, [shared](Owner& owner) {
         Owner::worker_context = true;
@@ -359,7 +404,8 @@ void RealWorkerRelease() {
           "IsDone is distinct from compiler release");
     for (unsigned i = 0; i < 12; ++i) {
         for (unsigned n = 0; n < 16; ++n) bank.Observe(42, MakeKey(42));
-        bank.FrameAfterDrain(999, 255, combined, false, worker, [&](Owner* p) {
+        Harness::Keep(fillers, bank);
+        bank.FrameAfterDrain(999, combined, false, worker, [&](Owner* p) {
             Check(!p->compiler_using, "never retire still-referenced compiler owner");
         });
     }
@@ -369,12 +415,19 @@ void RealWorkerRelease() {
     Check(slot->compiler_released.load() == slot->generation, "actual worker final release published");
     Owner::known_gpu = 999;
     for (unsigned n = 0; n < 16; ++n) bank.Observe(42, MakeKey(42));
-    bank.FrameAfterDrain(999, 255, combined, false, worker, [](Owner*) {});
+    Harness::Keep(fillers, bank);
+    bank.FrameAfterDrain(999, combined, false, worker, [](Owner*) {});
     worker.WaitForRequests();
-    bank.FrameAfterDrain(999, 255, combined, false, worker, [](Owner*) {});
-    Check(bank.Owned() == 0, "actual worker deletes after final release");
+    bank.FrameAfterDrain(999, combined, false, worker, [](Owner*) {});
+    Check(slot->state == State::Empty && bank.Owned() == fillers.size(),
+          "actual worker deletes after final release");
     Check(Owner::destruction_errors == 0 && Owner::frontend_destroys == 0,
           "actual worker destruction respects CPU/GPU ownership");
+    // FableAi: The fillers are still alive; release them as a title change would, so
+    // their destruction here is not counted as a runtime destroy off the worker.
+    Owner::teardown = true;
+    bank.ResetAfterDrain();
+    Owner::teardown = false;
 }
 
 // CodexAstraLocal: Lifetime work budgets, failed-key reclamation and title
@@ -385,22 +438,31 @@ void BudgetsFailuresAndReset() {
         auto* ready = h.Create(1);
         for (unsigned n=0;n<20;++n) { h.Observe(2,MakeKey(2),16); h.Frame(); }
         Check(h.bank.stats.retirements==0,"free physical slots do not cause retirement");
-        h.other_owned=255;
+        // FableAi: Fill the bank so that only the empty allowance stands between the
+        // stale owners and retirement.
+        h.Fill(100);
+        Check(h.bank.stats.retirements==0,"filling the bank retires nothing");
         h.combined=256;
         // CodexAstraLocal: Lifetime totals no longer spend credits implicitly.
-        while (h.bank.SpendExternalWork()) {}
+        while (h.bank.SpendWork()) {}
         for (unsigned n=0;n<20;++n) { h.Observe(2,MakeKey(2),16); h.Frame(); }
         Check(h.bank.stats.retirements==0,"exhausted combined work prevents new retirement");
         Check(h.bank.Find(1)==ready,"existing ready hit survives work exhaustion");
         h.Draw(*ready);h.Frame();
     }
     {
-        Harness h; h.other_owned=255;
-        for(unsigned attempt=0;attempt<64;++attempt) {
+        Harness h;
+        // FableAi: Seven ready owners leave one slot. Each failed attempt then fills the
+        // bank, which is what lets the bank retire it; the seven count as attempts too.
+        std::vector<Bank::Slot*> fillers;
+        while (h.bank.Owned() + 1 < h.bank.Capacity())
+            fillers.push_back(h.Create(100 + static_cast<unsigned>(fillers.size())));
+        const unsigned ready = static_cast<unsigned>(fillers.size());
+        for(unsigned attempt=ready;attempt<64;++attempt) {
             const unsigned id=200+attempt;
             const auto key=MakeKey(id);
             h.Qualify(id,key);
-            auto* slot=h.bank.Reserve(id,key,false,h.other_owned,h.combined,false);
+            auto* slot=h.bank.Reserve(id,key,false,h.combined,false);
             Check(slot!=nullptr,"finite attempt reserved before failure");
             h.bank.AllocationFailed(*slot);
             Check(h.bank.Attempts()==attempt+1 && h.combined==attempt+1,
@@ -415,23 +477,24 @@ void BudgetsFailuresAndReset() {
                   "hot failed owner cannot pin bank against new qualified key");
             Check(!h.bank.Find(id),"destroy-queued owner never exposed to lookup");
             h.queue.Run();h.Frame();
-            Check(h.bank.Owned()==0,"failed allocation slot reclaims after acquired completion");
+            Check(h.bank.Owned()==ready,"failed allocation slot reclaims after acquired completion");
         }
         Check(h.bank.Attempts()==64 && h.combined==64,"CPU attempts exact finite maximum");
         unsigned census{};
         h.bank.VisitAttempts([&](std::size_t ordinal,const Key&,u64,bool failed) {
-            Check(ordinal==++census && failed,"census preserves every failed attempted key");
+            Check(ordinal==++census && failed==(ordinal>ready),
+                  "census preserves every failed attempted key");
         });
         Check(census==64,"attempt census itself bounded to creation budget");
         const auto retired=h.bank.stats.retirements;
         for(unsigned n=0;n<20;++n) { h.Observe(999,MakeKey(999),16);h.Frame(); }
         Check(h.bank.stats.retirements==retired,"CPU token exhaustion forbids new retirement");
-        Check(!h.bank.CanCreate(0,h.combined,false),"no sixty-fifth attempt");
+        Check(!h.bank.CanCreate(h.combined,false),"no sixty-fifth attempt");
         // CodexAstraLocal: Time, not destruction, permits useful later demand.
         // Exercise a wrapped bounded history after the legacy lifetime boundary.
         h.bank.RefillWork(Vulkan::CompileBudget::NowMs() + 10000);
         for (unsigned n=0;n<8;++n) { h.Observe(999,MakeKey(999),16);h.Frame(); h.queue.Run(); }
-        Check(h.bank.Owned()==0,"renewed demand reclaims old failed owner");
+        Check(h.bank.Owned()==ready,"renewed demand reclaims old failed owner");
         auto* resumed=h.Create(999);
         Check(resumed && h.bank.Attempts()==65,"renewed credit admits sixty-fifth attempt");
         unsigned ring_rows{};
@@ -451,7 +514,7 @@ void BudgetsFailuresAndReset() {
     }
     for(unsigned failure=0;failure<4;++failure) {
         Harness h;auto key=MakeKey(77);h.Qualify(77,key);
-        auto* slot=h.bank.Reserve(77,key,false,0,h.combined,false);
+        auto* slot=h.bank.Reserve(77,key,false,h.combined,false);
         Check(slot!=nullptr,"failure control reserve");
         if(failure==3) h.queue.fail_next=true;
         const bool queued=h.bank.Start(*slot,std::make_unique<Owner>(),77,h.queue,
@@ -479,7 +542,7 @@ void QueueDepth() {
     for (unsigned n = 0; n < 3; ++n) { observe(); h.Frame(); }
     for (unsigned id = 1; id <= Bank::MaxJobs; ++id) {
         observe();
-        auto* slot = h.bank.Reserve(id, MakeKey(id), false, h.other_owned, h.combined, false);
+        auto* slot = h.bank.Reserve(id, MakeKey(id), false, h.combined, false);
         Check(slot != nullptr, "build admitted while earlier builds wait on the worker");
         Check(h.bank.Start(*slot, std::make_unique<Owner>(), id, h.queue,
                            [](Owner& owner) { owner.Ready(); return true; }), "build queued");
@@ -488,12 +551,12 @@ void QueueDepth() {
     observe();
     Check(h.bank.Jobs() == Bank::MaxJobs && h.queue.tasks.size() == Bank::MaxJobs,
           "every admitted build is counted until the worker runs it");
-    Check(h.bank.WhyNot(h.other_owned, false, MakeKey(keys)) == Bank::Refusal::Busy &&
-          !h.bank.Reserve(keys, MakeKey(keys), false, h.other_owned, h.combined, false),
+    Check(h.bank.WhyNot(false, MakeKey(keys)) == Bank::Refusal::Busy &&
+          !h.bank.Reserve(keys, MakeKey(keys), false, h.combined, false),
           "queue depth is bounded");
     h.queue.Run(); h.Frame(); observe();
     Check(h.bank.Jobs() == 0 &&
-          h.bank.Reserve(keys, MakeKey(keys), false, h.other_owned, h.combined, false),
+          h.bank.Reserve(keys, MakeKey(keys), false, h.combined, false),
           "finished builds free the queue");
 }
 

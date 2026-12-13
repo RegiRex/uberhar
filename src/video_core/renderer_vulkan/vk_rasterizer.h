@@ -176,9 +176,10 @@ private:
     // four records per reason and one reliable summary at rasterizer teardown.
     std::array<u64, static_cast<std::size_t>(ReadyVertexPolicy::InputLayoutIssue::Count)>
         ready_vertex_layout_rejections{};
-    // CodexAstraUlt: Count lit draws lacking GPU quaternion correction; only four
-    // detail records per rasterizer, followed by one existing teardown summary.
-    u64 ready_vertex_quaternion_rejections{};
+    // FableAi: Lit draws the ready GPU path drew with no quaternion sign correction,
+    // because the device has neither geometry shaders nor fragment-shader barycentrics.
+    // They used to be refused and counted as rejections; reported once at teardown.
+    u64 ready_vertex_lit_without_sign_correction{};
     // CodexAstraUlt: Optional-only output-default containment; no shader/register
     // mutation. Exact program memoization is lazy and bounded to 128 entries.
     // CodexAstraLocal: This memo and its counters die with the rasterizer; no

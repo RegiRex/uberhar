@@ -10,6 +10,7 @@
 #include "core/hle/service/gsp/gsp_gpu.h"
 #include "core/hle/service/plgldr/plgldr.h"
 #include "core/loader/loader.h"
+#include "core/perf_stats.h"
 #include "video_core/debug_utils/debug_utils.h"
 #include "video_core/gpu.h"
 #include "video_core/gpu_debugger.h"
@@ -97,6 +98,10 @@ GPU::GPU(Core::System& system, Frontend::EmuWindow& emu_window,
 
     // Bind the rasterizer to the PICA GPU
     impl->pica.BindRasterizer(impl->rasterizer);
+
+    // FableAi: The flag is one per process and may be left lowered by the last title.
+    // A new one has shown nothing yet, so its first VBlank presents.
+    Core::PerfStats::game_frames_updated = true;
 }
 
 GPU::~GPU() = default;
@@ -295,12 +300,21 @@ void GPU::SetBufferSwap(u32 screen_id, const Service::GSP::FrameBufferInfo& info
         MicroProfileFlip();
         impl->system.perf_stats->EndGameFrame();
         right_eye_disabler->ReportEndFrame();
+    } else {
+        // FableAi: A game frame is counted for the top screen only, but a swap of the
+        // bottom screen is a new image too. Without this a title that swaps only the
+        // bottom screen would be shown at the forced rate of the duplicate-frame option.
+        // The count of game frames is not touched. Emulation thread, as the reader is.
+        Core::PerfStats::game_frames_updated = true;
     }
 }
 
 void GPU::SetColorFill(const Pica::ColorFill& fill) {
     impl->pica.regs_lcd.color_fill_top = fill;
     impl->pica.regs_lcd.color_fill_bottom = fill;
+    // FableAi: Blanking the screens changes what is shown without a buffer swap; present
+    // it at the next VBlank.
+    Core::PerfStats::game_frames_updated = true;
 }
 
 u32 GPU::ReadReg(VAddr addr) {
@@ -332,6 +346,11 @@ void GPU::WriteReg(VAddr addr, u32 data) {
         const u32 index = offset / sizeof(u32);
         ASSERT(addr % sizeof(u32) == 0);
         ASSERT(index < Pica::RegsLcd::NumIds());
+        // FableAi: The LCD registers hold the colour fill and are written directly too.
+        // A changed value is a changed image for the duplicate-frame option.
+        if (impl->pica.regs_lcd[index] != data) {
+            Core::PerfStats::game_frames_updated = true;
+        }
         impl->pica.regs_lcd[index] = data;
         break;
     }
@@ -349,6 +368,13 @@ void GPU::WriteReg(VAddr addr, u32 data) {
         if (old != data && index >= GPU_REG_INDEX(internal.rasterizer) &&
             index < GPU_REG_INDEX(internal.pipeline))
             ++impl->pica.fragment_config_generation;
+        // FableAi: A title can also point a screen at another buffer by writing the
+        // display registers itself, with no SetBufferSwap. That is a changed image.
+        if (old != data && index >= GPU_REG_INDEX(framebuffer_config) &&
+            index < GPU_REG_INDEX(framebuffer_config) +
+                        2 * sizeof(Pica::FramebufferConfig) / sizeof(u32)) {
+            Core::PerfStats::game_frames_updated = true;
+        }
 
         // Handle registers that trigger GPU actions
         switch (index) {
@@ -583,6 +609,10 @@ void GPU::RecreateRenderer(Frontend::EmuWindow& emu_window, Frontend::EmuWindow*
         impl->renderer->Rasterizer()->LoadDefaultDiskResources(false, nullptr);
     }
 
+    // FableAi: The new renderer has shown nothing yet. Its first VBlank must present even
+    // when the game has no new image, or the window stays empty until the next one.
+    Core::PerfStats::game_frames_updated = true;
+
     // Mark ALL GPU registers as dirty so current state gets uploaded to new renderer
     impl->pica.dirty_regs.SetAllDirty();
 
@@ -610,6 +640,11 @@ void GPU::ReleaseRenderer() {
 template <class Archive>
 void GPU::serialize(Archive& ar, const u32 file_version) {
     ar & impl->pica;
+    // FableAi: A loaded state shows other buffers than the ones last presented. The flag
+    // is not part of the state, so raise it and the first VBlank after a load presents.
+    if (Archive::is_loading::value) {
+        Core::PerfStats::game_frames_updated = true;
+    }
 }
 
 SERIALIZE_IMPL(GPU)

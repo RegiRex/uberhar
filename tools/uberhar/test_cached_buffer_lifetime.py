@@ -117,17 +117,32 @@ namespace vk {
 using Buffer=u64; using DeviceMemory=u64; using BufferUsageFlags=u32;
 struct MappedMemoryRange { DeviceMemory memory; u64 offset, size; };
 struct Device {
+ // FableAi: Counts flushes that do not start and end on the fixture's 16-byte atom.
+ static inline u64 misaligned_flushes{};
  void invalidateMappedMemoryRanges(MappedMemoryRange) {}
- void flushMappedMemoryRanges(MappedMemoryRange) {}
+ void flushMappedMemoryRanges(MappedMemoryRange r) { misaligned_flushes += (r.offset % 16 || r.size % 16); }
 };
 }
 ''')
         variants = [('candidate', ring, uploads, None)]
         # CodexAstraLocal: Every negative compiles and must expose the intended
         # byte mismatch, not a generic crash/timeout or a direct counter assertion.
-        variants.append(('omit-last-use', ring, replace_once(uploads,
-            '    uniform_buffer.MarkDrawUse();\n    texture_buffer.MarkDrawUse();\n    texture_lf_buffer.MarkDrawUse();', ''),
-            b'FAIL queued cached draw bytes overwritten\n'))
+        # FableAi: The two-half rings must wait for the fence of the half they enter,
+        # recorded at the tick current when it was left, and for nothing else. Marking
+        # draws no longer decides their safety, so there is no omit-last-use defect.
+        overwritten = b'FAIL queued cached draw bytes overwritten\n'
+        variants.append(('omit-half-fence-wait', replace_once(ring,
+            'scheduler.Wait(fence);', '(void)fence;'), uploads, overwritten))
+        variants.append(('stale-half-fence', replace_once(ring,
+            'half_fence[active_half] = scheduler.CurrentTick();',
+            'half_fence[active_half] = scheduler.CurrentTick() - 1;'), uploads, overwritten))
+        variants.append(('wait-on-left-half', replace_once(ring,
+            'const u64 fence = half_fence[active_half];',
+            'const u64 fence = half_fence[active_half ^ 1];'), uploads,
+            b'FAIL half switch waits only for the entered half\n'))
+        variants.append(('omit-switch-invalidate', replace_once(ring,
+            'switched = true;', 'switched = false;'), uploads,
+            b'FAIL all cached blocks refreshed at wrap\n'))
         variants.append(('stamp-before-final-flush', replace_once(ring,
             'last_draw_use_tick = scheduler.CurrentTick();',
             'last_draw_use_tick = scheduler.CurrentTick() - 1;'), uploads,
@@ -165,7 +180,7 @@ struct Device {
             require(built.returncode == 0, 'compile failed: ' + str(case) + '\n' + built.stderr.decode()[-6000:])
             result = run([str(case / 'fixture')], repo, case / 'run', 20)
             if expected_error is None:
-                require(result.returncode == 0 and result.stdout.startswith(b'PASS cached lifetime cases=12 checks='),
+                require(result.returncode == 0 and result.stdout.startswith(b'PASS cached lifetime cases=18 checks='),
                         'candidate failed: ' + str(case) + '\n' + result.stderr.decode())
             else:
                 require(result.returncode == 23 and result.stderr == expected_error,

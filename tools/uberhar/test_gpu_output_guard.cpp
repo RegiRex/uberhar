@@ -82,7 +82,7 @@ struct RasterizerVulkan {
     std::vector<u32> vertex_batch;
     bool user_config{}, ready_vertex_attempt{};
     void* ready_vertex_pipeline{};
-    u64 ready_vertex_zero_stride_rejections{}, ready_vertex_quaternion_rejections{};
+    u64 ready_vertex_zero_stride_rejections{}, ready_vertex_lit_without_sign_correction{};
     std::array<u64, static_cast<std::size_t>(ReadyVertexPolicy::InputLayoutIssue::Count)>
         ready_vertex_layout_rejections{};
     ReadyVertexPolicy::OutputWriteMemo<> ready_vertex_output_writes;

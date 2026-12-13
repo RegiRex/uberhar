@@ -307,6 +307,7 @@ private:
     std::unique_ptr<ReadyCpuBank> ready_cpu_bank;
     // CodexAstraLocal: Lifetime attempts remain diagnostics. CPU/GPU share
     // renewable bounded work credit, spent before allocation and never refunded.
+    // FableAi: The count still covers both banks, but each now spends its own credit.
     std::size_t ready_optional_attempts{};
     // CodexAstraLocal: One retired GPU owner stays charged until worker deletion
     // is published; metadata is never read through its concurrently reset pointer.
@@ -314,6 +315,15 @@ private:
     std::atomic_bool retiring_ready_gpu_done{true};
     bool retiring_ready_gpu_active{};
     bool ready_gpu_pressure{};
+    // FableAi: Set by the fragment-module reclaim when every module it could evict is
+    // pinned by a pipeline. Kept apart from ready_gpu_pressure so that freeing a module
+    // uses the short idle window and the bank's own ceiling the long one.
+    bool ready_gpu_module_pressure{};
+    // FableAi: The GPU-vertex bank's own build allowance, spent in PrepareReadyGpuVertex
+    // and refilled once a frame; emulation thread only. These builds used to spend the
+    // CPU fragment bank's allowance, which that bank needs for its own new pipelines.
+    CompileBudget ready_gpu_credit{ReadyVertexPolicy::InitialWorkCredit,
+                                   ReadyVertexPolicy::WorkRefillMs};
     // CodexAstraLocal: Negative keys survive failed GPU-owner retirement without
     // retaining every failed Vulkan pipeline. Equality includes current owners.
     struct GpuFailureKey {
@@ -353,6 +363,9 @@ private:
     u64 ready_vertex_requests{}, ready_vertex_selected{}, ready_vertex_dependency_misses{},
         ready_vertex_deferred{}, ready_vertex_capped{}, ready_vertex_failed{},
         ready_vertex_key_mismatches{};
+    // FableAi: ready_vertex_capped split by cause: the bank's own ceiling, else an empty
+    // GPU-vertex build allowance.
+    u64 ready_vertex_capped_ceiling{}, ready_vertex_capped_credit{};
     PipelineInfo current_info{};
     // AstraEH: Only the scheduler accesses the actual bound pipeline. A queued draw may
     // choose a different winner from the render thread's original specialization.

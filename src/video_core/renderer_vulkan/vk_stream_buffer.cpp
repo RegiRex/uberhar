@@ -155,7 +155,19 @@ StreamBuffer::StreamBuffer(const Instance& instance_, Scheduler& scheduler_,
 
 // FableAi: Writes one summary line if this ring ever stalled on a wrap (see Map), and
 // nothing otherwise. Called once by the rasterizer, on the render thread, at teardown.
+// A two-half ring that switched halves always writes its line, so a log shows "waits=0"
+// when the stall is gone instead of leaving the reader to guess from a missing line.
 void StreamBuffer::ReportWrapWaits() const {
+    if (two_halves) {
+        if (half_switches) {
+            LOG_INFO(Render_Vulkan,
+                     "Uberhar stream ring half switches: buffer={} size_kib={} switches={} "
+                     "waits={} total_ms={:.3f}",
+                     BufferTypeName(type), stream_buffer_size / 1024, half_switches, wrap_waits,
+                     wrap_wait_ns / 1e6);
+        }
+        return;
+    }
     if (wrap_waits) {
         LOG_INFO(Render_Vulkan,
                  "Uberhar stream ring wrap waits: buffer={} size_kib={} waits={} total_ms={:.3f} "
@@ -198,6 +210,48 @@ void StreamBuffer::DestroyBuffers() noexcept {
     }
 }
 
+// FableAi: Two-half reuse, and why it never overwrites bytes a queued draw still reads.
+//
+// The uniform and lookup-table rings keep blocks that are uploaded once and then read by
+// many later draws with no new Commit (the guest vertex-shader uniform block can stay
+// clean for a whole lap). Per-upload watches therefore cannot protect them, and the whole
+// ring had to wait at its wrap for the newest draw, which is in the tick still being
+// recorded: a flush and a wait for everything queued, about 20 ms each time. A ring built
+// with Reuse::TwoHalves instead fills [0, half), then [half, size), then [0, half) again,
+// and on entering a half waits only for the tick that was current when it last left that
+// half, half a lap earlier, which the GPU has normally long finished.
+//
+// 1. A switch returns invalidate = true, exactly as a wrap does. The only callers of Map
+//    on these rings are RasterizerVulkan::UploadUniforms, SyncAndUploadLUTs and
+//    SyncAndUploadLUTsLF. On invalidate each writes every block it caches into this same
+//    reservation before it returns: all three uniform blocks, every procedural-texture
+//    table, every lighting table and the fog table. Each also stores the new offsets
+//    (PipelineCache::UpdateRange, or the table offsets in the fragment uniform block,
+//    which marks that block dirty so it is uploaded before the draw). A draw copies its
+//    offsets by value when it is recorded, later in the same RasterizerVulkan::Draw call.
+//    So a draw recorded after a switch reads nothing from the half that was left.
+// 2. Therefore every draw that reads half h was recorded while h was the active half,
+//    which is before h was left. Scheduler ticks never decrease, so that draw's tick is
+//    at most half_fence[h], the tick current at the moment h was left. This holds for a
+//    block uploaded at the start of the stay and for one uploaded at its end, and it does
+//    not depend on MarkDrawUse being called.
+// 3. Bytes of half h are written only while h is active, and within one stay the offset
+//    only grows, so no byte is written twice in a stay. The first write after h was left
+//    follows the Map that enters h again, and that Map first waits for half_fence[h].
+//    With 2, every draw that reads the old bytes has finished on the GPU before any of
+//    them changes. If a whole half is used up inside one tick, the fence is the current
+//    tick and the wait flushes and blocks as the whole-ring wrap did; it is never skipped.
+// 4. Every Commit into half h also happened before h was left, so its tick is at most
+//    half_fence[h] too. The per-upload watches would add nothing and are not recorded.
+//
+// The boundary is size / 2, rounded down to NonCoherentAtomSize on memory that needs
+// explicit flushes so Commit's flush range still starts on an atom, and the first offset
+// in a half is aligned up to the caller's alignment. One Map must fit in a half. The
+// largest requests are the three uniform blocks (a few KiB against 16 MiB), 11,264 bytes
+// of procedural-texture tables and 50,176 bytes of lighting and fog tables (against at
+// least 256 KiB, half of the smallest texel buffer Vulkan allows). The assertions below
+// stop the emulator rather than let a request straddle or outgrow a half; that includes
+// a ring that CreateBuffers had to shrink below twice its largest request.
 std::tuple<u8*, u32, bool> StreamBuffer::Map(u32 size, u64 alignment) {
     // CodexAstraLocal: Any new map invalidates previous deferred reservations.
     if (mapping_generation != std::numeric_limits<u64>::max())
@@ -213,6 +267,48 @@ std::tuple<u8*, u32, bool> StreamBuffer::Map(u32 size, u64 alignment) {
         offset = Common::AlignUp(offset, alignment);
     }
 
+    if (two_halves) {
+        u64 half = stream_buffer_size / 2;
+        if (!is_coherent) {
+            half -= half % instance.NonCoherentAtomSize();
+        }
+        ASSERT(size <= half);
+        bool switched{false};
+        if (u64{offset} + size > (active_half ? stream_buffer_size : half)) {
+            // FableAi: Leave this half. Everything recorded so far is in a tick no later
+            // than the current one, so that tick fences every reader of this half.
+            half_fence[active_half] = scheduler.CurrentTick();
+            active_half ^= 1;
+            offset = static_cast<u32>(active_half ? half : 0);
+            if (alignment > 0) {
+                offset = Common::AlignUp(offset, alignment);
+            }
+            ASSERT(u64{offset} + size <= (active_half ? stream_buffer_size : half));
+            // FableAi: Before the first write into the half being entered, its readers
+            // from the previous stay must have finished. The wait is entered, timed and
+            // counted only when the GPU is not yet known to have passed the fence (the
+            // known tick is refreshed at every submission), so the counter shows stalls.
+            const u64 fence = half_fence[active_half];
+            if (fence && !scheduler.IsFree(fence)) {
+                const auto wait_start = std::chrono::steady_clock::now();
+                scheduler.Wait(fence);
+                const u64 waited_ns =
+                    static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                         std::chrono::steady_clock::now() - wait_start)
+                                         .count());
+                // FableAi: The known tick can lag the GPU by a submission, and the wait
+                // then returns at once. Only a wait that took time is a stall.
+                if (waited_ns > 100'000) {
+                    wrap_wait_ns += waited_ns;
+                    ++wrap_waits;
+                }
+            }
+            ++half_switches;
+            switched = true;
+        }
+        return std::make_tuple(mapped + offset, offset, switched);
+    }
+
     bool invalidate{false};
     if (offset + size > stream_buffer_size) {
         // CodexAstraLocal: Clean UBO/LUT offsets may have outlived their upload
@@ -222,8 +318,8 @@ std::tuple<u8*, u32, bool> StreamBuffer::Map(u32 size, u64 alignment) {
             // FableAi: This wait usually targets the current, unsubmitted tick, so it
             // flushes and then blocks until the GPU has finished everything queued. It
             // is correct but can be a mid-frame stall each time the ring wraps. Count
-            // it (two clock reads per wrap, not per draw) so one session log shows
-            // whether it is worth replacing with per-block tracking or a second ring.
+            // it (two clock reads per wrap, not per draw). The rings that mark draws are
+            // built with Reuse::TwoHalves and never reach this wait.
             const auto wait_start = std::chrono::steady_clock::now();
             scheduler.Wait(last_draw_use_tick);
             wrap_wait_ns += static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(
@@ -274,6 +370,11 @@ void StreamBuffer::Commit(u32 size) {
     }
 
     offset += size;
+
+    // FableAi: A two-half ring is fenced per half (see Map), not per upload.
+    if (two_halves) {
+        return;
+    }
 
     if (current_watch_cursor + 1 >= current_watches.size()) {
         // Ensure that there are enough watches.
