@@ -292,16 +292,14 @@ std::tuple<u8*, u32, bool> StreamBuffer::Map(u32 size, u64 alignment) {
             if (fence && !scheduler.IsFree(fence)) {
                 const auto wait_start = std::chrono::steady_clock::now();
                 scheduler.Wait(fence);
-                const u64 waited_ns =
+                // FableAi: The known tick can lag the GPU by a submission, in which case
+                // this wait returns at once but is still counted. The total time, not the
+                // count, says whether the ring stalled.
+                wrap_wait_ns +=
                     static_cast<u64>(std::chrono::duration_cast<std::chrono::nanoseconds>(
                                          std::chrono::steady_clock::now() - wait_start)
                                          .count());
-                // FableAi: The known tick can lag the GPU by a submission, and the wait
-                // then returns at once. Only a wait that took time is a stall.
-                if (waited_ns > 100'000) {
-                    wrap_wait_ns += waited_ns;
-                    ++wrap_waits;
-                }
+                ++wrap_waits;
             }
             ++half_switches;
             switched = true;

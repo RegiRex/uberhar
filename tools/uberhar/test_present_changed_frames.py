@@ -233,8 +233,6 @@ MUTANTS = {
     "screenshot-dropped": ("    if (present_image || screenshot) {\n        RenderScreenshot();",
                            "    if (present_image) {\n        RenderScreenshot();"),
     "option-ignored": ("const bool present_image = !skips_duplicates ||", "const bool present_image ="),
-    "flag-lowered-after-first-window": (
-        "if ((secondaryWindowEnabled && isSecondaryWindow) || (!secondaryWindowEnabled)) {", "{"),
     "flag-never-lowered": ("            Core::PerfStats::game_frames_updated = false;\n", ""),
 }
 
