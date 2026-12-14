@@ -1635,7 +1635,8 @@ GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex(const PipelineInfo& info)
             instance, renderpass_cache, candidate, *driver_pipeline_cache, *pipeline_layout,
             stages, ready_gpu_build_workers.get(),
             PipelineBuildOptions{&pipeline_completion, &ready_vertex_build_stats,
-                                 virtual_fs_config.has_value() && !specialize, true});
+                                 virtual_fs_config.has_value() && !specialize, true,
+                                 instance.IsGraphicsPipelineLibrarySupported()});
         prepared = pipeline.get();
         ready_vertex_pipelines.emplace(key, std::move(pipeline));
     } catch (...) {
@@ -2257,7 +2258,10 @@ void PipelineCache::ReportUberharStats(const char* kind) {
         "builds={} driver_ms={:.3f} driver_max_ms={:.3f} max_pipelines={} "
         "selection=ready_only fallback=full_cpu_draw fragment_preflight_deferred={} "
         "capped_ceiling={} capped_credit={} credit={} credit_refilled={} "
-        "idle_frames_before_retire={} ceiling=gpu_vertex_only",
+        "idle_frames_before_retire={} ceiling=gpu_vertex_only "
+        // FableAi: Vertex shaders compiled once as libraries, builds that linked one
+        // already compiled, and the compile time, which driver_ms no longer includes.
+        "vertex_libraries={} vertex_library_links={} vertex_library_ms={:.3f}",
         kind, ready_vertex_requests, ready_vertex_selected, ready_vertex_dependency_misses,
         ready_vertex_deferred, ready_vertex_capped, ready_vertex_failed,
         ready_vertex_key_mismatches, ready_vertex_pipelines.size(),
@@ -2265,7 +2269,10 @@ void PipelineCache::ReportUberharStats(const char* kind) {
         ready_vertex_build_stats.driver_max_ns.load() / 1e6, ReadyVertexPolicy::MaxPipelines,
         ready_fragment_preflight_deferred, ready_vertex_capped_ceiling, ready_vertex_capped_credit,
         ready_gpu_credit.Credits(), ready_gpu_credit.Replenished(),
-        ReadyVertexPolicy::IdleFramesBeforeRetire);
+        ReadyVertexPolicy::IdleFramesBeforeRetire,
+        ready_vertex_build_stats.vertex_libraries.load(),
+        ready_vertex_build_stats.vertex_library_links.load(),
+        ready_vertex_build_stats.vertex_library_ns.load() / 1e6);
 
     // AstraEH: File presence at load and observed compatible reuse answer different
     // questions. Fingerprint changes can produce present_files + cold_encountered.

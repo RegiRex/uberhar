@@ -6,6 +6,8 @@
 
 #include <algorithm> // AstraEH: Bound active-layout hashing to stored arrays.
 #include <chrono>    // AstraEH: Pipeline queue and driver timings.
+#include <mutex>     // FableAi: Guards a vertex shader's pipeline libraries.
+#include <vector>    // FableAi: Holds a vertex shader's pipeline libraries.
 
 #include "common/async_handle.h" // AstraEH: Shared completion signal for first-ready selection.
 #include "common/hash.h"
@@ -357,6 +359,21 @@ struct Shader : public Common::AsyncHandle {
     vk::ShaderModule module;
     vk::Device device;
     std::string program;
+
+    // FableAi: A vertex shader compiled on its own as a pipeline library, for one
+    // render pass and one set of fixed rasterizer state. A GPU-vertex pipeline links
+    // it instead of compiling the vertex shader again. The shader owns its libraries
+    // so they die with the module they were built from; ~Shader destroys them.
+    struct VertexLibrary {
+        vk::RenderPass renderpass;
+        u32 raster_key;
+        vk::Pipeline pipeline;
+    };
+    // FableAi: Held by a build lane while it looks up or compiles a library, so a
+    // second lane that needs the same vertex shader waits for it instead of compiling
+    // it twice. Lanes building other vertex shaders are not held up.
+    std::mutex vertex_library_mutex;
+    std::vector<VertexLibrary> vertex_libraries;
     // AstraEH: Only experimental fallback failures use this state; done publishes
     // completion so queued jobs can stop safely without treating a null module as ready.
     // CodexAstraUlt-2: Mandatory and disk-loaded failures now publish here too.
@@ -396,6 +413,11 @@ inline std::array<u64, MAX_SHADER_STAGES> HostShaderIds(
 // Durations are wall time; parallel work overlaps and must not be summed as gameplay stalls.
 struct PipelineBuildStats {
     std::atomic<u64> builds{};
+    // FableAi: Vertex-shader libraries compiled, builds that linked one already
+    // compiled, and the driver time the compiles took.
+    std::atomic<u64> vertex_libraries{};
+    std::atomic<u64> vertex_library_links{};
+    std::atomic<u64> vertex_library_ns{};
     std::atomic<u64> queue_ns{};
     std::array<std::atomic<u64>, 3> shader_wait_ns{};
     std::atomic<u64> driver_ns{};
@@ -411,6 +433,9 @@ struct PipelineBuildOptions {
     // AstraPro: Optional specialized pipelines also publish failure for CPU
     // recovery. Keep this distinct from the fragment-kind diagnostic label.
     bool recoverable_failure{};
+    // FableAi: Compile the vertex shader once as a pipeline library and link it. Set
+    // only for GPU-vertex pipelines, and only when the driver has the extension enabled.
+    bool vertex_library{};
     constexpr bool CanRecoverFailure() const {
         return is_fallback || recoverable_failure;
     }
@@ -492,6 +517,9 @@ private:
     std::atomic_bool optional_released{};
     // CodexAstraUlt-2: Keep throwing Vulkan work behind completion publication.
     bool BuildImpl(bool fail_on_compile_required);
+    // FableAi: Returns this pipeline's vertex shader as a compiled library, compiling
+    // it on first use. Runs on a GPU-vertex build lane.
+    vk::Pipeline VertexLibrary(const vk::GraphicsPipelineCreateInfo& whole);
     const Instance& instance;
     RenderManager& renderpass_cache;
     Common::ThreadWorker* worker;

@@ -116,6 +116,8 @@ class Instance {
 public:
   bool dynamic{}, geometry_shaders{};
   bool IsExtendedDynamicStateSupported() const { return dynamic; }
+  // FableAi: The fixture models a driver without pipeline libraries; builds stay whole.
+  bool IsGraphicsPipelineLibrarySupported() const { return false; }
   vk::Device GetDevice() const { return {}; }
   bool UseGeometryShaders() const { return geometry_shaders; }
   bool IsFragmentShaderBarycentricSupported() const { return false; }

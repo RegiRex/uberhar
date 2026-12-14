@@ -475,7 +475,8 @@ bool Instance::CreateDevice() {
         vk::PhysicalDeviceCustomBorderColorFeaturesEXT, vk::PhysicalDeviceIndexTypeUint8FeaturesEXT,
         vk::PhysicalDeviceFragmentShaderInterlockFeaturesEXT,
         vk::PhysicalDevicePipelineCreationCacheControlFeaturesEXT,
-        vk::PhysicalDeviceFragmentShaderBarycentricFeaturesKHR>();
+        vk::PhysicalDeviceFragmentShaderBarycentricFeaturesKHR,
+        vk::PhysicalDeviceGraphicsPipelineLibraryFeaturesEXT>();
     const vk::StructureChain properties_chain =
         physical_device
             .getProperties2<vk::PhysicalDeviceProperties2, vk::PhysicalDeviceDriverProperties,
@@ -493,7 +494,7 @@ bool Instance::CreateDevice() {
         return false;
     }
 
-    boost::container::static_vector<const char*, 13> enabled_extensions;
+    boost::container::static_vector<const char*, 15> enabled_extensions;
     const auto add_extension = [&](std::string_view extension, bool blacklist = false,
                                    std::string_view reason = "") -> bool {
         const auto result =
@@ -552,6 +553,14 @@ bool Instance::CreateDevice() {
         add_extension(VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME, is_moltenvk,
                       "the PerVertexKHR attribute is not supported by MoltenVK");
 
+    // FableAi: Pipeline libraries let a vertex shader be compiled once and linked into
+    // every pipeline that uses it. Enabled only on Turnip, the one driver where the gain
+    // is measured: Dark Moon's opening compiled 21 vertex shaders 124 times there, at
+    // about 1.4 s each. Qualcomm's own driver on the Thor does not advertise the extension.
+    const bool has_graphics_pipeline_library =
+        is_turnip && add_extension(VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME) &&
+        add_extension(VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME);
+
     const auto family_properties = physical_device.getQueueFamilyProperties();
     if (family_properties.empty()) {
         LOG_CRITICAL(Render_Vulkan, "Physical device reported no queues.");
@@ -607,6 +616,7 @@ bool Instance::CreateDevice() {
         vk::PhysicalDeviceFragmentShaderInterlockFeaturesEXT{},
         vk::PhysicalDevicePipelineCreationCacheControlFeaturesEXT{},
         vk::PhysicalDeviceFragmentShaderBarycentricFeaturesKHR{},
+        vk::PhysicalDeviceGraphicsPipelineLibraryFeaturesEXT{},
     };
 
 #define PROP_GET(structName, prop, property) property = properties_chain.get<structName>().prop;
@@ -667,6 +677,13 @@ bool Instance::CreateDevice() {
         device_chain.unlink<vk::PhysicalDeviceCustomBorderColorFeaturesEXT>();
     }
 
+    if (has_graphics_pipeline_library) {
+        FEAT_SET(vk::PhysicalDeviceGraphicsPipelineLibraryFeaturesEXT, graphicsPipelineLibrary,
+                 graphics_pipeline_library)
+    } else {
+        device_chain.unlink<vk::PhysicalDeviceGraphicsPipelineLibraryFeaturesEXT>();
+    }
+
     if (has_pipeline_creation_cache_control) {
         FEAT_SET(vk::PhysicalDevicePipelineCreationCacheControlFeaturesEXT,
                  pipelineCreationCacheControl, pipeline_creation_cache_control)
@@ -681,6 +698,8 @@ bool Instance::CreateDevice() {
 
     // AstraEH: Probe future pipeline strategies without enabling extensions or
     // bypassing inherited driver blacklists. Log once per Vulkan device creation.
+    // FableAi: Pipeline libraries are now enabled above where they are used; the
+    // line still reports what the driver offers next to what was switched on.
     const auto advertised = [&](std::string_view name) {
         return std::find(available_extensions.begin(), available_extensions.end(), name) !=
                available_extensions.end();
@@ -713,12 +732,13 @@ bool Instance::CreateDevice() {
     // AstraEH Log Line: bounded capability evidence; advertised support is not enabled support.
     LOG_INFO(Render_Vulkan,
              "Uberhar capabilities: gpl_advertised={} gpl_feature={} gpl_fast_linking={} "
-             "gpl_enabled=false "
+             "gpl_enabled={} "
              "shader_object_advertised={} shader_object_feature={} shader_object_enabled=false "
              "dynamic_state_advertised={} dynamic_state_enabled={} border_advertised={} "
              "border_enabled={} "
              "max_push_constants={}",
-             gpl_advertised, gpl_feature, fast_linking, shader_object_advertised,
+             gpl_advertised, gpl_feature, fast_linking, graphics_pipeline_library,
+             shader_object_advertised,
              shader_object_feature, advertised(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME),
              extended_dynamic_state, advertised(VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME),
              custom_border_color, properties.limits.maxPushConstantsSize);

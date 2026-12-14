@@ -63,6 +63,12 @@ Shader::Shader(const Instance& instance, vk::ShaderStageFlagBits stage, std::str
 }
 
 Shader::~Shader() {
+    // FableAi: Libraries compiled from this module go first. Pipelines linked from
+    // them stay valid; Vulkan lets a library be destroyed once it has been linked.
+    for (const VertexLibrary& library : vertex_libraries) {
+        if (device && library.pipeline)
+            device.destroyPipeline(library.pipeline);
+    }
     if (device && module) {
         device.destroyShaderModule(module);
     }
@@ -165,6 +171,66 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required) {
         fail("unknown compiler exception");
     }
     return false;
+}
+
+// FableAi: Returns this pipeline's vertex shader compiled as a pipeline library for the
+// render pass and fixed rasterizer state in `whole`, compiling it the first time. Called
+// on a GPU-vertex build lane; it takes the vertex shader's library lock, so lanes that
+// share a vertex shader compile it once and the others wait and reuse it. Turnip spends
+// about 1.4 s on one of these vertex shaders and compiled it again for every pipeline
+// that paired it with another fragment shader or blend state. A null result (the driver
+// refused the library) makes the caller build the whole pipeline in one piece, as before.
+vk::Pipeline GraphicsPipeline::VertexLibrary(const vk::GraphicsPipelineCreateInfo& whole) {
+    Shader& vertex = *stages[0];
+    // FableAi: With extended dynamic state the cull mode and front face are set per
+    // draw, so one library serves them all. Without it they are baked into the library.
+    const auto& raster = *whole.pRasterizationState;
+    const u32 raster_key = instance.IsExtendedDynamicStateSupported()
+                               ? 0
+                               : static_cast<u32>(raster.cullMode) |
+                                     static_cast<u32>(raster.frontFace) << 8;
+    auto* stats = build_options.stats;
+    std::scoped_lock lock{vertex.vertex_library_mutex};
+    for (const Shader::VertexLibrary& library : vertex.vertex_libraries) {
+        if (library.renderpass == whole.renderPass && library.raster_key == raster_key) {
+            if (stats && library.pipeline)
+                stats->vertex_library_links.fetch_add(1, std::memory_order::relaxed);
+            return library.pipeline;
+        }
+    }
+    // FableAi: The pre-rasterization part of a pipeline: the vertex shader, viewport,
+    // rasterizer, layout and render pass. The vertex shader is the first stage in `whole`.
+    const vk::GraphicsPipelineLibraryCreateInfoEXT part = {
+        .flags = vk::GraphicsPipelineLibraryFlagBitsEXT::ePreRasterizationShaders,
+    };
+    const vk::GraphicsPipelineCreateInfo library_info = {
+        .pNext = &part,
+        .flags = vk::PipelineCreateFlagBits::eLibraryKHR,
+        .stageCount = 1,
+        .pStages = whole.pStages,
+        .pViewportState = whole.pViewportState,
+        .pRasterizationState = whole.pRasterizationState,
+        .pDynamicState = whole.pDynamicState,
+        .layout = whole.layout,
+        .renderPass = whole.renderPass,
+    };
+    const auto start = std::chrono::steady_clock::now();
+    vk::Pipeline built{};
+    const vk::Result result = instance.GetDevice().createGraphicsPipelines(
+        pipeline_cache, 1, &library_info, nullptr, &built);
+    if (result != vk::Result::eSuccess)
+        built = nullptr;
+    if (stats && built) {
+        stats->vertex_libraries.fetch_add(1, std::memory_order::relaxed);
+        stats->vertex_library_ns.fetch_add(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now() - start)
+                .count(),
+            std::memory_order::relaxed);
+    }
+    // FableAi: A refusal is recorded too, so it is not asked for again on every build.
+    vertex.vertex_libraries.push_back({whole.renderPass, raster_key, built});
+    return built;
 }
 
 bool GraphicsPipeline::BuildImpl(bool fail_on_compile_required) {
@@ -357,6 +423,30 @@ bool GraphicsPipeline::BuildImpl(bool fail_on_compile_required) {
         .renderPass = renderpass_cache.GetRenderpass(info.state.attachments.color,
                                                      info.state.attachments.depth, false),
     };
+
+    // FableAi: Link the vertex shader from its library and give the driver only the
+    // fragment shader to compile. Only a vertex-plus-fragment pipeline takes this route,
+    // so the two stages sit at indices 0 and 1 of shader_stages.
+    const vk::Pipeline vertex_library =
+        build_options.vertex_library && !fail_on_compile_required && stages[0] && stages[1] &&
+                !stages[2]
+            ? VertexLibrary(pipeline_info)
+            : vk::Pipeline{};
+    const vk::PipelineLibraryCreateInfoKHR linked = {
+        .libraryCount = 1,
+        .pLibraries = &vertex_library,
+    };
+    const vk::GraphicsPipelineLibraryCreateInfoEXT remaining = {
+        .pNext = &linked,
+        .flags = vk::GraphicsPipelineLibraryFlagBitsEXT::eVertexInputInterface |
+                 vk::GraphicsPipelineLibraryFlagBitsEXT::eFragmentShader |
+                 vk::GraphicsPipelineLibraryFlagBitsEXT::eFragmentOutputInterface,
+    };
+    if (vertex_library) {
+        pipeline_info.pNext = &remaining;
+        pipeline_info.stageCount = 1;
+        pipeline_info.pStages = &shader_stages[1];
+    }
 
     // AstraEH: Restore normal driver optimization for the compact fallback. The
     // 0.0.5 reduced-optimization experiment still spent seconds in driver builds
