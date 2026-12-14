@@ -141,7 +141,7 @@ enum class BooleanSetting(
         SettingKeys.use_skip_duplicate_frames(),
         Settings.SECTION_RENDERER,
         // FableAi: The same default as use_skip_duplicate_frames in src/common/settings.h.
-        true
+        false
     ),
     USE_FRAME_LIMIT(SettingKeys.use_frame_limit(), Settings.SECTION_RENDERER, true),
     DEBUG_RENDERER(SettingKeys.renderer_debug(), Settings.SECTION_DEBUG, false),

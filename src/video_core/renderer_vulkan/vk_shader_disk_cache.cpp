@@ -334,9 +334,16 @@ void ShaderDiskCache::ReclaimOptionalAfterDrain(u64 frame) {
             entries.erase(victim);
             ++counter;
             pressure = false;
-        } else {
+        } else if (&pressure == &full_module_pressure) {
             // CodexAstraLocal: Modules pinned by old GPU PSOs request safe PSO
             // retirement first; no module is detached from a live dependency.
+            // FableAi: Only the full-module map asks for this now. The static-TEV map
+            // holds eight modules, so it is full almost at once, and each time it was
+            // it had a GPU-vertex pipeline destroyed after 8 idle frames. On the Thor
+            // with build 23, Dark Moon's opening cutscene built 109 such pipelines and
+            // retired 97 (129 s of Turnip driver time in a 143 s run, 78% speed) and
+            // Fire Emblem Awakening built 112 and retired 106 (combat at 89-117%).
+            // A full static-TEV map now waits for one of its modules to fall idle.
             parent.ready_gpu_module_pressure = true;
         }
     };
