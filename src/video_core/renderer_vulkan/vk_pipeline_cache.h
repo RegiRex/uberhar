@@ -338,7 +338,14 @@ private:
     OptionalFailureCache<GpuFailureKey, 64> ready_gpu_failures;
     u64 optional_frame{}, ready_gpu_retirements{};
     std::size_t ReadyCpuOwned() const { return ready_cpu_bank ? ready_cpu_bank->Owned() : 0; }
-    GraphicsPipeline* warming_ready_vertex{};
+    // FableAi: Threads that build GPU-vertex pipelines, several at once, and the
+    // unfinished build each lane holds (emulation thread only; null when free). A
+    // retired pipeline is never in this list: only a finished build can be retired.
+    // Drain these workers before releasing ANY referenced shaders/driver cache.
+    std::unique_ptr<Common::ThreadWorker> ready_gpu_build_workers;
+    std::array<GraphicsPipeline*, ReadyVertexPolicy::MaxBuildLanes> ready_gpu_building{};
+    std::size_t ready_gpu_lanes{};
+    bool ReadyGpuLanesFull();
     PipelineBuildStats ready_cpu_build_stats;
     // CodexAstraLocal: Actual partial/full selections are disjoint draw counts;
     // neither a module hit nor a pending PSO is credited as rendered work.

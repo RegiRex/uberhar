@@ -161,6 +161,16 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
         // fragments. Owning this lane never grants GPU-vertex eligibility.
         if (allow_ready_gpu_vertices || allow_static_cpu_tev)
             ready_vertex_worker = std::make_unique<Common::ThreadWorker>(1, "Uberhar optional");
+        // FableAi: GPU-vertex pipelines build on their own threads, apart from the
+        // serial lane above, which keeps fragment modules, CPU-bank pipelines and
+        // retirements. See ReadyVertexPolicy::BuildLanes for the count.
+        if (allow_ready_gpu_vertices) {
+            ready_gpu_lanes = ReadyVertexPolicy::BuildLanes(std::thread::hardware_concurrency());
+            ready_gpu_build_workers =
+                std::make_unique<Common::ThreadWorker>(ready_gpu_lanes, "Uberhar GPU vertex");
+            LOG_INFO(Render_Vulkan, "Uberhar GPU vertex build lanes: lanes={} cores={}",
+                     ready_gpu_lanes, std::thread::hardware_concurrency());
+        }
     }
     // CodexAstraLocal: Optional metadata failure leaves complete generic draws.
     // Native/full Combo select 8 or 16 full residents once, plus eight partial
@@ -263,6 +273,8 @@ PipelineCache::~PipelineCache() {
         tev_worker->WaitForRequests();
     }
     // AstraPro: Candidates refer to modules owned by both fragment and disk caches.
+    if (ready_gpu_build_workers)
+        ready_gpu_build_workers->WaitForRequests();
     if (ready_vertex_worker)
         ready_vertex_worker->WaitForRequests();
     // AstraEH: Compiler/scheduler workers are drained before reading final counters.
@@ -1300,13 +1312,12 @@ GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(
                     candidate.partial ? std::optional{plan} : std::nullopt};
                 const u64 observed_hash = observation.Hash();
                 const bool qualified = ready_cpu_bank->Observe(observed_hash, observation);
-                // FableAi: Only GPU-vertex work on the shared worker defers a CPU bank
-                // build. The bank's own builds are counted by the bank, and a fragment
+                // FableAi: Only a GPU-vertex retirement on the shared worker defers a
+                // CPU bank build; GPU-vertex builds have their own lanes and no longer
+                // do. The bank's own builds are counted by the bank, and a fragment
                 // module still compiling is never a dependency of a build admitted
                 // here, because probe() requires this draw's module to be done.
-                const bool pending =
-                    (warming_ready_vertex && !warming_ready_vertex->IsDone()) ||
-                    retiring_ready_gpu_active;
+                const bool pending = retiring_ready_gpu_active;
                 // FableAi: The bank counts only its own pipelines; GPU-vertex pipelines
                 // have their own ceiling and no longer take room from it.
                 const bool capacity =
@@ -1398,8 +1409,7 @@ void PipelineCache::RetireReadyCpuAfterWorkerDrain() {
     RetireReadyGpuAfterWorkerDrain();
     if (curr_disk_cache) curr_disk_cache->ReclaimOptionalAfterDrain(optional_frame);
     if (!ready_cpu_bank) return;
-    const bool pending = (warming_ready_vertex && !warming_ready_vertex->IsDone()) ||
-                         retiring_ready_gpu_active;
+    const bool pending = retiring_ready_gpu_active;
     ready_cpu_bank->FrameAfterDrain(scheduler.GetMasterSemaphore()->KnownGpuTick(),
                                     ready_optional_attempts, pending, *ready_vertex_worker,
                                     [this](GraphicsPipeline* owner) {
@@ -1429,7 +1439,7 @@ bool PipelineCache::OptionalGpuAdmissionAvailable() {
     if (credit && ReadyVertexPolicy::AtCeiling(resident))
         ready_gpu_pressure = true;
     const bool pending = !ready_cpu_bank || ready_cpu_bank->AnyJob() ||
-        retiring_ready_gpu_active || (warming_ready_vertex && !warming_ready_vertex->IsDone()) ||
+        retiring_ready_gpu_active || ReadyGpuLanesFull() ||
         (curr_disk_cache && curr_disk_cache->OptionalFragmentPending());
     return ready_cpu_bank && credit && ReadyVertexPolicy::CanQueue(resident, pending);
 }
@@ -1464,7 +1474,6 @@ void PipelineCache::RetireReadyGpuAfterWorkerDrain() {
     const bool for_module = ready_gpu_module_pressure;
     if ((!ready_gpu_pressure && !for_module) || !ready_vertex_worker || !ready_cpu_bank ||
         (ready_cpu_bank && ready_cpu_bank->AnyJob()) ||
-        (warming_ready_vertex && !warming_ready_vertex->IsDone()) ||
         (curr_disk_cache && curr_disk_cache->OptionalFragmentPending()))
         return;
     auto victim = ready_vertex_pipelines.end();
@@ -1486,7 +1495,6 @@ void PipelineCache::RetireReadyGpuAfterWorkerDrain() {
             GpuFailureKey{owner->ExecutionState(), owner->ExecutionShaders(),
                           instance.IsExtendedDynamicStateSupported()}, 0, false, 0);
     if (bound_pipeline == owner) bound_pipeline = nullptr;
-    if (warming_ready_vertex == owner) warming_ready_vertex = nullptr;
     retiring_ready_gpu = std::move(victim->second);
     ready_vertex_pipelines.erase(victim);
     retiring_ready_gpu_active = true;
@@ -1503,6 +1511,20 @@ void PipelineCache::RetireReadyGpuAfterWorkerDrain() {
         // CodexAstraLocal: Keep safe retired ownership charged after enqueue
         // failure; shutdown drains and destroys it without repeated per-frame retries.
     }
+}
+
+// FableAi: Forgets GPU-vertex builds that have finished and returns true when every
+// build lane still holds an unfinished one. Emulation thread only; the lanes' own
+// threads never touch ready_gpu_building.
+bool PipelineCache::ReadyGpuLanesFull() {
+    std::size_t busy = 0;
+    for (std::size_t lane = 0; lane < ready_gpu_lanes; ++lane) {
+        auto*& building = ready_gpu_building[lane];
+        if (building && building->IsDone())
+            building = nullptr;
+        busy += building != nullptr;
+    }
+    return busy >= ready_gpu_lanes;
 }
 
 GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex(const PipelineInfo& info) {
@@ -1571,8 +1593,11 @@ GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex(const PipelineInfo& info)
     }
     // CodexAstraLocal: CPU destruction/compiler-release work shares the existing
     // serial optional slot; retired owners stay charged until destruction.
-    const bool pending = (ready_cpu_bank && ready_cpu_bank->AnyJob()) ||
-        (warming_ready_vertex && !warming_ready_vertex->IsDone());
+    // FableAi: A GPU-vertex build no longer waits for that slot. It was the one thing
+    // in flight there, so Dark Moon's opening on Turnip (124 builds of about 1.4 s
+    // each) kept one thread busy for 172 s of a 175 s run at 80% speed. Builds now
+    // run on their own lanes and wait only while every lane holds one.
+    const bool pending = ReadyGpuLanesFull();
     // FableAi: The GPU-vertex bank counts only its own pipelines against its own ceiling
     // and spends only its own build allowance. Both were shared with the CPU fragment
     // bank, whose 247 pipelines left room for nine here in Xenoblade.
@@ -1608,7 +1633,7 @@ GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex(const PipelineInfo& info)
     try {
         auto pipeline = std::make_unique<GraphicsPipeline>(
             instance, renderpass_cache, candidate, *driver_pipeline_cache, *pipeline_layout,
-            stages, ready_vertex_worker.get(),
+            stages, ready_gpu_build_workers.get(),
             PipelineBuildOptions{&pipeline_completion, &ready_vertex_build_stats,
                                  virtual_fs_config.has_value() && !specialize, true});
         prepared = pipeline.get();
@@ -1623,7 +1648,9 @@ GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex(const PipelineInfo& info)
         return nullptr;
     }
     ready_gpu_failures.Forget(key, failure_key);
-    warming_ready_vertex = prepared;
+    // FableAi: ReadyGpuLanesFull() returned false above, so a lane is free.
+    *std::find(ready_gpu_building.begin(), ready_gpu_building.begin() + ready_gpu_lanes,
+               nullptr) = prepared;
     prepared->OptionalRequested(optional_frame);
     // CodexAstraLocal: Build errors publish terminal completion. Cold draws never
     // wait; failed owners can retire after release into the bounded negative cache.
@@ -1635,7 +1662,7 @@ GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex(const PipelineInfo& info)
     const auto layout = candidate.state.vertex_layout;
     const u64 title = current_program_id;
     const u64 ordinal = ready_vertex_pipelines.size();
-    try { ready_vertex_worker->QueueWork([prepared, shader_ids, raster, attachments, layout,
+    try { ready_gpu_build_workers->QueueWork([prepared, shader_ids, raster, attachments, layout,
                                     title, ordinal, specialize] {
         try {
             if (!prepared->Build())
@@ -2137,6 +2164,8 @@ void PipelineCache::ClearTevFallbacks() {
     shader_workers.WaitForRequests();
     tev_worker->WaitForRequests();
     // AstraPro: Drain and release optional pipelines before their shared shaders.
+    if (ready_gpu_build_workers)
+        ready_gpu_build_workers->WaitForRequests();
     if (ready_vertex_worker)
         ready_vertex_worker->WaitForRequests();
     // CodexAstraUlt Log Line: Sample at the existing drained cache boundary, without another
@@ -2144,7 +2173,7 @@ void PipelineCache::ClearTevFallbacks() {
     instance.ReportMemoryUsage("before_cache_clear", GetProgramID(), cache_session,
                                scheduler.CurrentTick(),
                                scheduler.GetMasterSemaphore()->KnownGpuTick());
-    warming_ready_vertex = nullptr;
+    ready_gpu_building = {};
     if (curr_disk_cache) curr_disk_cache->SaveUsefulRecipesAfterDrain();
     ready_vertex_pipelines.clear();
     // CodexAstraLocal: The scheduler/compiler drains above protect every borrowed

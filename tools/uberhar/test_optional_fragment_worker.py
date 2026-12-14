@@ -173,8 +173,8 @@ def main():
              'DisableShaderOptimizer(false, key.profile.vk_disable_spirv_optimizer != 0)','partial explicitly optimized'),
             ('partial-markdone','entry->shader.MarkDone();',
              '(void)entry;','partial completion published'),
-            ('partial-ignores-lane','(warming_ready_fragment && !warming_ready_fragment->IsDone()) ||\n        (parent.warming_ready_vertex && !parent.warming_ready_vertex->IsDone())) {',
-             'false) {','partial cannot queue behind held full compilation')]:
+            ('partial-ignores-lane','if (warming_ready_fragment && !warming_ready_fragment->IsDone()) {',
+             'if (false) {','partial cannot queue behind held full compilation')]:
             if static_function.count(old)!=1:raise ValueError('partial boundary changed: '+name)
             variants[name]=(function+'\n'+static_function.replace(old,new),'all',expected)
     if args.case == 'typed':
@@ -226,7 +226,7 @@ def main():
         if expected == 'pass':
             passed = result.returncode == 0 and re.fullmatch(
                 (r'PASS checks=33 actual_thread_worker=true gpu_execution=false\n' if args.case == 'typed' else
-                 r'PASS checks=673 actual_thread_worker=true gpu_execution=false\n' if args.static_tev else
+                 r'PASS checks=672 actual_thread_worker=true gpu_execution=false\n' if args.static_tev else
                  r'PASS checks=611 actual_thread_worker=true gpu_execution=false\n'), result.stdout) is not None
         elif expected == 'abort':
             passed = result.returncode == -signal.SIGABRT

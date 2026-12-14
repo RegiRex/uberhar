@@ -367,7 +367,13 @@ public:
   bool OptionalShaderReferenced(const Shader*) const;
   void RetireReadyGpuAfterWorkerDrain();
   void RetireReadyCpuAfterWorkerDrain();
-  GraphicsPipeline *warming_ready_vertex{};
+  // FableAi: The GPU-vertex build lanes, declared as in production. One lane unless a
+  // case asks for more, so a second build while the first is unfinished is deferred.
+  std::unique_ptr<Common::ThreadWorker> ready_gpu_build_workers =
+      std::make_unique<Common::ThreadWorker>();
+  std::array<GraphicsPipeline *, ReadyVertexPolicy::MaxBuildLanes> ready_gpu_building{};
+  std::size_t ready_gpu_lanes{1};
+  bool ReadyGpuLanesFull();
   PipelineBuildStats ready_vertex_build_stats, ready_cpu_build_stats;
   Common::AsyncCompletion pipeline_completion;
   Shader trivial_vertex_shader{instance};

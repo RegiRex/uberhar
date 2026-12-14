@@ -193,7 +193,6 @@ struct Queue {
 struct Parent {
     Instance instance; Profile profile{}; Queue shader_workers;
     Queue* ready_vertex_worker=&shader_workers;
-    Shader* warming_ready_vertex{};
     bool allow_static_cpu_tev=true;
     // CodexAstraLocal: No pipeline is modeled here; explicit references can
     // still hold a retry owner until the production reuse guard releases it.

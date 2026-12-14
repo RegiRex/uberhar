@@ -171,6 +171,7 @@ def main() -> None:
                       'bool PipelineCache::OptionalShaderReferenced(',
                       'void PipelineCache::RetireReadyGpuAfterWorkerDrain(',
                       'void PipelineCache::RetireReadyCpuAfterWorkerDrain()',
+                      'bool PipelineCache::ReadyGpuLanesFull()',
                       'GraphicsPipeline* PipelineCache::PrepareReadyGpuVertex(',
                       'void PipelineCache::UseFragmentShader(',
                       'void PipelineCache::EnsureDynamicTevState()',
@@ -258,8 +259,15 @@ def main() -> None:
              'busy lane is not capacity pressure'),
             ('short-idle-window','!ReadyVertexPolicy::IdleLongEnough(optional_frame, owner->OptionalLastRequest(),\n                                               for_module)',
              'optional_frame - owner->OptionalLastRequest() < 8','recently requested GPU pipeline survives pressure'),
+            # FableAi: GPU-vertex builds have their own lanes; each control undoes one part.
+            ('gpu-on-shared-lane','ready_gpu_build_workers->QueueWork([prepared','ready_vertex_worker->QueueWork([prepared',
+             'GPU build does not wait for CPU destruction'),
+            ('single-gpu-lane','return busy >= ready_gpu_lanes;','return busy >= 1;',
+             'three GPU builds in flight on three lanes'),
+            ('lane-never-freed','if (building && building->IsDone())','if (false)',
+             'full GPU bank refuses and asks for a retirement'),
             ('uncharged-gpu-work','++ready_optional_attempts;','(void)ready_optional_attempts;',
-             'GPU attempt charged before worker admission'),
+             'fixed physical cap plus cumulative creation accounting'),
             ('stale-generic-constants','tev_push_constants.Invalidate();','(void)constants_dirty;',
              'specialized dirty state invalidates same-A generic constants'),
         ]:
@@ -274,7 +282,7 @@ def main() -> None:
             # lazy-transport body, so these controls still exercise real routing.
             ('partial-priority','if (full.ready) {','if (false) {','exact ready full wins priority'),
             ('pending-full-blocks','return select(partial);',
-             'if (!curr_disk_cache->OptionalFragmentPending() && !(warming_ready_vertex && !warming_ready_vertex->IsDone())) return select(partial);\n            return nullptr;',
+             'if (!curr_disk_cache->OptionalFragmentPending()) return select(partial);\n            return nullptr;',
              'partial remains complete during full advancement'),
             ('missing-partial-push','selected_fallback || static_tev_cpu','selected_fallback','partial retains exact per-draw runtime transport'),
             ('native-worker-gpu','!allow_ready_gpu_vertices || !ready_vertex_worker || !ReadyVertexShaders()',

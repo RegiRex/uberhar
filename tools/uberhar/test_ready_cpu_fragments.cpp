@@ -98,8 +98,6 @@ void ActualBankReuse() {
     Require(slot.state == Vulkan::AdaptiveCpu::State::Retired && slot.owner &&
             p.ready_vertex_worker->tasks.empty(), "GPU-incomplete actual draw keeps retired owner");
     Require(p.ReadyCpuOwned() == 8, "retired capacity included");
-    Require(p.warming_ready_vertex != slot.owner.get(),
-            "retirement clears shared warming raw pointer");
     Advance(p);
     Require(slot.state == Vulkan::AdaptiveCpu::State::DestroyQueued && p.ReadyCpuOwned() == 8,
             "actual frame queues deletion without freeing capacity");
@@ -113,9 +111,13 @@ void ActualBankReuse() {
     p.virtual_fs_config.reset();
     p.current_shaders={&p.other_shader,&p.generic_shader,nullptr};
     p.shader_hashes={99,88,0};
-    Require(!p.PrepareReadyGpuVertex(info) && p.ready_vertex_pipelines.empty() &&
-            p.ready_vertex_worker->scheduled==scheduled,
-            "GPU shares CPU destruction pending slot");
+    // FableAi: A GPU-vertex build used to wait here for the CPU destruction, because
+    // both ran on the one optional lane. It has its own lane now and is admitted.
+    Require(!p.PrepareReadyGpuVertex(info) && p.ready_vertex_pipelines.size()==1 &&
+            p.ready_vertex_worker->scheduled==scheduled &&
+            p.ready_gpu_build_workers->scheduled==1,
+            "GPU build does not wait for CPU destruction");
+    p.ready_gpu_build_workers->WaitForRequests();
     p.ready_vertex_worker->WaitForRequests();
     Advance(p);
     Require(p.ReadyCpuOwned() == 7, "actual destruction completion releases exactly one slot");
@@ -124,7 +126,8 @@ void ActualBankReuse() {
             "new observed family replaces only completed owner");
     p.ready_vertex_worker->WaitForRequests(); Advance(p);
     Require(bool(DrawCpu(p,info,Config(8))), "new family eventually selected automatically");
-    Require(p.ready_cpu_bank->stats.max_owned == 8 && p.ready_optional_attempts == 9,
+    // FableAi: Nine CPU-bank creations and the one GPU-vertex build admitted above.
+    Require(p.ready_cpu_bank->stats.max_owned == 8 && p.ready_optional_attempts == 10,
             "fixed physical cap plus cumulative creation accounting");
 }
 
@@ -190,16 +193,16 @@ void SharedLimitsAndAllocation() {
                 p.instance,p.renderpass_cache,info,*p.driver_pipeline_cache,*p.pipeline_layout,
                 p.current_shaders,p.ready_vertex_worker.get()));
         gpu_state(p);
-        const auto before=p.ready_vertex_worker->scheduled;
+        const auto before=p.ready_gpu_build_workers->scheduled;
         // One CPU owner plus 255 GPU-vertex pipelines used to be the shared ceiling.
         Require(!p.PrepareReadyGpuVertex(info) && p.ready_vertex_pipelines.size()==MaxPipelines &&
-                p.ready_vertex_worker->scheduled==before+1 && !p.ready_gpu_pressure,
+                p.ready_gpu_build_workers->scheduled==before+1 && !p.ready_gpu_pressure,
                 "GPU ceiling does not count CPU owners");
-        p.ready_vertex_worker->WaitForRequests();
+        p.ready_gpu_build_workers->WaitForRequests();
         auto changed=info;changed.state.blending.color_write_mask=7;
         Require(!p.PrepareReadyGpuVertex(changed) &&
                 p.ready_vertex_pipelines.size()==MaxPipelines &&
-                p.ready_vertex_worker->scheduled==before+1 && p.ready_vertex_capped_ceiling==1 &&
+                p.ready_gpu_build_workers->scheduled==before+1 && p.ready_vertex_capped_ceiling==1 &&
                 p.ready_vertex_capped_credit==0 && p.ready_gpu_pressure,
                 "full GPU bank refuses and asks for a retirement");
         auto token=DrawCpu(p,info,config);
@@ -224,7 +227,9 @@ void SharedLimitsAndAllocation() {
         Require(!p.PrepareReadyGpuVertex(changed) && p.ready_vertex_pipelines.size()==1 &&
                 p.ready_vertex_capped==0 && !p.ready_gpu_pressure,
                 "busy lane is not capacity pressure");
-        p.ready_vertex_worker->WaitForRequests();
+        Require(p.ready_vertex_worker->scheduled==0 && p.ready_gpu_build_workers->scheduled==1,
+                "GPU build runs on its own lane, not the shared optional one");
+        p.ready_gpu_build_workers->WaitForRequests();
         auto* ready=p.PrepareReadyGpuVertex(info);
         Require(ready!=nullptr,"GPU control ready hit");
         // CodexAstraLocal: Creation spends renewable credit, not lifetime telemetry.
@@ -241,8 +246,29 @@ void SharedLimitsAndAllocation() {
         gpu_state(p);
         while (p.ready_cpu_bank->SpendWork()) {}
         Require(!p.PrepareReadyGpuVertex(info) && p.ready_vertex_pipelines.size()==1 &&
-                p.ready_vertex_worker->scheduled==1,
+                p.ready_gpu_build_workers->scheduled==1,
                 "empty CPU allowance leaves GPU builds alone");
+    }
+    {
+        // Three lanes: three different states build at once, a fourth waits for a lane
+        // without counting as capacity pressure, and is admitted once one has finished.
+        PipelineCache p; auto info=Info();
+        gpu_state(p);
+        p.ready_gpu_lanes=3;
+        for(u32 mask=0;mask<3;++mask) {
+            auto state=info;state.state.blending.color_write_mask=1+mask;
+            Require(!p.PrepareReadyGpuVertex(state),"lane build queued, not ready");
+        }
+        Require(p.ready_vertex_pipelines.size()==3 && p.ready_gpu_build_workers->scheduled==3,
+                "three GPU builds in flight on three lanes");
+        auto fourth=info;fourth.state.blending.color_write_mask=8;
+        Require(!p.PrepareReadyGpuVertex(fourth) && p.ready_vertex_pipelines.size()==3 &&
+                p.ready_vertex_capped==0 && !p.ready_gpu_pressure,
+                "fourth build waits while every lane is busy");
+        p.ready_gpu_build_workers->WaitForRequests();
+        Require(!p.PrepareReadyGpuVertex(fourth) && p.ready_vertex_pipelines.size()==4 &&
+                p.ready_gpu_build_workers->scheduled==4,
+                "finished builds free their lanes");
     }
     {
         // Retirement: pressure raised the way the fragment-module reclaim raises it.
@@ -251,7 +277,7 @@ void SharedLimitsAndAllocation() {
         PipelineCache p; auto info=Info();
         gpu_state(p);
         Require(!p.PrepareReadyGpuVertex(info),"GPU retirement control queued");
-        p.ready_vertex_worker->WaitForRequests();
+        p.ready_gpu_build_workers->WaitForRequests();
         Require(p.PrepareReadyGpuVertex(info)!=nullptr,"GPU retirement control ready");
         while (p.ready_gpu_credit.Spend()) {}
         for(u64 frame=1;frame<IdleFramesBeforeRetire;++frame) {

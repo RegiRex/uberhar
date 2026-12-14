@@ -279,8 +279,8 @@ void NativeAndFailureFallback() {
             "Native forced generic policy does not prohibit full CPU fragments");
     p.virtual_fs_config.reset();p.current_shaders={&p.other_shader,&p.generic_shader,nullptr};
     p.shader_hashes={31,47,0};auto info=Info();
-    const auto queued=p.ready_vertex_worker->scheduled;
-    Require(!p.PrepareReadyGpuVertex(info) && p.ready_vertex_worker->scheduled==queued,
+    const auto queued=p.ready_gpu_build_workers->scheduled;
+    Require(!p.PrepareReadyGpuVertex(info) && p.ready_gpu_build_workers->scheduled==queued,
             "Native CPU compiler does not admit GPU vertices");
     for(int failure:{1,2,3,4}) {
         PipelineCache q;q.allow_full_cpu_fragments=false;SeedPartial(q,Config());

@@ -73,11 +73,9 @@ void SharedLane() {
     Require(f.parent.shader_workers.accepted==1 && f.cache.static_tev_fragments.empty(),
             "partial cannot queue behind held full compilation");
     Probe::Release();f.parent.shader_workers.WaitForRequests();
-    Shader pending_pipeline{f.parent.instance};f.parent.warming_ready_vertex=&pending_pipeline;
-    PartialDemand(f,config,plan);
-    Require(f.parent.shader_workers.accepted==1,"partial respects pending PSO lane");
-    pending_pipeline.MarkFailed();PartialDemand(f,config,plan,1);f.parent.shader_workers.WaitForRequests();
+    // FableAi: A GPU-vertex pipeline build is no longer on this lane, so nothing but
+    // the held full compilation above defers a partial module.
+    PartialDemand(f,config,plan,1);f.parent.shader_workers.WaitForRequests();
     Require(f.parent.shader_workers.accepted==2 && f.cache.static_tev_fragments.size()==1,
             "shared lane advances after terminal dependency");
-    f.parent.warming_ready_vertex=nullptr;
 }

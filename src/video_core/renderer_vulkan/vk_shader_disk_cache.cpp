@@ -580,7 +580,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseReadyFragmentSh
             if (!allow_build || !entry.retryable || entry.retries >= 2 ||
                 CompileBudget::NowMs() < optional_circuit_until_ms.load(std::memory_order_relaxed) ||
                 CompileBudget::NowMs() < entry.retry_after_ms || !full_module_credit.Available() ||
-                (parent.warming_ready_vertex && !parent.warming_ready_vertex->IsDone()) || OptionalFragmentPending() ||
+                OptionalFragmentPending() ||
                 !entry.compiler_released.load(std::memory_order_acquire) ||
                 parent.OptionalShaderReferenced(&shader)) return {};
             retry_count = entry.retries + 1;
@@ -620,8 +620,8 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseReadyFragmentSh
     // CodexAstraLocal: Full and partial optional fragments share the existing
     // one-thread optional pipeline lane. Neither queues behind an unfinished
     // optional PSO; required generic preparation uses its existing separate lane.
-    const bool pending = (warming_ready_fragment && !warming_ready_fragment->IsDone()) ||
-        (parent.warming_ready_vertex && !parent.warming_ready_vertex->IsDone());
+    // FableAi: A GPU-vertex build is no longer waited for; those have their own lanes.
+    const bool pending = warming_ready_fragment && !warming_ready_fragment->IsDone();
     if (!parent.ready_vertex_worker || !full_module_credit.Available() ||
         !ReadyFragmentPolicy::CanAdmit(ready_fragments.size(), pending)) {
         full_module_pressure |= ready_fragments.size() >= ReadyFragmentPolicy::MaxModules;
@@ -782,7 +782,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseStaticTevFragme
             if (!allow_build || !entry.retryable || entry.retries >= 2 ||
                 CompileBudget::NowMs() < optional_circuit_until_ms.load(std::memory_order_relaxed) ||
                 CompileBudget::NowMs() < entry.retry_after_ms || !static_module_credit.Available() ||
-                (parent.warming_ready_vertex && !parent.warming_ready_vertex->IsDone()) || OptionalFragmentPending() ||
+                OptionalFragmentPending() ||
                 !entry.compiler_released.load(std::memory_order_acquire) ||
                 parent.OptionalShaderReferenced(&entry.shader)) return {};
             retry_count = entry.retries + 1;
@@ -815,8 +815,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseStaticTevFragme
         retry_count = std::max(retry_count, failure->retries + 1);
     }
     if (!retry_count && !WarmDemand(hash, true) && !static_tev_demand.Observe(hash, key)) { ++static_tev_cold; return {}; }
-    if ((warming_ready_fragment && !warming_ready_fragment->IsDone()) ||
-        (parent.warming_ready_vertex && !parent.warming_ready_vertex->IsDone())) {
+    if (warming_ready_fragment && !warming_ready_fragment->IsDone()) {
         ++static_tev_busy;
         return {};
     }

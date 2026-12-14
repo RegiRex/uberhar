@@ -26,6 +26,16 @@ constexpr std::size_t MaxPipelines = 256;
 // and that bank refuses all new work when its allowance is empty.
 constexpr u64 InitialWorkCredit = 256;
 constexpr u64 WorkRefillMs = 500;
+// FableAi: How many GPU-vertex pipelines may build at once. Half the cores less one,
+// between one and three: on the Thor's eight cores that is three, which leaves the
+// emulation thread, the Vulkan worker and the serial optional lane a core each. There
+// was one lane, shared with all other optional work.
+constexpr std::size_t MaxBuildLanes = 3;
+constexpr std::size_t BuildLanes(std::size_t cores) {
+    const std::size_t spare = cores / 2 > 1 ? cores / 2 - 1 : 1;
+    return spare < MaxBuildLanes ? spare : MaxBuildLanes;
+}
+static_assert(BuildLanes(8) == 3 && BuildLanes(6) == 2 && BuildLanes(4) == 1 && BuildLanes(0) == 1);
 // FableAi: A GPU-vertex pipeline may be retired to make room only after this many
 // frames without a request (TickFrame counts them). It was 8, which is 33 to 130 ms:
 // a pipeline that was merely off screen for a moment was destroyed and then rebuilt,
