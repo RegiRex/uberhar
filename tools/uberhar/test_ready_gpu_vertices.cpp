@@ -110,7 +110,7 @@ int main() {
     // FableAi: The bank's own figures: its ceiling, when a pipeline counts as idle, and
     // which lit draws go to the GPU with no quaternion sign correction.
     Check(!AtCeiling(MaxPipelines-1) && AtCeiling(MaxPipelines) && MaxPipelines == 256 &&
-          InitialWorkCredit == 256 && WorkRefillMs == 500,
+          InitialWorkCredit == 256 && WorkRefillMs == 50,
           "GPU-vertex bank ceiling or allowance changed");
     Check(IdleFramesBeforeRetire == 150 && !IdleLongEnough(1000,1000) &&
           !IdleLongEnough(1149,1000) && IdleLongEnough(1150,1000),

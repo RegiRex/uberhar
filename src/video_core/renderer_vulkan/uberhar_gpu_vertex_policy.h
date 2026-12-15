@@ -22,10 +22,16 @@ constexpr std::size_t MaxPrograms = 128;
 // their own pipelines, so up to 256 of each may exist.
 constexpr std::size_t MaxPipelines = 256;
 // FableAi: The GPU-vertex bank's own build allowance (see CompileBudget): 256 builds at
-// once, then one more every 500 ms. It used to spend the CPU fragment bank's allowance,
+// once, then one more every 50 ms. It used to spend the CPU fragment bank's allowance,
 // and that bank refuses all new work when its allowance is empty.
+// The refill was one every 500 ms, sized for builds of about 1.4 s. With the vertex
+// shader linked from a library a build takes about 16 ms on Turnip, and Dark Moon's
+// opening asks for up to 13 a second: it emptied the allowance after 142 s, was then
+// held to two builds a second with the lanes idle, and ran at 56 to 106% for 25 s
+// while 176,000 draws fell back to the CPU path. Where builds are still slow the
+// lanes limit them, not this figure.
 constexpr u64 InitialWorkCredit = 256;
-constexpr u64 WorkRefillMs = 500;
+constexpr u64 WorkRefillMs = 50;
 // FableAi: How many GPU-vertex pipelines may build at once. Half the cores less one,
 // between one and three: on the Thor's eight cores that is three, which leaves the
 // emulation thread, the Vulkan worker and the serial optional lane a core each. There
