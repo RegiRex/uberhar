@@ -340,7 +340,8 @@ private:
     std::size_t ReadyCpuOwned() const { return ready_cpu_bank ? ready_cpu_bank->Owned() : 0; }
     // FableAi: Threads that build GPU-vertex pipelines, several at once, and the
     // unfinished build each lane holds (emulation thread only; null when free). A
-    // retired pipeline is never in this list: only a finished build can be retired.
+    // finished build stays listed until the next lane check; retirement empties its
+    // slot first, so the list never names a destroyed pipeline.
     // Drain these workers before releasing ANY referenced shaders/driver cache.
     std::unique_ptr<Common::ThreadWorker> ready_gpu_build_workers;
     std::array<GraphicsPipeline*, ReadyVertexPolicy::MaxBuildLanes> ready_gpu_building{};

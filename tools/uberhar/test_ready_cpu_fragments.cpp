@@ -291,6 +291,9 @@ void SharedLimitsAndAllocation() {
         Require(p.ready_vertex_pipelines.empty() && p.ready_gpu_retirements==1 &&
                 p.retiring_ready_gpu_active && !p.ready_gpu_pressure,
                 "idle GPU pipeline retires on module pressure");
+        // The build finished without another lane check, so its slot still named it.
+        // Retirement must empty the slot before the worker destroys the pipeline.
+        Require(p.ready_gpu_building[0]==nullptr, "retired GPU pipeline leaves its lane");
         p.ready_vertex_worker->WaitForRequests();
         Advance(p);
         Require(!p.retiring_ready_gpu_active && !p.retiring_ready_gpu,

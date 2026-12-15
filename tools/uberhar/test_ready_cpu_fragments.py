@@ -259,6 +259,8 @@ def main() -> None:
              'busy lane is not capacity pressure'),
             ('short-idle-window','!ReadyVertexPolicy::IdleLongEnough(optional_frame, owner->OptionalLastRequest(),\n                                               for_module)',
              'optional_frame - owner->OptionalLastRequest() < 8','recently requested GPU pipeline survives pressure'),
+            ('retired-in-lane','std::replace(ready_gpu_building.begin(), ready_gpu_building.end(), owner,\n                 static_cast<GraphicsPipeline*>(nullptr));',
+             '','retired GPU pipeline leaves its lane'),
             # FableAi: GPU-vertex builds have their own lanes; each control undoes one part.
             ('gpu-on-shared-lane','ready_gpu_build_workers->QueueWork([prepared','ready_vertex_worker->QueueWork([prepared',
              'GPU build does not wait for CPU destruction'),

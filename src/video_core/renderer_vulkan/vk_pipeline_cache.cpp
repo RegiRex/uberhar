@@ -1495,6 +1495,11 @@ void PipelineCache::RetireReadyGpuAfterWorkerDrain() {
             GpuFailureKey{owner->ExecutionState(), owner->ExecutionShaders(),
                           instance.IsExtendedDynamicStateSupported()}, 0, false, 0);
     if (bound_pipeline == owner) bound_pipeline = nullptr;
+    // FableAi: A finished build stays in its lane slot until the next lane check, and
+    // that check runs only when a new pipeline is asked for. Empty the slot here, or
+    // the check would later read this pipeline after the worker has destroyed it.
+    std::replace(ready_gpu_building.begin(), ready_gpu_building.end(), owner,
+                 static_cast<GraphicsPipeline*>(nullptr));
     retiring_ready_gpu = std::move(victim->second);
     ready_vertex_pipelines.erase(victim);
     retiring_ready_gpu_active = true;
