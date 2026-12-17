@@ -354,6 +354,8 @@ public:
   std::atomic_bool retiring_ready_gpu_done{true};
   bool retiring_ready_gpu_active{}, ready_gpu_pressure{}, ready_gpu_module_pressure{};
   u64 optional_frame{}, ready_gpu_retirements{};
+  // FableAi: Module-pressure retirement counters and pause, declared as in production.
+  u64 ready_gpu_module_retirements{}, ready_gpu_module_refusals{}, ready_gpu_module_retry_frame{};
   // FableAi: The GPU-vertex bank's own build allowance, declared as in production.
   CompileBudget ready_gpu_credit{ReadyVertexPolicy::InitialWorkCredit,
                                  ReadyVertexPolicy::WorkRefillMs};
@@ -502,6 +504,11 @@ public:
   PipelineCache &parent;
 #include "fragment_members.inc"
 #include "optional_state.inc"
+  // FableAi: The production module census members, and this cache's own pipelines,
+  // which the fixture keeps in the parent's mandatory map (see GetPipeline below).
+#include "module_census.inc"
+  std::unordered_map<u64, std::unique_ptr<GraphicsPipeline>>& graphics_pipelines =
+      parent.mandatory_pipelines;
   // CodexAstraLocal: Disk and module-reclamation endpoints are isolated from
   // this PSO ownership fixture; actual codec/lifecycle checks cover those paths.
   bool WarmDemand(u64, bool) const { return false; }
@@ -509,6 +516,11 @@ public:
     return compile();
   }
   void ReclaimOptionalAfterDrain(u64 frame) { optional_frame = frame; }
+  // FableAi: The production reclaim, extracted under this name; the module-pressure
+  // cases call it directly once a retired pipeline's worker job has run.
+  void ProductionReclaimOptionalAfterDrain(u64 frame);
+  std::size_t SoleModuleUsers(u64 frame, std::span<const GraphicsPipeline*> users,
+                              bool& needed);
   void RecordOptionalSelection(const Shader*) {}
   void ReportOptionalFailure(const char*, const char*, unsigned) noexcept;
   void SaveUsefulRecipesAfterDrain() {}

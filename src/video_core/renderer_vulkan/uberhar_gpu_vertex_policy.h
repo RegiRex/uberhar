@@ -52,6 +52,8 @@ constexpr u64 IdleFramesBeforeRetire = 150;
 // FableAi: The window when the retirement is to free a fragment module instead. A full
 // module map keeps new effects on the generic shader for both banks, so a pipeline that
 // pins a module gets only the few frames it had before the long window existed.
+// FableAi: It is also how long a refused module-pressure request is left alone before
+// the retirement looks for a module's last user again.
 constexpr u64 IdleFramesBeforeModuleRetire = 8;
 // AstraPro: Shader topology also assembles independent triples when no guest GS
 // runs and no winding request is pending. IsEmpty alone does NOT prove winding

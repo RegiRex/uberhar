@@ -1471,23 +1471,61 @@ void PipelineCache::RetireReadyGpuAfterWorkerDrain() {
     // with GPU-vertex credit in hand, and the fragment-module reclaim raises it to free
     // a module, which needs no GPU-vertex credit. So no allowance is checked here; if
     // it were, an empty GPU-vertex allowance would keep modules pinned.
-    const bool for_module = ready_gpu_module_pressure;
+    // FableAi: A module-pressure request waits out the pause that follows a refusal.
+    const bool for_module = ready_gpu_module_pressure && curr_disk_cache &&
+                            optional_frame >= ready_gpu_module_retry_frame;
     if ((!ready_gpu_pressure && !for_module) || !ready_vertex_worker || !ready_cpu_bank ||
         (ready_cpu_bank && ready_cpu_bank->AnyJob()) ||
         (curr_disk_cache && curr_disk_cache->OptionalFragmentPending()))
         return;
-    auto victim = ready_vertex_pipelines.end();
+    // FableAi: A retirement for module pressure must free a module, so its victim is a
+    // pipeline that is the last user of a module the reclaim, which runs next in this
+    // frame, can then evict. A pipeline whose module another user still holds is never
+    // taken, because retiring it frees nothing. In Dark Moon's opening on the Thor, with
+    // the module map at 248 of 248, GPU-vertex retirements rose from 184 to 240 in 20 s
+    // while only 54 pipelines could be built; a retired pipeline that is needed again is
+    // rebuilt, and its draws run on the CPU meanwhile.
+    std::array<const GraphicsPipeline*, ReadyVertexPolicy::MaxPipelines> sole{};
+    bool module_needed = false;
+    const std::size_t sole_count =
+        for_module ? curr_disk_cache->SoleModuleUsers(optional_frame, sole, module_needed) : 0;
+    std::sort(sole.begin(), sole.begin() + sole_count, std::less<>{});
+    // FableAi: No pipeline goes for the modules once the reclaim has evicted one on its
+    // own, or while a module no one uses waits for the reclaim that runs next. The
+    // request is dropped then, without a refusal or a pause.
+    if (for_module && !module_needed) ready_gpu_module_pressure = false;
+    // FableAi: The bank's own ceiling keeps its rule: any pipeline idle for the long
+    // window, least recently requested first. It is used only when no module victim is.
+    auto module_victim = ready_vertex_pipelines.end(), ceiling_victim = module_victim;
     const u64 completed = scheduler.GetMasterSemaphore()->KnownGpuTick();
     for (auto it = ready_vertex_pipelines.begin(); it != ready_vertex_pipelines.end(); ++it) {
-        const auto& owner = it->second;
-        if (!owner->OptionalReleased() ||
-            !ReadyVertexPolicy::IdleLongEnough(optional_frame, owner->OptionalLastRequest(),
-                                               for_module) ||
-            completed < owner->OptionalLastTick())
+        const GraphicsPipeline* owner = it->second.get();
+        if (!owner->OptionalReleased() || completed < owner->OptionalLastTick())
             continue;
-        if (victim == ready_vertex_pipelines.end() ||
-            owner->OptionalLastRequest() < victim->second->OptionalLastRequest()) victim = it;
+        const u64 last = owner->OptionalLastRequest();
+        if (sole_count && ReadyVertexPolicy::IdleLongEnough(optional_frame, last, true) &&
+            std::binary_search(sole.begin(), sole.begin() + sole_count, owner, std::less<>{}) &&
+            (module_victim == ready_vertex_pipelines.end() ||
+             last < module_victim->second->OptionalLastRequest()))
+            module_victim = it;
+        if (ready_gpu_pressure && ReadyVertexPolicy::IdleLongEnough(optional_frame, last) &&
+            (ceiling_victim == ready_vertex_pipelines.end() ||
+             last < ceiling_victim->second->OptionalLastRequest()))
+            ceiling_victim = it;
     }
+    const bool frees_module = module_victim != ready_vertex_pipelines.end();
+    if (for_module && module_needed && !frees_module) {
+        // FableAi: Nothing to retire for the modules. Drop the request and pause: the
+        // reclaim raises it again every frame while the map stays full, and the answer
+        // changes only as pipelines and modules age or other users go away. A pipeline
+        // or module refused for being requested too recently qualifies within the short
+        // idle window, so pausing that long delays a retirement by at most that much.
+        ++ready_gpu_module_refusals;
+        ready_gpu_module_pressure = false;
+        ready_gpu_module_retry_frame =
+            optional_frame + ReadyVertexPolicy::IdleFramesBeforeModuleRetire;
+    }
+    const auto victim = frees_module ? module_victim : ceiling_victim;
     if (victim == ready_vertex_pipelines.end()) return;
     auto* owner = victim->second.get();
     if (owner->HasFailed())
@@ -1510,6 +1548,7 @@ void PipelineCache::RetireReadyGpuAfterWorkerDrain() {
             retiring_ready_gpu_done.store(true, std::memory_order_release);
         });
         ++ready_gpu_retirements;
+        ready_gpu_module_retirements += frees_module;
         ready_gpu_pressure = false;
         ready_gpu_module_pressure = false;
     } catch (...) {
@@ -2191,6 +2230,8 @@ void PipelineCache::ClearTevFallbacks() {
     retiring_ready_gpu_done.store(true);
     ready_gpu_pressure = false;
     ready_gpu_module_pressure = false;
+    // FableAi: optional_frame restarts at 0 below, so a pause set before must not outlast it.
+    ready_gpu_module_retry_frame = 0;
     ready_gpu_credit.Reset();
     ready_gpu_failures = {};
     optional_frame = 0;
@@ -2357,11 +2398,13 @@ void PipelineCache::ReportUberharStats(const char* kind) {
             Render_Vulkan, delivery,
             "Uberhar optional admission {}: schema=1 lifetime_attempts={} shared_credit={} "
             "shared_refilled={} full_credit={} static_credit={} gpu_retirements={} "
+            "gpu_module_retirements={} gpu_module_refusals={} "
             "generic_optimizer={} resident_gpu={} retiring_gpu={} gpu_credit={} "
             "shared_credit_scope=cpu_fragment_bank",
             kind, ready_optional_attempts, ready_cpu_bank->WorkCredits(),
             ready_cpu_bank->WorkRefilled(), ready_cpu_bank->TierCredits(0),
             ready_cpu_bank->TierCredits(1), ready_gpu_retirements,
+            ready_gpu_module_retirements, ready_gpu_module_refusals,
             Settings::values.uberhar_optimize_generic_shaders.GetValue(),
             ready_vertex_pipelines.size(), retiring_ready_gpu_active, ready_gpu_credit.Credits());
     if (ready_cpu_bank) {

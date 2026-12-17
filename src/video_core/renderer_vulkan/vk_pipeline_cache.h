@@ -337,6 +337,12 @@ private:
     };
     OptionalFailureCache<GpuFailureKey, 64> ready_gpu_failures;
     u64 optional_frame{}, ready_gpu_retirements{};
+    // FableAi: GPU-vertex retirements made to free a fragment module, and module-pressure
+    // requests refused because no releasable pipeline was the last user of a module the
+    // reclaim could evict; both reported on the optional admission line. After a refusal
+    // the next module-pressure request is not considered before optional_frame reaches
+    // ready_gpu_module_retry_frame. Emulation thread only.
+    u64 ready_gpu_module_retirements{}, ready_gpu_module_refusals{}, ready_gpu_module_retry_frame{};
     std::size_t ReadyCpuOwned() const { return ready_cpu_bank ? ready_cpu_bank->Owned() : 0; }
     // FableAi: Threads that build GPU-vertex pipelines, several at once, and the
     // unfinished build each lane holds (emulation thread only; null when free). A

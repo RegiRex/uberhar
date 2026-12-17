@@ -295,6 +295,80 @@ void ShaderDiskCache::SaveUsefulRecipesAfterDrain() {
     } catch (...) { ++optional_disk_write_failures; }
 }
 
+// FableAi: Lists in module_census every module of entries whose compiler has released it
+// and that has gone unrequested for 8 frames, sorted by address, and counts for each the
+// pipeline stages and current-state slots that still use it: the current shaders, the
+// GPU-vertex pipelines, the CPU fragment bank's owners (except those already queued for
+// destruction, whose pointer a worker may be resetting), the generic pipelines and this
+// cache's own pipelines. Returns how many modules it listed. Emulation thread, at the
+// frame-end drain, while no draw is being recorded. Each owner list is read once with a
+// binary search per stage, so the cost grows with the number of pipelines, not with
+// pipelines times modules as a separate reference scan per module would.
+template <class Entries>
+std::size_t ShaderDiskCache::CensusModules(const Entries& entries, u64 frame) {
+    std::size_t count = 0;
+    for (const auto& [hash, entry] : entries) {
+        // FableAi: Neither map grows past module_census; were one to, the modules left
+        // out would only be kept, never evicted while in use.
+        if (count == module_census.size()) break;
+        if (!entry->compiler_released.load(std::memory_order_acquire) ||
+            frame - entry->last_requested < 8)
+            continue;
+        module_census[count++] = {reinterpret_cast<std::uintptr_t>(&entry->shader), hash, 0,
+                                  nullptr};
+    }
+    if (!count) return 0;
+    const auto first = module_census.begin(), last = first + count;
+    std::sort(first, last,
+              [](const ModuleUse& a, const ModuleUse& b) { return a.address < b.address; });
+    const auto mark = [&](const std::array<u64, MAX_SHADER_STAGES>& stages,
+                          const GraphicsPipeline* gpu_user) {
+        for (const u64 stage : stages) {
+            const auto found = std::lower_bound(first, last, stage,
+                [](const ModuleUse& use, u64 address) { return use.address < address; });
+            if (found == last || found->address != stage) continue;
+            ++found->users;
+            found->gpu_user = gpu_user;
+        }
+    };
+    mark(HostShaderIds(parent.current_shaders), nullptr);
+    for (const auto& [key, owner] : parent.ready_vertex_pipelines)
+        mark(owner->ExecutionShaders(), owner.get());
+    if (parent.ready_cpu_bank)
+        for (const auto& slot : parent.ready_cpu_bank->AllSlots())
+            if (slot.state != AdaptiveCpu::State::DestroyQueued && slot.owner)
+                mark(slot.owner->ExecutionShaders(), nullptr);
+    for (const auto& [key, owner] : parent.tev_pipelines)
+        mark(owner->ExecutionShaders(), nullptr);
+    for (const auto& [key, pipeline] : graphics_pipelines)
+        if (pipeline) mark(pipeline->ExecutionShaders(), nullptr);
+    return count;
+}
+
+// FableAi: Emulation thread, at the frame-end drain (see the declaration). Reads
+// full_module_pressure, the specialized fragment-module map and every pipeline list
+// CensusModules reads; writes only module_census, users and needed.
+std::size_t ShaderDiskCache::SoleModuleUsers(u64 frame, std::span<const GraphicsPipeline*> users,
+                                             bool& needed) {
+    // FableAi: The reclaim clears full_module_pressure when it evicts a module, so a
+    // request it raised before then no longer stands for a module the map needs.
+    needed = full_module_pressure;
+    if (!needed) return 0;
+    const auto count = CensusModules(ready_fragments, frame);
+    std::size_t found = 0;
+    for (std::size_t i = 0; i < count; ++i) {
+        // FableAi: A module no one uses is evicted by the reclaim that runs next in this
+        // frame and counts users the same way, so no pipeline needs to go for it.
+        if (!module_census[i].users) {
+            needed = false;
+            return 0;
+        }
+        if (found < users.size() && module_census[i].users == 1 && module_census[i].gpu_user)
+            users[found++] = module_census[i].gpu_user;
+    }
+    return found;
+}
+
 void ShaderDiskCache::ReclaimOptionalAfterDrain(u64 frame) {
     optional_frame = frame;
     const auto now = CompileBudget::NowMs();
@@ -304,18 +378,18 @@ void ShaderDiskCache::ReclaimOptionalAfterDrain(u64 frame) {
     // CodexAstraLocal: CPU/GPU pipeline maps retain raw stage pointers. Eviction
     // requires no remaining pipeline, current-state or compiler reference; stale
     // execution keys therefore cannot survive allocator-address reuse.
+    // FableAi: CensusModules applies those conditions; a module it lists with no user
+    // may go, and the least recently requested of those goes first.
     const auto reclaim = [&](auto& entries, auto& failures, bool& pressure, u64& counter) {
         if (!pressure) return;
         auto victim = entries.end();
-        for (auto it = entries.begin(); it != entries.end(); ++it) {
-            const auto& entry = *it->second;
-            if (!entry.compiler_released.load(std::memory_order_acquire) ||
-                frame - entry.last_requested < 8 || parent.OptionalShaderReferenced(&entry.shader)) continue;
-            bool required = false;
-            for (const auto& [key, pipeline] : graphics_pipelines)
-                required |= pipeline && pipeline->ReferencesShader(&entry.shader);
-            if (required) continue;
-            if (victim == entries.end() || entry.last_requested < victim->second->last_requested) victim = it;
+        const auto count = CensusModules(entries, frame);
+        for (std::size_t i = 0; i < count; ++i) {
+            if (module_census[i].users) continue;
+            const auto it = entries.find(module_census[i].hash);
+            if (victim == entries.end() ||
+                it->second->last_requested < victim->second->last_requested)
+                victim = it;
         }
         if (victim != entries.end()) {
             if (warming_ready_fragment == &victim->second->shader) warming_ready_fragment = nullptr;
@@ -344,6 +418,12 @@ void ShaderDiskCache::ReclaimOptionalAfterDrain(u64 frame) {
             // retired 97 (129 s of Turnip driver time in a 143 s run, 78% speed) and
             // Fire Emblem Awakening built 112 and retired 106 (combat at 89-117%).
             // A full static-TEV map now waits for one of its modules to fall idle.
+            // FableAi: The GPU-vertex retirement answers this only with a pipeline that
+            // is the last user of a module this reclaim could then evict (see
+            // SoleModuleUsers), and otherwise refuses. It drops the request without a
+            // refusal once the map no longer needs a module or one is already free. The
+            // CPU fragment bank is not asked: it retires an owner only to make room in
+            // its own slots.
             parent.ready_gpu_module_pressure = true;
         }
     };

@@ -162,6 +162,14 @@ def main() -> None:
     parts += [function(disk_source,'std::vector<u32> OptionalProfileWords('),
               function(disk_source,'std::vector<u32> OptionalIdentity('),
               function(disk_source,'void ShaderDiskCache::ReportOptionalFailure(')]
+    # FableAi: The module census, the sole-user list the GPU-vertex retirement chooses
+    # from, and the reclaim itself, renamed so that only the cases that call it run it;
+    # each frame end keeps the fixture's stand-in, which only records the frame.
+    parts += [function(disk_source,'template <class Entries>\nstd::size_t ShaderDiskCache::CensusModules('),
+              function(disk_source,'std::size_t ShaderDiskCache::SoleModuleUsers('),
+              function(disk_source,'void ShaderDiskCache::ReclaimOptionalAfterDrain(').replace(
+                  'ShaderDiskCache::ReclaimOptionalAfterDrain(',
+                  'ShaderDiskCache::ProductionReclaimOptionalAfterDrain(')]
     for signature in ('bool PipelineCache::PreferReadySpecializedFragment(',
                       'bool PipelineCache::ReadyVertexShaders()',
                       'GraphicsPipeline* PipelineCache::PrepareReadyCpuFragment(',
@@ -201,6 +209,9 @@ def main() -> None:
     (out/'gpu_failure_state.inc').write_text(pipeline_header[pipeline_header.index('    struct GpuFailureKey {'):pipeline_header.index('    OptionalFailureCache<GpuFailureKey, 64> ready_gpu_failures;')+len('    OptionalFailureCache<GpuFailureKey, 64> ready_gpu_failures;')])
     (out/'optional_state.inc').write_text(disk_header[disk_header.index('    std::string optional_directory;'):
         disk_header.index('    // AstraEH: Distinguish startup reuse')])
+    census_end='    std::size_t CensusModules(const Entries& entries, u64 frame);'
+    (out/'module_census.inc').write_text(disk_header[disk_header.index('    // FableAi: One module that CensusModules found'):
+        disk_header.index(census_end)+len(census_end)]+'\n')
     body=replace_once('\n\n'.join(parts),'vk::CommandBuffer cmdbuf','RecordingCommands cmdbuf')
     key=read('src/video_core/renderer_vulkan/uberhar_cpu_fragment_cache.h')
     if key.count('namespace Vulkan {')!=1:raise ValueError('observation-key namespace changed')
@@ -257,8 +268,41 @@ def main() -> None:
              'GPU build spends only the GPU allowance'),
             ('busy-as-pressure','if (full && credit)\n            ready_gpu_pressure = true;','ready_gpu_pressure = true;',
              'busy lane is not capacity pressure'),
-            ('short-idle-window','!ReadyVertexPolicy::IdleLongEnough(optional_frame, owner->OptionalLastRequest(),\n                                               for_module)',
-             'optional_frame - owner->OptionalLastRequest() < 8','recently requested GPU pipeline survives pressure'),
+            ('short-idle-window','ready_gpu_pressure && ReadyVertexPolicy::IdleLongEnough(optional_frame, last)',
+             'ready_gpu_pressure && optional_frame - last >= 8','recently requested GPU pipeline survives pressure'),
+            # FableAi: A retirement for module pressure must free a module. Each control
+            # removes one rule of that, or shrinks the module map back to the CPU bank's
+            # size, and must fail its named check.
+            ('module-any-victim','if (sole_count && ReadyVertexPolicy::IdleLongEnough(optional_frame, last, true) &&\n'
+             '            std::binary_search(sole.begin(), sole.begin() + sole_count, owner, std::less<>{}) &&',
+             'if (for_module && ReadyVertexPolicy::IdleLongEnough(optional_frame, last, true) &&',
+             'no module retirement when every candidate shares its module'),
+            ('module-cpu-user-ignored','if (slot.state != AdaptiveCpu::State::DestroyQueued && slot.owner)',
+             'if (false)','pipeline sharing its module with a CPU owner is kept'),
+            ('module-busy-module','if (!entry->compiler_released.load(std::memory_order_acquire) ||\n'
+             '            frame - entry->last_requested < 8)',
+             'if (!entry->compiler_released.load(std::memory_order_acquire))',
+             'sole user of a recently requested module is kept'),
+            ('module-victim-shared','std::binary_search(sole.begin(), sole.begin() + sole_count, owner, std::less<>{})',
+             'true','module retirement takes the sole user, not an older shared pipeline'),
+            ('module-refusal-repeats','ready_gpu_module_retry_frame =\n            optional_frame + ReadyVertexPolicy::IdleFramesBeforeModuleRetire;',
+             '(void)ready_gpu_module_retry_frame;','refused module round pauses before the next'),
+            # FableAi: Unmarked, the mandatory pipeline's module looks free, so the
+            # retirement leaves the module to the reclaim and takes no pipeline.
+            ('module-reclaim-ignores-mandatory','if (pipeline) mark(pipeline->ExecutionShaders(), nullptr);',
+             '(void)pipeline;','module retirement takes the sole user, not an older shared pipeline'),
+            ('module-current-shaders-ignored','mark(HostShaderIds(parent.current_shaders), nullptr);',
+             '(void)0;','pipeline sharing its module with the current shaders is kept'),
+            ('module-free-ignored','        if (!module_census[i].users) {\n'
+             '            needed = false;\n            return 0;\n        }\n',
+             '','a module no one uses goes before a pipeline'),
+            ('module-request-stale','needed = full_module_pressure;','needed = true;',
+             'module request is dropped once the map needs no module'),
+            ('module-pause-outlives-clear','    ready_gpu_module_retry_frame = 0;\n','',
+             'a cache clear ends the pause after a refusal'),
+            ('module-map-cpu-sized','!ReadyFragmentPolicy::CanAdmit(ready_fragments.size(), pending)',
+             '!ReadyFragmentPolicy::CanAdmit(ready_fragments.size() + ReadyVertexPolicy::MaxPipelines, pending)',
+             'full CPU bank leaves the module map room'),
             ('retired-in-lane','std::replace(ready_gpu_building.begin(), ready_gpu_building.end(), owner,\n                 static_cast<GraphicsPipeline*>(nullptr));',
              '','retired GPU pipeline leaves its lane'),
             # FableAi: GPU-vertex builds have their own lanes; each control undoes one part.

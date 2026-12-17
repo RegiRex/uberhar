@@ -5,6 +5,7 @@
 #include "video_core/shader/generator/pica_fs_config.h"
 #include "video_core/shader/generator/profile.h"
 #include "video_core/renderer_vulkan/uberhar_adaptive_cpu_policy.h"
+#include "video_core/renderer_vulkan/uberhar_fragment_policy.h"
 #include "video_core/renderer_vulkan/uberhar_static_tev_policy.h"
 namespace Vulkan {
 struct CpuFragmentObservation {
@@ -37,7 +38,9 @@ struct CpuFragmentPartitions {
     // chosen once at construction, so a small bank behaves as before. FullOwners plus
     // the partial tier is this bank's own ceiling of 256 pipelines; the GPU-vertex bank
     // has a separate ceiling and is not counted here.
-    static constexpr std::size_t FullOwners = 248;
+    // FableAi: The figure is ReadyFragmentPolicy::CpuFullOwners, which also sizes the
+    // fragment-module map, so the two cannot drift apart.
+    static constexpr std::size_t FullOwners = ReadyFragmentPolicy::CpuFullOwners;
     static constexpr std::size_t Slots = FullOwners + StaticTevPolicy::MaxPsoOwners,
                                  CpuAttempts = 64 + StaticTevPolicy::MaxPsoAttempts, Count = 2;
     explicit constexpr CpuFragmentPartitions(bool expanded = false) : full_owners{expanded ? 16U : 8U} {}

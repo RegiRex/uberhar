@@ -271,9 +271,9 @@ void SharedLimitsAndAllocation() {
                 "finished builds free their lanes");
     }
     {
-        // Retirement: pressure raised the way the fragment-module reclaim raises it.
-        // A pipeline goes only after IdleFramesBeforeRetire frames without a request,
-        // and it needs no GPU-vertex credit, or full modules could never be freed.
+        // FableAi: Retirement for the bank's own ceiling. A pipeline goes only after
+        // IdleFramesBeforeRetire frames without a request, and it needs no GPU-vertex
+        // credit at that point (the ceiling request is raised only with credit in hand).
         PipelineCache p; auto info=Info();
         gpu_state(p);
         Require(!p.PrepareReadyGpuVertex(info),"GPU retirement control queued");
@@ -289,8 +289,9 @@ void SharedLimitsAndAllocation() {
         p.ready_gpu_pressure=true;
         Advance(p);
         Require(p.ready_vertex_pipelines.empty() && p.ready_gpu_retirements==1 &&
-                p.retiring_ready_gpu_active && !p.ready_gpu_pressure,
-                "idle GPU pipeline retires on module pressure");
+                p.retiring_ready_gpu_active && !p.ready_gpu_pressure &&
+                p.ready_gpu_module_retirements==0,
+                "idle GPU pipeline retires on ceiling pressure");
         // The build finished without another lane check, so its slot still named it.
         // Retirement must empty the slot before the worker destroys the pipeline.
         Require(p.ready_gpu_building[0]==nullptr, "retired GPU pipeline leaves its lane");
@@ -320,6 +321,304 @@ void SharedLimitsAndAllocation() {
     }
 }
 
+
+// FableAi: Returns the seeded specialized module for config, released by its compiler
+// as a finished build would be, so that the module census can count it.
+Shader* ReleasedModule(PipelineCache& p, const FSConfig& config) {
+    if (!p.curr_disk_cache->ready_fragments.contains(config.Hash())) SeedModule(p, config);
+    auto& entry = *p.curr_disk_cache->ready_fragments.at(config.Hash());
+    entry.compiler_released.store(true);
+    return &entry.shader;
+}
+// FableAi: Adds a finished, released GPU-vertex pipeline that uses fragment and was last
+// requested in frame last_request, as PrepareReadyGpuVertex leaves one.
+GraphicsPipeline* AddGpuPipeline(PipelineCache& p, u64 key, Shader* fragment, u64 last_request) {
+    auto owner = std::make_unique<GraphicsPipeline>(p.instance, p.renderpass_cache, Info(),
+        *p.driver_pipeline_cache, *p.pipeline_layout,
+        std::array<Shader*, 3>{&p.other_shader, fragment, nullptr},
+        p.ready_gpu_build_workers.get());
+    owner->handle = true;
+    owner->MarkDone();
+    owner->OptionalCompilerReleased();
+    owner->OptionalRequested(last_request);
+    auto* raw = owner.get();
+    p.ready_vertex_pipelines.emplace(key, std::move(owner));
+    return raw;
+}
+// FableAi: Runs frames until optional_frame reaches frame, with no retirement asked for.
+void AdvanceTo(PipelineCache& p, u64 frame) {
+    while (p.optional_frame < frame) Advance(p);
+}
+// FableAi: Asks for a module-pressure retirement as the reclaim does: only while the
+// full-module map still asks for a module.
+void RaiseModulePressure(PipelineCache& p) {
+    p.curr_disk_cache->full_module_pressure = true;
+    p.ready_gpu_module_pressure = true;
+}
+// FableAi: Runs one frame end with the production reclaim after the retirement, as
+// RetireReadyCpuAfterWorkerDrain orders them. A retired pipeline's worker job runs before
+// the reclaim, so the module it held is not freed while the pipeline still exists.
+void AdvanceWithReclaim(PipelineCache& p) {
+    Advance(p);
+    p.ready_vertex_worker->WaitForRequests();
+    p.curr_disk_cache->ProductionReclaimOptionalAfterDrain(p.optional_frame);
+}
+
+// FableAi: A retirement made for module pressure must free a module. These cases run the
+// real retirement, module census and reclaim bodies. The checks are ordered so that each
+// control in the script fails at its own named check first.
+void ModulePressureRetirement() {
+    // FableAi: Every candidate shares its module with another GPU-vertex pipeline: nothing is
+    // retired, the request is dropped and the refusal counted.
+    {
+        PipelineCache p;
+        auto* shared = ReleasedModule(p, Config(2));
+        AddGpuPipeline(p, 1, shared, 1);
+        AddGpuPipeline(p, 2, shared, 2);
+        AdvanceTo(p, 11);
+        RaiseModulePressure(p);
+        Advance(p);
+        Require(p.ready_vertex_pipelines.size() == 2 && p.ready_gpu_retirements == 0 &&
+                p.ready_gpu_module_retirements == 0 && p.ready_gpu_module_refusals == 1 &&
+                !p.ready_gpu_module_pressure,
+                "no module retirement when every candidate shares its module");
+    }
+    // FableAi: The only other user is a CPU fragment bank pipeline.
+    {
+        PipelineCache p;
+        auto info = Info();
+        const auto config = Config(3);
+        auto* module = ReleasedModule(p, config);
+        auto* cpu = QualifyAndBuild(p, info, config);
+        Require(cpu && cpu->ReferencesShader(module), "CPU owner holds the module");
+        p.current_shaders = {&p.trivial_vertex_shader, nullptr, nullptr};
+        AddGpuPipeline(p, 1, module, p.optional_frame);
+        AdvanceTo(p, p.optional_frame + 9);
+        RaiseModulePressure(p);
+        Advance(p);
+        Require(p.ready_vertex_pipelines.size() == 1 && p.ready_gpu_retirements == 0 &&
+                p.ready_gpu_module_refusals == 1,
+                "pipeline sharing its module with a CPU owner is kept");
+    }
+    // FableAi: The pipeline is its module's only user, but the module was requested a frame ago
+    // (by a CPU draw's lookup, say), so the reclaim could not evict it yet.
+    {
+        PipelineCache p;
+        auto* module = ReleasedModule(p, Config(4));
+        AddGpuPipeline(p, 1, module, 0);
+        AdvanceTo(p, 9);
+        p.curr_disk_cache->ready_fragments.at(Config(4).Hash())->last_requested = p.optional_frame;
+        RaiseModulePressure(p);
+        Advance(p);
+        Require(p.ready_vertex_pipelines.size() == 1 && p.ready_gpu_retirements == 0 &&
+                p.ready_gpu_module_refusals == 1,
+                "sole user of a recently requested module is kept");
+    }
+    // FableAi: A sole user is chosen over older pipelines that share a module, and the reclaim
+    // then evicts the module it held, while a module that only a mandatory pipeline uses
+    // is kept although it is the least recently requested.
+    {
+        PipelineCache p;
+        auto* sole = ReleasedModule(p, Config(1));
+        auto* shared = ReleasedModule(p, Config(2));
+        auto* mandatory = ReleasedModule(p, Config(6));
+        p.curr_disk_cache->ready_fragments.at(Config(6).Hash())->last_requested = 0;
+        p.curr_disk_cache->ready_fragments.at(Config(1).Hash())->last_requested = 1;
+        p.curr_disk_cache->ready_fragments.at(Config(2).Hash())->last_requested = 2;
+        p.mandatory_pipelines.emplace(99, std::make_unique<GraphicsPipeline>(p.instance,
+            p.renderpass_cache, Info(), *p.driver_pipeline_cache, *p.pipeline_layout,
+            std::array<Shader*, 3>{&p.trivial_vertex_shader, mandatory, nullptr},
+            &p.pipeline_workers));
+        AddGpuPipeline(p, 1, shared, 1);
+        AddGpuPipeline(p, 2, shared, 2);
+        auto* chosen = AddGpuPipeline(p, 3, sole, 3);
+        AdvanceTo(p, 11);
+        RaiseModulePressure(p);
+        Advance(p);
+        Require(p.ready_vertex_pipelines.size() == 2 && !p.ready_vertex_pipelines.contains(3) &&
+                p.retiring_ready_gpu.get() == chosen,
+                "module retirement takes the sole user, not an older shared pipeline");
+        Require(p.ready_gpu_retirements == 1 && p.ready_gpu_module_retirements == 1 &&
+                p.ready_gpu_module_refusals == 0 && !p.ready_gpu_module_pressure,
+                "module retirement is counted and clears the request");
+        // FableAi: The worker destroys the pipeline before the module goes, as it would have by
+        // the time the module's address could be reused.
+        p.ready_vertex_worker->WaitForRequests();
+        p.curr_disk_cache->full_module_pressure = true;
+        p.curr_disk_cache->ProductionReclaimOptionalAfterDrain(p.optional_frame);
+        auto& modules = p.curr_disk_cache->ready_fragments;
+        Require(modules.contains(Config(6).Hash()), "module used by a mandatory pipeline is kept");
+        Require(!modules.contains(Config(1).Hash()) && modules.contains(Config(2).Hash()) &&
+                p.curr_disk_cache->optional_full_evictions == 1 &&
+                !p.curr_disk_cache->full_module_pressure,
+                "the module its retired pipeline held is evicted");
+        // FableAi: With every remaining module in use, the reclaim asks for a GPU retirement.
+        p.curr_disk_cache->full_module_pressure = true;
+        p.curr_disk_cache->ProductionReclaimOptionalAfterDrain(p.optional_frame);
+        Require(modules.size() == 2 && p.ready_gpu_module_pressure &&
+                p.curr_disk_cache->optional_full_evictions == 1,
+                "pinned modules stay and ask for a GPU retirement");
+    }
+    // FableAi: After a refusal, the reclaim's request (raised again every frame) is not looked at
+    // for IdleFramesBeforeModuleRetire frames.
+    {
+        using Vulkan::ReadyVertexPolicy::IdleFramesBeforeModuleRetire;
+        PipelineCache p;
+        auto* shared = ReleasedModule(p, Config(2));
+        AddGpuPipeline(p, 1, shared, 1);
+        AddGpuPipeline(p, 2, shared, 2);
+        AdvanceTo(p, 11);
+        RaiseModulePressure(p);
+        Advance(p);
+        Require(p.ready_gpu_module_refusals == 1, "first module round refused");
+        for (u64 frame = 1; frame < IdleFramesBeforeModuleRetire; ++frame) {
+            RaiseModulePressure(p);
+            Advance(p);
+        }
+        Require(p.ready_gpu_module_refusals == 1 && p.ready_gpu_module_pressure,
+                "refused module round pauses before the next");
+        Advance(p);
+        Require(p.ready_gpu_module_refusals == 2 && !p.ready_gpu_module_pressure,
+                "module round resumes after the pause");
+    }
+    // FableAi: A refused module round leaves the bank's own ceiling rule in force.
+    {
+        using Vulkan::ReadyVertexPolicy::IdleFramesBeforeRetire;
+        PipelineCache p;
+        auto* shared = ReleasedModule(p, Config(2));
+        AddGpuPipeline(p, 1, shared, 1);
+        AddGpuPipeline(p, 2, shared, 2);
+        AdvanceTo(p, IdleFramesBeforeRetire + 1);
+        RaiseModulePressure(p);
+        p.ready_gpu_pressure = true;
+        Advance(p);
+        Require(p.ready_vertex_pipelines.size() == 1 && p.ready_vertex_pipelines.contains(2) &&
+                p.ready_gpu_retirements == 1 && p.ready_gpu_module_retirements == 0 &&
+                p.ready_gpu_module_refusals == 1 && !p.ready_gpu_pressure,
+                "ceiling retirement keeps its rule after a module refusal");
+    }
+    // FableAi: A module that the current shaders name is in use: its pipeline is not its
+    // last user, and the reclaim keeps it once the pipeline is gone.
+    {
+        PipelineCache p;
+        auto* module = ReleasedModule(p, Config(7));
+        AddGpuPipeline(p, 1, module, 1);
+        p.current_shaders = {&p.trivial_vertex_shader, module, nullptr};
+        AdvanceTo(p, 11);
+        RaiseModulePressure(p);
+        Advance(p);
+        Require(p.ready_vertex_pipelines.size() == 1 && p.ready_gpu_retirements == 0 &&
+                p.ready_gpu_module_refusals == 1,
+                "pipeline sharing its module with the current shaders is kept");
+        p.ready_vertex_pipelines.clear();
+        p.curr_disk_cache->full_module_pressure = true;
+        p.curr_disk_cache->ProductionReclaimOptionalAfterDrain(p.optional_frame);
+        Require(p.curr_disk_cache->ready_fragments.contains(Config(7).Hash()) &&
+                p.curr_disk_cache->optional_full_evictions == 0,
+                "module named by the current shaders is not evicted");
+    }
+    // FableAi: A module no one uses that ages into eviction in the same frame goes
+    // instead of a pipeline: the retirement drops the request without a refusal, and the
+    // reclaim that follows evicts that module.
+    {
+        PipelineCache p;
+        auto* held = ReleasedModule(p, Config(1));
+        ReleasedModule(p, Config(5));
+        AdvanceTo(p, 19);
+        auto& modules = p.curr_disk_cache->ready_fragments;
+        modules.at(Config(1).Hash())->last_requested = 1;
+        modules.at(Config(5).Hash())->last_requested = 13;
+        AddGpuPipeline(p, 1, held, 1);
+        p.curr_disk_cache->full_module_pressure = true;
+        AdvanceWithReclaim(p);
+        Require(p.optional_frame == 20 && p.ready_gpu_module_pressure &&
+                p.curr_disk_cache->optional_full_evictions == 0,
+                "module still in use asks for a GPU retirement");
+        AdvanceWithReclaim(p);
+        Require(p.ready_vertex_pipelines.size() == 1 && p.ready_gpu_retirements == 0 &&
+                p.ready_gpu_module_refusals == 0 && !p.ready_gpu_module_pressure,
+                "a module no one uses goes before a pipeline");
+        Require(!modules.contains(Config(5).Hash()) && modules.contains(Config(1).Hash()) &&
+                p.curr_disk_cache->optional_full_evictions == 1,
+                "the reclaim evicts the module no one uses");
+    }
+    // FableAi: A request raised before the reclaim evicted a module on its own, while the
+    // retirement was paused after a refusal, no longer stands: once the pause ends it is
+    // dropped, and the pipeline whose module the map no longer needs is kept.
+    {
+        PipelineCache p;
+        auto* held = ReleasedModule(p, Config(1));
+        ReleasedModule(p, Config(2));
+        AdvanceTo(p, 19);
+        auto& modules = p.curr_disk_cache->ready_fragments;
+        modules.at(Config(1).Hash())->last_requested = 19;
+        modules.at(Config(2).Hash())->last_requested = 19;
+        AddGpuPipeline(p, 1, held, 19);
+        p.curr_disk_cache->full_module_pressure = true;
+        AdvanceWithReclaim(p);
+        AdvanceWithReclaim(p);
+        Require(p.optional_frame == 21 && p.ready_gpu_module_refusals == 1 &&
+                p.ready_gpu_module_pressure,
+                "module round refused while no module is old enough");
+        while (p.optional_frame < 27) AdvanceWithReclaim(p);
+        Require(!modules.contains(Config(2).Hash()) &&
+                p.curr_disk_cache->optional_full_evictions == 1 &&
+                !p.curr_disk_cache->full_module_pressure && p.ready_gpu_module_pressure,
+                "the reclaim evicts a module during the pause");
+        while (p.optional_frame < 29) AdvanceWithReclaim(p);
+        Require(p.ready_vertex_pipelines.size() == 1 && p.ready_gpu_retirements == 0 &&
+                p.ready_gpu_module_retirements == 0 && p.ready_gpu_module_refusals == 1 &&
+                !p.ready_gpu_module_pressure && modules.contains(Config(1).Hash()),
+                "module request is dropped once the map needs no module");
+    }
+    // FableAi: Clearing the caches restarts optional_frame at 0, and with it the pause
+    // that follows a refusal.
+    {
+        PipelineCache p;
+        auto* shared = ReleasedModule(p, Config(2));
+        AddGpuPipeline(p, 1, shared, 1);
+        AddGpuPipeline(p, 2, shared, 2);
+        AdvanceTo(p, 200);
+        RaiseModulePressure(p);
+        Advance(p);
+        Require(p.ready_gpu_module_refusals == 1, "module round refused before a cache clear");
+        p.ClearTevFallbacks();
+        AddGpuPipeline(p, 1, shared, 1);
+        AddGpuPipeline(p, 2, shared, 2);
+        AdvanceTo(p, 11);
+        RaiseModulePressure(p);
+        Advance(p);
+        Require(p.ready_gpu_module_refusals == 2 && !p.ready_gpu_module_pressure,
+                "a cache clear ends the pause after a refusal");
+    }
+}
+
+// FableAi: The module map holds one module per full CPU-bank pipeline and one per
+// GPU-vertex pipeline. Runs the real admission body against a map holding as many
+// modules as the CPU bank has full owners, then against a full map.
+void ModuleMapRoom() {
+    using Vulkan::ReadyFragmentPolicy::CpuFullOwners;
+    using Vulkan::ReadyFragmentPolicy::MaxModules;
+    PipelineCache p;
+    const auto config = [](unsigned n) {
+        auto c = Config();
+        c.texture.tev_stages[0].sources_raw = 1000 + n;
+        return c;
+    };
+    for (unsigned n = 0; n < CpuFullOwners; ++n) SeedModule(p, config(n));
+    auto& cache = *p.curr_disk_cache;
+    for (unsigned draw = 0; draw < 16; ++draw)
+        cache.UseReadyFragmentShader(config(CpuFullOwners), {}, true);
+    Require(cache.ready_fragments.size() == CpuFullOwners + 1 &&
+            p.ready_vertex_worker->tasks.size() == 1 && !cache.full_module_pressure,
+            "full CPU bank leaves the module map room");
+    p.ready_vertex_worker->WaitForRequests();
+    for (unsigned n = CpuFullOwners + 1; cache.ready_fragments.size() < MaxModules; ++n)
+        SeedModule(p, config(n));
+    for (unsigned draw = 0; draw < 16; ++draw) cache.UseReadyFragmentShader(config(9999), {}, true);
+    Require(cache.ready_fragments.size() == MaxModules && p.ready_vertex_worker->tasks.empty() &&
+            cache.full_module_pressure, "full module map refuses and asks for a reclaim");
+}
 
 // CodexAstraLocal: Retain the previous binding/state regression population while
 // respecting adaptive probation; no compatibility shim bypasses admission.
@@ -724,6 +1023,7 @@ int main() {
         OrdinaryHardwareVertexFallback();
         RealSelectionAndTransport(); ActualBankReuse(); FailuresProfilesAndModes();
         SharedLimitsAndAllocation();
+        ModulePressureRetirement(); ModuleMapRoom();
         BindTransportAndModes(); KeyAndDynamicState();
         DirectFullModuleRouting();
         Require(Probe::optional_waits==0 && Probe::lifetime_errors==0,

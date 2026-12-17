@@ -66,6 +66,14 @@ public:
     // CodexAstraLocal: Only the existing command-drain boundary may reclaim
     // unreferenced optional modules. Selection records useful warm demand.
     void ReclaimOptionalAfterDrain(u64 frame);
+    // FableAi: Writes into users each GPU-vertex pipeline that is the only remaining user
+    // of a specialized fragment module the reclaim could evict once that pipeline is gone,
+    // and returns how many it wrote. Sets needed only while the map still asks for a module
+    // and holds none the reclaim could evict already; otherwise clears it and writes none.
+    // Emulation thread, at the frame-end drain only; the GPU-vertex retirement chooses a
+    // module-pressure victim from this list.
+    std::size_t SoleModuleUsers(u64 frame, std::span<const GraphicsPipeline*> users,
+                                bool& needed);
     void RecordOptionalSelection(const Shader* shader);
     void SaveUsefulRecipesAfterDrain();
     GraphicsPipeline* GetPipeline(const PipelineInfo& info);
@@ -95,6 +103,8 @@ private:
     bool full_module_pressure{}, static_module_pressure{};
     // CodexAstraLocal: Preserve inherited cold/warm startup allowances; renewal
     // extends later-session work without an unmeasured early-admission reduction.
+    // FableAi: The full-module allowance starts with one build per module the map holds,
+    // so a map shared by both banks can fill once before the refill paces new builds.
     CompileBudget full_module_credit{ReadyFragmentPolicy::MaxModules, 500},
                   static_module_credit{StaticTevPolicy::MaxModuleAttempts, 1000};
     struct UsefulRecipe { u64 hash{}, selections{}; bool partial{}; };
@@ -496,6 +506,22 @@ private:
     tsl::robin_map<u64, std::unique_ptr<GraphicsPipeline>, Common::IdentityHash<u64>>
         graphics_pipelines;
     std::unordered_set<u64> known_graphic_pipelines;
+
+    // FableAi: One module that CensusModules found released by its compiler and idle long
+    // enough to evict, with the number of pipeline stages and current-state slots that
+    // still use it. gpu_user is the last user counted when that user is a GPU-vertex
+    // pipeline, null otherwise; so when users is 1 and gpu_user is set, that pipeline is
+    // the module's only user.
+    struct ModuleUse {
+        u64 address{}, hash{};
+        u32 users{};
+        const GraphicsPipeline* gpu_user{};
+    };
+    // FableAi: Scratch for CensusModules, sorted by address; either module map fits.
+    std::array<ModuleUse, ReadyFragmentPolicy::MaxModules> module_census{};
+    static_assert(ReadyFragmentPolicy::MaxModules >= StaticTevPolicy::MaxModules);
+    template <class Entries>
+    std::size_t CensusModules(const Entries& entries, u64 frame);
 };
 
 } // namespace Vulkan
