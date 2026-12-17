@@ -22,7 +22,9 @@ jobs:
     # AstraEH: Expanded lighting corpus validates both optimizer modes and offscreen pixels.
     # CodexAstraLocal: The .39 shader job took 31.78 minutes before adding the
     # static-TEV/cache/ABI controls. Keep a finite margin without dropping checks.
-    timeout-minutes: 60
+    # FableAi: The job took 58.8 minutes at 3bff2d7 and reached 60 minutes at 0a8a86b
+    # with seven comparison steps still to run, so the limit is 90.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v6
         with:
